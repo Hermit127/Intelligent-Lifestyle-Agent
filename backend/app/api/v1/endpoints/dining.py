@@ -1,0 +1,124 @@
+"""
+智能餐饮助手 API
+"""
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, desc
+
+from app.db.session import get_db
+from app.models.user import User, TokenRecord
+from app.models.dining import MenuAnalysis
+from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
+from app.core.security import get_current_user_id
+from app.services.dining_service import DiningService
+from app.core.config import settings
+
+router = APIRouter()
+
+
+@router.post("/recognize", response_model=MenuRecognitionResponse)
+async def recognize_menu(
+    request: MenuRecognitionRequest,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    菜单识别与分析
+    - 扣除 10 Tokens
+    """
+    # 获取用户信息
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 检查 Token 余额
+    if user.token_balance < settings.TOKEN_MENU_RECOGNITION:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens"
+        )
+    
+    # 调用 AI 服务进行识别
+    dining_service = DiningService()
+    try:
+        recognition_result = await dining_service.recognize_and_analyze(
+            image_base64=request.image_base64,
+            user_allergies=user.allergies,
+            user_tags=request.user_tags,
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"识别失败: {str(e)}"
+        )
+    
+    # 扣除 Token
+    user.token_balance -= settings.TOKEN_MENU_RECOGNITION
+    
+    # 记录消费
+    token_record = TokenRecord(
+        user_id=user.id,
+        amount=-settings.TOKEN_MENU_RECOGNITION,
+        balance_after=user.token_balance,
+        transaction_type="menu_recognition",
+        description="菜单识别"
+    )
+    db.add(token_record)
+    
+    # 保存分析记录
+    menu_analysis = MenuAnalysis(
+        user_id=user.id,
+        dishes=recognition_result["dishes_json"],
+        recommendations=recognition_result["recommendations_json"],
+        allergy_warnings=recognition_result["warnings_json"],
+        tokens_used=settings.TOKEN_MENU_RECOGNITION,
+    )
+    db.add(menu_analysis)
+    
+    await db.commit()
+    
+    return MenuRecognitionResponse(
+        success=True,
+        dishes=recognition_result["dishes"],
+        recommendations=recognition_result["recommendations"],
+        allergy_warnings=recognition_result["warnings"],
+        tokens_used=settings.TOKEN_MENU_RECOGNITION,
+        remaining_balance=user.token_balance,
+    )
+
+
+@router.get("/history", response_model=List[MenuAnalysisHistory])
+async def get_analysis_history(
+    limit: int = 10,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取菜单分析历史"""
+    result = await db.execute(
+        select(MenuAnalysis)
+        .where(MenuAnalysis.user_id == user_id)
+        .order_by(desc(MenuAnalysis.created_at))
+        .limit(limit)
+    )
+    analyses = result.scalars().all()
+    
+    # 转换 JSON 字段
+    import json
+    history_list = []
+    for analysis in analyses:
+        history_list.append({
+            "id": analysis.id,
+            "dishes": json.loads(analysis.dishes) if analysis.dishes else [],
+            "recommendations": json.loads(analysis.recommendations) if analysis.recommendations else [],
+            "allergy_warnings": json.loads(analysis.allergy_warnings) if analysis.allergy_warnings else [],
+            "tokens_used": analysis.tokens_used,
+            "created_at": analysis.created_at,
+        })
+    
+    return history_list

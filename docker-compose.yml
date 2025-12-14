@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: lifestyle_postgres
+    environment:
+      POSTGRES_USER: lifestyle_user
+      POSTGRES_PASSWORD: lifestyle_pass
+      POSTGRES_DB: lifestyle_agent
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - lifestyle_network
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: lifestyle_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - lifestyle_network
+
+  # FastAPI 后端服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lifestyle_backend
+    environment:
+      - DATABASE_URL=postgresql://lifestyle_user:lifestyle_pass@postgres:5432/lifestyle_agent
+      - REDIS_URL=redis://redis:6379
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+    networks:
+      - lifestyle_network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  lifestyle_network:
+    driver: bridge

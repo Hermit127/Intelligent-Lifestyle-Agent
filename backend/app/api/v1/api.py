@@ -1,0 +1,13 @@
+"""
+API v1 路由聚合
+"""
+from fastapi import APIRouter
+from app.api.v1.endpoints import auth, user, dining, travel
+
+api_router = APIRouter()
+
+# 注册各模块路由
+api_router.include_router(auth.router, prefix="/auth", tags=["认证"])
+api_router.include_router(user.router, prefix="/user", tags=["用户"])
+api_router.include_router(dining.router, prefix="/dining", tags=["智能餐饮"])
+api_router.include_router(travel.router, prefix="/travel", tags=["智能出行"])
