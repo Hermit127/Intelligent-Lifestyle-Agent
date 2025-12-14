@@ -9,12 +9,14 @@ from app.schemas.travel import DayItinerary, ActivityItem
 
 
 class TravelService:
-    """旅游规划服务"""
-    
+    """
+旅游规划服务
+"""
+
     def __init__(self):
         self.deepseek_client = DeepSeekClient()
         self.tavily_client = TavilyClient()
-    
+
     async def generate_plan(
         self,
         voice_input: Optional[str] = None,
@@ -26,39 +28,39 @@ class TravelService:
     ) -> Dict:
         """
         生成旅游规划
-        
+
         Args:
             voice_input: 语音转文字输入
-            text_input: 文字输入
+            text_input: 文本输入
             destination: 目的地
             start_date: 开始日期
             end_date: 结束日期
             preferences: 偏好标签
-        
+
         Returns:
             旅游规划结果
         """
         # 合并输入
         user_input = voice_input or text_input or ""
-        
+
         # 如果没有明确的目的地，从输入中提取
         if not destination and user_input:
             destination = await self._extract_destination(user_input)
-        
+
         # 如果没有日期，默认周末
         if not start_date:
             today = date.today()
             days_until_saturday = (5 - today.weekday()) % 7
             start_date = today + timedelta(days=days_until_saturday)
             end_date = start_date + timedelta(days=1)
-        
+
         # Step 1: 搜索景点信息
         try:
             attractions = await self.tavily_client.search_attractions(destination)
         except Exception as e:
             print(f"Tavily 搜索失败: {e}")
             attractions = []
-        
+
         # Step 2: 使用 DeepSeek 生成行程
         try:
             itinerary = await self._generate_itinerary(
@@ -73,10 +75,10 @@ class TravelService:
             print(f"DeepSeek 规划失败: {e}")
             # 使用模拟数据
             itinerary = self._mock_itinerary(destination, start_date, end_date)
-        
+
         # Step 3: 获取天气信息（模拟）
         weather_summary = f"{destination}周末天气：晴转多云，气温15-25℃，适合出游"
-        
+
         return {
             "title": f"{destination}周末游",
             "destination": destination,
@@ -94,9 +96,11 @@ class TravelService:
             ],
             "tickets_json": json.dumps({"links": []}, ensure_ascii=False),
         }
-    
+
     async def _extract_destination(self, user_input: str) -> str:
-        """从用户输入中提取目的地"""
+        """
+从用户输入中提取目的地
+"""
         messages = [
             {
                 "role": "user",
@@ -108,7 +112,7 @@ class TravelService:
             return result.strip()
         except:
             return "苏州"  # 默认值
-    
+
     async def _generate_itinerary(
         self,
         destination: str,
@@ -118,15 +122,18 @@ class TravelService:
         user_input: str,
         attractions: List[Dict],
     ) -> List[DayItinerary]:
-        """生成详细行程"""
+        """
+生成详细行程
+"""
         days = (end_date - start_date).days + 1
-        
+
         attractions_text = "\n".join([
             f"- {attr.get('title', 'unknown')}: {attr.get('content', '')[:100]}"
             for attr in attractions[:5]
         ]) if attractions else "请根据常识推荐"
-        
-        prompt = f"""请为用户生成 {destination} 的 {days} 天旅游行程规划。
+
+        prompt = f"""
+请为用户生成 {destination} 的 {days} 天旅游行程规划。
 
 用户需求：{user_input}
 偏好：{', '.join(preferences) if preferences else '常规游览'}
@@ -157,10 +164,10 @@ class TravelService:
     ]
 }}
 """
-        
+
         messages = [{"role": "user", "content": prompt}]
         response = await self.deepseek_client.chat_completion(messages, temperature=0.7, max_tokens=2000)
-        
+
         # 解析 JSON
         import re
         json_match = re.search(r'\{.*\}', response, re.DOTALL)
@@ -178,12 +185,14 @@ class TravelService:
                     weather="晴"
                 ))
             return itinerary
-        
+
         # 解析失败，返回模拟数据
         return self._mock_itinerary(destination, start_date, end_date)
-    
+
     def _mock_itinerary(self, destination: str, start_date: date, end_date: date) -> List[DayItinerary]:
-        """模拟行程数据"""
+        """
+模拟行程数据
+"""
         return [
             DayItinerary(
                 date=str(start_date),
