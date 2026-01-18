@@ -50,6 +50,7 @@ mobile_app/.pub/
 *.swo
 *~
 .DS_Store
+.cursorrules
 
 # Database
 *.sql
