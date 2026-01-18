@@ -2,7 +2,7 @@
 旅游规划相关模型
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Text, Date
+from sqlalchemy import Column, Integer, String, DateTime, Text, Date, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -12,7 +12,7 @@ class TravelPlan(Base):
     __tablename__ = "travel_plans"
     
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
     
     # 规划信息
     title = Column(String(200), nullable=False)
