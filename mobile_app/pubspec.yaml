@@ -35,7 +35,7 @@ dependencies:
   cached_network_image: ^3.3.1
   
   # 语音识别
-  speech_to_text: ^6.6.0
+  speech_to_text: ^7.0.0
   
   # 权限
   permission_handler: ^11.2.0
