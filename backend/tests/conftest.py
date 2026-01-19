@@ -5,6 +5,7 @@ import asyncio
 import os
 from typing import AsyncGenerator, Generator
 import pytest
+import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
@@ -25,7 +26,7 @@ TEST_DATABASE_URL = os.getenv(
 )
 
 
-@pytest.fixture(scope="function")
+@pytest_asyncio.fixture(scope="function")
 async def test_engine():
     """创建测试数据库引擎"""
     engine = create_async_engine(
@@ -50,7 +51,7 @@ async def test_engine():
     await engine.dispose()
 
 
-@pytest.fixture(scope="function")
+@pytest_asyncio.fixture(scope="function")
 async def test_db(test_engine) -> AsyncGenerator[AsyncSession, None]:
     """创建测试数据库会话"""
     async_session = sessionmaker(
@@ -61,7 +62,7 @@ async def test_db(test_engine) -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-@pytest.fixture(scope="function")
+@pytest_asyncio.fixture(scope="function")
 async def client(test_db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """创建测试客户端"""
     
@@ -82,7 +83,7 @@ async def client(test_db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     app.dependency_overrides.clear()
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def test_user(test_db: AsyncSession) -> User:
     """创建测试用户"""
     user = User(
@@ -98,15 +99,15 @@ async def test_user(test_db: AsyncSession) -> User:
     return user
 
 
-@pytest.fixture
-def auth_token(test_user: User) -> str:
+@pytest_asyncio.fixture
+async def auth_token(test_user: User) -> str:
     """创建认证 Token"""
     token = create_access_token(data={"sub": str(test_user.id)})
     return token
 
 
-@pytest.fixture
-def auth_headers(auth_token: str) -> dict:
+@pytest_asyncio.fixture
+async def auth_headers(auth_token: str) -> dict:
     """创建认证请求头"""
     return {"Authorization": f"Bearer {auth_token}"}
 
