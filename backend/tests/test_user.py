@@ -283,27 +283,31 @@ class TestTokenRecords:
     ):
         """测试获取记录列表"""
         # Arrange - 创建一些记录
+        base_time = datetime.utcnow()
         records = [
             TokenRecord(
                 user_id=test_user.id,
                 amount=50,
                 balance_after=550,
                 transaction_type="signin",
-                description="签到"
+                description="签到",
+                created_at=base_time - timedelta(minutes=10)
             ),
             TokenRecord(
                 user_id=test_user.id,
                 amount=-10,
                 balance_after=540,
                 transaction_type="menu_recognition",
-                description="菜单识别"
+                description="菜单识别",
+                created_at=base_time - timedelta(minutes=5)
             ),
             TokenRecord(
                 user_id=test_user.id,
                 amount=-50,
                 balance_after=490,
                 transaction_type="travel_planning",
-                description="行程规划"
+                description="行程规划",
+                created_at=base_time
             ),
         ]
         for record in records:

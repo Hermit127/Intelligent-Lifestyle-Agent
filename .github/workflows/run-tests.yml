@@ -1,13 +1,16 @@
-name: Run Tests
+name: 后端自动化测试
 
 on:
   push:
-    branches:
+    branches: 
       - main
+  workflow_dispatch:
 
 jobs:
   run-tests:
     runs-on: ubuntu-latest
+
+    # --- 1. 数据库服务配置 ---
     services:
       postgres:
         image: postgres:15
@@ -22,44 +25,36 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+    
+    # --- 2. 全局环境变量 ---
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://lifestyle_user:lifestyle_pass@localhost:5432/lifestyle_agent_test
 
+    # --- 3. 执行步骤 ---
     steps:
-    - name: Checkout code
+    - name: 拉取代码
       uses: actions/checkout@v4
 
-    - name: Set up Python
+    - name: 配置 Python 3.11
       uses: actions/setup-python@v5
       with:
-        python-version: '3.9'
+        python-version: '3.11'
+        cache: 'pip'
 
-    - name: Install dependencies
+    - name: 安装依赖
       run: |
         python -m pip install --upgrade pip
         pip install -r backend/requirements.txt
 
-    - name: Wait for PostgreSQL
-      run: |
-        for i in {1..30}; do
-          if python -c "import psycopg2; psycopg2.connect(host='localhost', port=5432, user='lifestyle_user', password='lifestyle_pass', database='lifestyle_agent_test', connect_timeout=2)" 2>/dev/null; then
-            echo "PostgreSQL is ready!"
-            exit 0
-          fi
-          echo "Waiting for PostgreSQL... ($i/30)"
-          sleep 2
-        done
-        echo "PostgreSQL did not become ready in time"
-        exit 1
-
-    - name: Run tests
+    - name: 执行测试
       working-directory: ./backend
       run: |
         mkdir -p ../test-results
         pytest --junitxml=../test-results/report.xml
 
-    - name: Upload test results
+    - name: 上传测试报告
       uses: actions/upload-artifact@v4
+      if: always() && !env.ACT
       with:
         name: test-report
         path: test-results/report.xml
