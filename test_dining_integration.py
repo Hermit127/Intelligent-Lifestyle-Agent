@@ -3,16 +3,43 @@ import base64
 import json
 import os
 import sys
+import time
+import random
 
 # 配置
 BASE_URL = "http://127.0.0.1:8000/api/v1"
-IMAGE_PATH = "menu.jpg"  # 请确保此文件存在于脚本同级目录
+DEFAULT_IMAGE_CANDIDATES = [
+    os.environ.get("DINING_TEST_IMAGE"),
+    os.path.join("backend", "app", "services", "dining", "menu_test.jpg"),
+    "menu.jpg",  # 脚本同级目录
+]
+
+
+def _pick_image_path() -> str:
+    for p in DEFAULT_IMAGE_CANDIDATES:
+        if p and os.path.exists(p):
+            return p
+    return DEFAULT_IMAGE_CANDIDATES[-1]
 
 def get_auth_token():
     """获取认证 Token (自动注册并登录一个测试账号)"""
-    username = "test_user_001"
+    # Dev bypass: no DB needed.
+    if os.environ.get("DEV_BYPASS_DB") in {"1", "true", "True", "YES", "yes"}:
+        try:
+            response = requests.post(f"{BASE_URL}/auth/dev/login")
+            if response.status_code == 200:
+                print("✅ Dev 登录成功（绕过数据库）")
+                return response.json()["access_token"]
+            print(f"❌ Dev 登录失败: {response.text}")
+            return None
+        except Exception as e:
+            print(f"❌ 连接服务器失败: {e}")
+            return None
+
+    suffix = f"{int(time.time())}_{random.randint(100, 999)}"
+    username = f"test_user_{suffix}"
     password = "password123"
-    email = "test001@example.com"
+    email = f"test_{suffix}@example.com"
 
     # 1. 尝试登录
     login_url = f"{BASE_URL}/auth/login"
@@ -50,14 +77,17 @@ def get_auth_token():
     return None
 
 def test_menu_recognition(token):
-    if not os.path.exists(IMAGE_PATH):
-        print(f"❌ 错误：找不到图片文件 '{IMAGE_PATH}'")
-        print("👉 请找一张菜单图片，重命名为 'menu.jpg' 并放在此脚本同级目录下。")
+    image_path = _pick_image_path()
+    if not os.path.exists(image_path):
+        print(f"❌ 错误：找不到图片文件 '{image_path}'")
+        print("👉 可用方式：")
+        print("   1) 把菜单图片命名为 menu.jpg 放在脚本同级目录")
+        print("   2) 或设置环境变量 DINING_TEST_IMAGE 指向图片路径")
         return
 
-    print(f"📂 正在读取图片: {IMAGE_PATH} ...")
+    print(f"📂 正在读取图片: {image_path} ...")
     
-    with open(IMAGE_PATH, "rb") as image_file:
+    with open(image_path, "rb") as image_file:
         base64_string = base64.b64encode(image_file.read()).decode('utf-8')
 
     url = f"{BASE_URL}/dining/recognize"
@@ -69,7 +99,8 @@ def test_menu_recognition(token):
     # 构造请求体 (匹配 MenuRecognitionRequest Schema)
     payload = {
         "image_base64": base64_string,
-        "user_tags": ["辣", "推荐", "热菜"] # 模拟一些用户偏好
+        # 示例：少油少盐/控糖/增肌高蛋白/低脂等
+        "user_tags": ["少油", "少盐", "控糖", "高蛋白"]
     }
 
     print("🚀 正在发送请求给 AI 服务 (可能需要几十秒)...")
@@ -84,6 +115,8 @@ def test_menu_recognition(token):
             
             print(f"\n💰 消耗 Token: {data.get('tokens_used')}")
             print(f"💳 剩余余额: {data.get('remaining_balance')}")
+            if data.get("calorie_disclaimer"):
+                print(f"\n📌 说明: {data.get('calorie_disclaimer')}")
 
             print("\n📋 [识别到的菜品]:")
             for dish in data.get("dishes", []):
@@ -93,17 +126,25 @@ def test_menu_recognition(token):
                     print(f"    📝 {dish['description']}")
                 if dish.get('estimated_calories'):
                     print(f"    🔥 热量: {dish['estimated_calories']} kcal")
+                if dish.get('estimated_calories_range'):
+                    lo, hi = dish['estimated_calories_range']
+                    print(f"    🔥 热量区间: {lo}-{hi} kcal")
+                if dish.get('nutrition') and dish['nutrition'].get('macros_g'):
+                    macros = dish['nutrition']['macros_g']
+                    print(f"    🧬 三大营养素(g): 蛋白{macros.get('protein_g')} 脂肪{macros.get('fat_g')} 碳水{macros.get('carbs_g')}")
                 if dish.get('ingredients'):
                     print(f"    🥦 食材: {', '.join(dish['ingredients'])}")
 
             print("\n🌟 [为您推荐]:")
             for rec in data.get("recommendations", []):
-                print(f"  • {rec['name']} (理由: 符合您的口味/健康标签)")
+                reason = rec.get("recommendation_reason") or "符合您的健康标签/偏好"
+                print(f"  • {rec['name']} (理由: {reason})")
 
-            if data.get("warnings"):
+            if data.get("allergy_warnings"):
                 print("\n⚠️ [过敏原警告]:")
-                for warn in data.get("warnings", []):
-                    print(f"  !!! {warn['dish_name']} 含有 {', '.join(warn['allergens'])}")
+                for warn in data.get("allergy_warnings", []):
+                    msg = warn.get("message") or ""
+                    print(f"  !!! [{warn.get('highlight', 'red')}] {warn['dish_name']} 含有 {', '.join(warn['allergens'])} {msg}")
             else:
                 print("\n✅ 无过敏原风险")
                 

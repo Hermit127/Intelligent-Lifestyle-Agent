@@ -11,7 +11,16 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.config import settings
 
 # 密码哈希上下文
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+#
+# NOTE:
+# - 在部分 Windows / Python 3.13 环境下，bcrypt 可能因缺少可用的二进制后端导致运行时报错，
+#   进而触发 /auth/register 500。
+# - 使用 pbkdf2_sha256 作为默认方案可避免原生依赖；同时保留 bcrypt 以兼容已有密码校验（若可用）。
+pwd_context = CryptContext(
+    schemes=["pbkdf2_sha256", "bcrypt"],
+    default="pbkdf2_sha256",
+    deprecated="auto",
+)
 
 # OAuth2 密码流
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")

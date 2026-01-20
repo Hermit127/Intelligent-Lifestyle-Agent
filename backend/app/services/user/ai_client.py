@@ -32,8 +32,15 @@ class QwenVLClient:
         # 实际使用时需要根据官方文档调整
         headers = {
             "Authorization": f"Bearer {self.api_key}",
+            # DashScope 也接受该头；同时发送可提升兼容性
+            "X-DashScope-Api-Key": self.api_key,
             "Content-Type": "application/json",
         }
+
+        image_payload = image_base64.strip()
+        # Accept either a full data URL or raw base64.
+        if not image_payload.startswith("data:image/"):
+            image_payload = f"data:image/jpeg;base64,{image_payload}"
 
         payload = {
             "model": "qwen-vl-max",
@@ -42,7 +49,7 @@ class QwenVLClient:
                     {
                         "role": "user",
                         "content": [
-                            {"image": f"data:image/jpeg;base64,{image_base64}"},
+                            {"image": image_payload},
                             {"text": prompt}
                         ]
                     }
@@ -54,16 +61,39 @@ class QwenVLClient:
         }
 
         async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{self.api_base}/services/aigc/multimodal-generation/generation",
-                headers=headers,
-                json=payload
-            )
-            response.raise_for_status()
+            try:
+                response = await client.post(
+                    f"{self.api_base}/services/aigc/multimodal-generation/generation",
+                    headers=headers,
+                    json=payload,
+                )
+                response.raise_for_status()
+            except httpx.HTTPStatusError as e:
+                body = ""
+                try:
+                    body = e.response.text
+                except Exception:
+                    body = "(no response body)"
+                raise ValueError(f"Qwen API HTTP {e.response.status_code}: {body}") from e
+            except httpx.RequestError as e:
+                raise ValueError(f"Qwen API request error: {str(e)}") from e
+
             result = response.json()
 
-            # 解析返回结果
-            return result.get("output", {}).get("choices", [{}])[0].get("message", {}).get("content", [{}])[0].get("text", "")
+            # 解析返回结果（兼容不同返回结构）
+            content = (
+                result.get("output", {})
+                .get("choices", [{}])[0]
+                .get("message", {})
+                .get("content", [])
+            )
+            if isinstance(content, list) and content:
+                first = content[0]
+                if isinstance(first, dict):
+                    return first.get("text", "") or ""
+            if isinstance(content, str):
+                return content
+            return ""
 
 
 class DeepSeekClient:
@@ -157,6 +187,90 @@ class DeepSeekClient:
         if json_match:
             return json.loads(json_match.group())
         return {"dishes": []}
+
+
+    async def analyze_menu(
+        self,
+        dishes: List[Dict[str, str]],
+        user_allergies: Optional[List[str]] = None,
+        user_tags: Optional[List[str]] = None,
+        dietary_preferences: Optional[List[str]] = None,
+    ) -> Dict:
+        """结合用户档案对菜单做营养/过敏原/推荐分析。
+
+        返回严格 JSON（无 markdown），用于后端合并到结构化响应。
+        """
+
+        allergy_text = ", ".join(user_allergies) if user_allergies else "无"
+        tag_text = ", ".join(user_tags) if user_tags else "无"
+        pref_text = ", ".join(dietary_preferences) if dietary_preferences else "无"
+
+        # Provide menu context (name/category/price/description) to improve reasoning.
+        dish_lines: List[str] = []
+        for i, d in enumerate(dishes):
+            name = (d.get("name") or "").strip()
+            if not name:
+                continue
+            category = (d.get("category") or "").strip()
+            price = (d.get("price") or "").strip()
+            desc = (d.get("description") or "").strip()
+            dish_lines.append(
+                f"{i + 1}. 名称: {name} | 分类: {category or '未知'} | 价格: {price or '未知'} | 描述: {desc or '无'}"
+            )
+        dish_block = "\n".join(dish_lines) if dish_lines else "(无菜品)"
+
+        prompt = (
+            "你是一个餐饮健康助手，需要在不泄露用户隐私的前提下给出建议。\n"
+            "请严格遵守：只输出一个 JSON 对象（不要 Markdown、不要代码块、不要解释文字）。\n\n"
+            "【用户隐私档案（仅用于内部判断，不要逐字复述到输出）】\n"
+            f"- 用户过敏原: {allergy_text}\n"
+            f"- 健康标签偏好: {tag_text}\n"
+            f"- 饮食偏好/忌口: {pref_text}\n\n"
+            "【菜单菜品】\n"
+            f"{dish_block}\n\n"
+            "【你需要产出】\n"
+            "1) 对每道菜推断：主要食材/配料（ingredients，尽量具体）、可能过敏原（allergens）\n"
+            "2) 营养估算：热量区间 calories_kcal_range=[min,max]（整数），以及可选 macros_g={protein_g,fat_g,carbs_g}、sodium_mg_range、sugar_g_range\n"
+            "3) 结合用户过敏原与健康标签，给出推荐分数 recommendation_score (0-1) 与推荐理由 recommendation_reason（1-2 句）\n"
+            "4) 过敏风险：如果命中用户过敏原，必须给出 warning_severity=high 且 highlight=red，并写 warning_message（简短明确）\n"
+            "5) 在 recommendations 输出 3-5 道最适合的菜（按 score 降序），每项给 name、reason、calories_kcal_range\n\n"
+            "【输出 JSON 结构（必须完全一致，不可增删顶层字段）】\n"
+            "{\n"
+            "  \"dishes\": [\n"
+            "    {\n"
+            "      \"name\": \"\",\n"
+            "      \"ingredients\": [],\n"
+            "      \"allergens\": [],\n"
+            "      \"tags\": [],\n"
+            "      \"nutrition\": {\n"
+            "        \"calories_kcal_range\": [0, 0],\n"
+            "        \"macros_g\": {\"protein_g\": 0, \"fat_g\": 0, \"carbs_g\": 0},\n"
+            "        \"sodium_mg_range\": [0, 0],\n"
+            "        \"sugar_g_range\": [0, 0]\n"
+            "      },\n"
+            "      \"recommendation_score\": 0.0,\n"
+            "      \"recommendation_reason\": \"\",\n"
+            "      \"warning_severity\": \"none\",\n"
+            "      \"highlight\": \"none\",\n"
+            "      \"warning_message\": \"\"\n"
+            "    }\n"
+            "  ],\n"
+            "  \"recommendations\": [\n"
+            "    {\"name\": \"\", \"reason\": \"\", \"calories_kcal_range\": [0, 0]}\n"
+            "  ]\n"
+            "}\n"
+        )
+
+        messages = [{"role": "user", "content": prompt}]
+        response = await self.chat_completion(messages, temperature=0.2)
+
+        import json
+        import re
+
+        json_match = re.search(r"\{.*\}", response, re.DOTALL)
+        if json_match:
+            return json.loads(json_match.group())
+        return {"dishes": [], "recommendations": []}
 
 
 class TavilyClient:

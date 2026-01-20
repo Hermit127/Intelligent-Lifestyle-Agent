@@ -6,8 +6,9 @@ This module hosts the `DiningService` used by the dining endpoints.
 import json
 from typing import Any, Dict, List, Optional
 
-from app.schemas.dining import AllergyWarning, DishInfo
+from app.schemas.dining import AllergyWarning, DishInfo, NutritionEstimate
 from app.services.user.ai_client import DeepSeekClient, QwenVLClient
+from app.core.config import settings
 
 
 class DiningService:
@@ -41,6 +42,7 @@ class DiningService:
         image_base64: str,
         user_allergies: Optional[str] = None,
         user_tags: Optional[List[str]] = None,
+        dietary_preferences: Optional[str] = None,
     ) -> Dict[str, Any]:
         """识别菜单并分析
 
@@ -69,7 +71,11 @@ class DiningService:
             ocr_result_text = await self.qwen_client.recognize_image(image_base64, ocr_prompt)
             menu_data = self._extract_json(ocr_result_text)
         except Exception as e:
+            # 如果配置了 QWEN_API_KEY 但仍失败，说明是请求/权限/配额等问题。
+            # 这时不应悄悄返回默认菜品，否则会误以为“识别成功”。
             print(f"Qwen-VL 调用失败: {e}")
+            if settings.QWEN_API_KEY:
+                raise
             menu_data = {"dishes": []}
 
         qwen_dishes = menu_data.get("dishes", [])
@@ -78,13 +84,6 @@ class DiningService:
                 {"name": "宫保鸡丁", "price": "¥38", "category": "热菜", "description": "经典川菜"},
                 {"name": "清蒸鲈鱼", "price": "¥68", "category": "热菜", "description": "鲜嫩多汁"},
             ]
-
-        dish_names: List[str] = [
-            str(name)
-            for d in qwen_dishes
-            for name in [d.get("name")]
-            if isinstance(name, str) and name
-        ]
 
         allergies_list: Optional[List[str]]
         if user_allergies:
@@ -95,13 +94,39 @@ class DiningService:
         else:
             allergies_list = None
 
+        dietary_list: Optional[List[str]]
+        if dietary_preferences:
+            try:
+                dietary_list = json.loads(dietary_preferences)
+            except Exception:
+                dietary_list = None
+        else:
+            dietary_list = None
+
         try:
-            analysis_result = await self.deepseek_client.analyze_dishes(dish_names, allergies_list)
+            analysis_result = await self.deepseek_client.analyze_menu(
+                dishes=[
+                    {
+                        "name": d.get("name") or "",
+                        "category": d.get("category") or "",
+                        "price": d.get("price") or "",
+                        "description": d.get("description") or "",
+                    }
+                    for d in qwen_dishes
+                    if isinstance(d.get("name"), str) and d.get("name")
+                ],
+                user_allergies=allergies_list,
+                user_tags=user_tags,
+                dietary_preferences=dietary_list,
+            )
         except Exception as e:
             print(f"DeepSeek 调用失败: {e}")
-            analysis_result = {"dishes": []}
+            analysis_result = {"dishes": [], "recommendations": []}
 
-        analysis_map = {d["name"]: d for d in analysis_result.get("dishes", []) if d.get("name")}
+        analysis_map = {d.get("name"): d for d in analysis_result.get("dishes", []) if d.get("name")}
+        recommended_name_set = {
+            r.get("name") for r in (analysis_result.get("recommendations") or []) if isinstance(r, dict)
+        }
 
         dishes: List[DishInfo] = []
         recommendations: List[DishInfo] = []
@@ -113,6 +138,16 @@ class DiningService:
                 continue
             a_dish = analysis_map.get(name, {})
 
+            nutrition_obj: Optional[NutritionEstimate] = None
+            nutrition = a_dish.get("nutrition")
+            if isinstance(nutrition, dict):
+                nutrition_obj = NutritionEstimate(
+                    calories_kcal_range=nutrition.get("calories_kcal_range"),
+                    macros_g=nutrition.get("macros_g"),
+                    sugar_g_range=nutrition.get("sugar_g_range"),
+                    sodium_mg_range=nutrition.get("sodium_mg_range"),
+                )
+
             dish_info = DishInfo(
                 name=name,
                 category=q_dish.get("category"),
@@ -121,7 +156,11 @@ class DiningService:
                 ingredients=a_dish.get("ingredients", []),
                 allergens=a_dish.get("allergens", []),
                 estimated_calories=a_dish.get("calories"),
+                estimated_calories_range=(nutrition_obj.calories_kcal_range if nutrition_obj else None),
+                nutrition=nutrition_obj,
                 tags=a_dish.get("tags", []),
+                recommendation_reason=a_dish.get("recommendation_reason"),
+                recommendation_score=a_dish.get("recommendation_score"),
             )
             dishes.append(dish_info)
 
@@ -129,15 +168,27 @@ class DiningService:
                 matched_allergens = [a for a in dish_info.allergens if a in allergies_list]
                 if matched_allergens:
                     warnings.append(
-                        AllergyWarning(dish_name=dish_info.name, allergens=matched_allergens, severity="high")
+                        AllergyWarning(
+                            dish_name=dish_info.name,
+                            allergens=matched_allergens,
+                            severity="high",
+                            highlight="red",
+                            message=(
+                                a_dish.get("warning_message")
+                                or f"命中用户过敏原：{', '.join(matched_allergens)}，请勿食用或与商家确认成分。"
+                            ),
+                        )
                     )
 
-            if user_tags and dish_info.tags:
+            # Prefer model-ranked recommendations; fallback to tag match.
+            if dish_info.name in recommended_name_set:
+                recommendations.append(dish_info)
+            elif user_tags and dish_info.tags:
                 if any(tag in dish_info.tags for tag in user_tags):
                     recommendations.append(dish_info)
 
         if not recommendations and dishes:
-            recommendations = sorted(dishes, key=lambda d: d.estimated_calories or 500)[:3]
+            recommendations = sorted(dishes, key=lambda d: (d.recommendation_score or 0.0), reverse=True)[:3]
 
         return {
             "dishes": dishes,

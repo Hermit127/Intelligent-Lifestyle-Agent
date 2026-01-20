@@ -25,9 +25,11 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     
     # AI 服务配置
+    # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
     QWEN_API_KEY: Optional[str] = None
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
+    # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
     DEEPSEEK_API_KEY: Optional[str] = None
     DEEPSEEK_API_BASE: str = "https://api.deepseek.com/v1"
     
@@ -42,6 +44,15 @@ class Settings(BaseSettings):
     TOKEN_TRAVEL_PLANNING: int = 50
     TOKEN_DAILY_SIGNIN: int = 50
     TOKEN_NEW_USER_GIFT: int = 500
+
+    # ===== Dev / Agile Testing（绕过数据库） =====
+    # 仅建议在本地开发环境使用：让部分接口不访问数据库，改用内存状态。
+    DEV_BYPASS_DB: bool = False
+    DEV_TOKEN_BALANCE: int = 500
+    # JSON 字符串：例如 ["花生","牛奶"]
+    DEV_USER_ALLERGIES_JSON: str = "[]"
+    # JSON 字符串：例如 ["少油","少盐","控糖"]
+    DEV_USER_DIETARY_PREFERENCES_JSON: str = "[]"
     
     class Config:
         env_file = ".env"
