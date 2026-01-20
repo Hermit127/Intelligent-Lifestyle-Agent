@@ -8,7 +8,19 @@
 
 #### 方法一：使用 Docker（推荐）
 
-最简单的方式是使用 Docker Compose 启动测试数据库：
+```bash
+docker-compose -f docker-compose.test.yml up -d --build
+
+docker-compose -f docker-compose.test.yml exec app pytest -v
+
+# （若测试挂了）看错误日志用
+# docker-compose -f docker-compose.test.yml logs -f
+
+#清理环境
+docker-compose -f docker-compose.test.yml down
+```
+
+#### 方法二：使用 Docker Compose 启动测试数据库：
 
 ```bash
 # 启动测试数据库
@@ -24,7 +36,7 @@ pytest -v
 docker-compose -f docker-compose.test.yml down
 ```
 
-#### 方法二：使用本地 PostgreSQL
+#### 方法三：使用本地 PostgreSQL
 
 如果你已经安装了 PostgreSQL，可以手动创建测试数据库：
 

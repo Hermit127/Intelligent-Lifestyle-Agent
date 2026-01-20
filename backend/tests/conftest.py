@@ -18,12 +18,18 @@ from app.core.security import get_password_hash, create_access_token
 
 
 # 测试数据库 URL（使用 PostgreSQL 测试数据库）
-# 默认使用 5433 端口（docker-compose.test.yml 中配置）
-# 如果使用本地 PostgreSQL，请设置环境变量 TEST_DATABASE_URL
-TEST_DATABASE_URL = os.getenv(
-    "TEST_DATABASE_URL",
-    "postgresql+asyncpg://lifestyle_user:lifestyle_pass@localhost:5433/lifestyle_agent_test"
-)
+# 优先级：
+# 1. 环境变量 TEST_DATABASE_URL（如果设置）
+# 2. 如果在容器内运行（检测 DATABASE_HOST 环境变量），使用 test_db:5432
+# 3. 否则使用 localhost:5433（主机运行，通过端口映射访问）
+if os.getenv("TEST_DATABASE_URL"):
+    TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+elif os.getenv("DATABASE_HOST") == "test_db":
+    # 在容器内运行，使用容器网络
+    TEST_DATABASE_URL = "postgresql+asyncpg://lifestyle_user:lifestyle_pass@test_db:5432/lifestyle_agent_test"
+else:
+    # 在主机运行，使用端口映射
+    TEST_DATABASE_URL = "postgresql+asyncpg://lifestyle_user:lifestyle_pass@localhost:5433/lifestyle_agent_test"
 
 
 @pytest_asyncio.fixture(scope="function")
