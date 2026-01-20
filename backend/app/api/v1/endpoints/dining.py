@@ -11,7 +11,7 @@ from app.models.user import User, TokenRecord
 from app.models.dining import MenuAnalysis
 from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
 from app.core.security import get_current_user_id
-from app.services.dining_service import DiningService
+from app.services.dining.service import DiningService
 from app.core.config import settings
 
 router = APIRouter()

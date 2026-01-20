@@ -11,7 +11,8 @@ class DishInfo(BaseModel):
     """菜品信息"""
     name: str
     category: Optional[str] = None
-    price: Optional[float] = None
+    price: Optional[str] = None
+    description: Optional[str] = None
     estimated_calories: Optional[float] = None
     ingredients: Optional[List[str]] = None
     allergens: Optional[List[str]] = None

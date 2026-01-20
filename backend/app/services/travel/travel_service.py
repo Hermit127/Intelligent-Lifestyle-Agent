@@ -4,7 +4,7 @@
 import json
 from datetime import datetime, date, timedelta
 from typing import Optional, List, Dict
-from app.services.ai_client import DeepSeekClient, TavilyClient
+from app.services.user.ai_client import DeepSeekClient, TavilyClient
 from app.schemas.travel import DayItinerary, ActivityItem
 
 

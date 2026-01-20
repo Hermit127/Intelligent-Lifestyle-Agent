@@ -119,33 +119,32 @@ class DeepSeekClient:
     async def analyze_dishes(self, dish_names: List[str], user_allergies: Optional[List[str]] = None) -> Dict:
         """
 分析菜品信息"""
-        prompt = f"""
-请分析以下菜品的详细信息：
+        dish_block = "\n".join(f"{i + 1}. {dish}" for i, dish in enumerate(dish_names))
+        allergy_text = ", ".join(user_allergies) if user_allergies else "无"
 
-菜品列表：
-{chr(10).join(f'{i+1}. {dish}' for i, dish in enumerate(dish_names))}
-
-用户过敏源：{', '.join(user_allergies) if user_allergies else '无'}
-
-请提供：
-1. 每道菜的主要食材和配料
-2. 可能的过敏原（海鲜、花生、麸质、蛋奶等）
-3. 大致热量估算（kcal/份）
-4. 健康标签（低糖、低脂、高蛋白等）
-
-请以 JSON 格式返回，格式如下：
-{
-    "dishes": [
-        {
-            "name": "菜品名",
-            "ingredients": ["食材1", "食材2"],
-            "allergens": ["过敏原1"],
-            "calories": 估算热量,
-            "tags": ["标签1", "标签2"]
-        }
-    ]
-}
-"""
+        # NOTE: Don't use an f-string containing unescaped `{}` for the JSON example.
+        prompt = (
+            "请分析以下菜品的详细信息：\n\n"
+            f"菜品列表：\n{dish_block}\n\n"
+            f"用户过敏源：{allergy_text}\n\n"
+            "请提供：\n"
+            "1. 每道菜的主要食材和配料\n"
+            "2. 可能的过敏原（海鲜、花生、麸质、蛋奶等）\n"
+            "3. 大致热量估算（kcal/份）\n"
+            "4. 健康标签（低糖、低脂、高蛋白等）\n\n"
+            "请以 JSON 格式返回，格式如下：\n"
+            "{\n"
+            '  "dishes": [\n'
+            "    {\n"
+            '      "name": "菜品名",\n'
+            '      "ingredients": ["食材1", "食材2"],\n'
+            '      "allergens": ["过敏原1"],\n'
+            '      "calories": 估算热量,\n'
+            '      "tags": ["标签1", "标签2"]\n'
+            "    }\n"
+            "  ]\n"
+            "}\n"
+        )
 
         messages = [{"role": "user", "content": prompt}]
         response = await self.chat_completion(messages, temperature=0.3)
