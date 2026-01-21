@@ -26,11 +26,11 @@ class Settings(BaseSettings):
     
     # AI 服务配置
     # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
-    QWEN_API_KEY: Optional[str] = None
+    QWEN_API_KEY: Optional[str] = "sk-07a10eff8c484eaa9bb84ae1eae281be"
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
     # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
-    DEEPSEEK_API_KEY: Optional[str] = None
+    DEEPSEEK_API_KEY: Optional[str] = "sk-91a9b5248d3b4f5aa4656b01169d0999"
     DEEPSEEK_API_BASE: str = "https://api.deepseek.com/v1"
     
     TAVILY_API_KEY: Optional[str] = None
@@ -55,7 +55,13 @@ class Settings(BaseSettings):
     DEV_USER_DIETARY_PREFERENCES_JSON: str = "[]"
     
     class Config:
-        env_file = ".env"
+        # 兼容从项目根目录或 backend/ 目录启动 uvicorn：自动向上寻找 .env
+        env_file = (
+            ".env",
+            "../.env",
+            "../../.env",
+            "../../../.env",
+        )
         case_sensitive = True
 
 

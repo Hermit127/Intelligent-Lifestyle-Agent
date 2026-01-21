@@ -19,9 +19,16 @@ async def lifespan(app: FastAPI):
     print(f"📝 应用版本: {settings.APP_VERSION}")
     print(f"🔧 调试模式: {settings.DEBUG}")
     
-    # 创建数据库表
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # 创建数据库表（Dev bypass 模式下不依赖数据库）
+    if settings.DEV_BYPASS_DB:
+        print("⚠️ DEV_BYPASS_DB 已启用：跳过数据库初始化")
+    else:
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        except Exception as e:
+            print(f"❌ 数据库初始化失败：{e}")
+            raise
     
     yield
     
