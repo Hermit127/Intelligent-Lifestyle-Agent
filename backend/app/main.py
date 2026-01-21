@@ -3,7 +3,9 @@
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from app.core.config import settings
 from app.api.v1.api import api_router
@@ -18,6 +20,13 @@ async def lifespan(app: FastAPI):
     print("🚀 启动智能生活服务助手...")
     print(f"📝 应用版本: {settings.APP_VERSION}")
     print(f"🔧 调试模式: {settings.DEBUG}")
+    
+    # 创建静态文件目录
+    static_dir = Path("static")
+    static_dir.mkdir(exist_ok=True)
+    avatar_dir = static_dir / "avatars"
+    avatar_dir.mkdir(exist_ok=True)
+    print(f"📁 静态文件目录已创建: {static_dir.absolute()}")
     
     # 创建数据库表
     async with engine.begin() as conn:
@@ -47,6 +56,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 配置静态文件服务
+static_dir = Path("static")
+if static_dir.exists():
+    app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 注册路由
 app.include_router(api_router, prefix="/api/v1")
