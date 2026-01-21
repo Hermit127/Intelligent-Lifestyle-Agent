@@ -1,42 +1,34 @@
-# FastAPI 核心
-fastapi==0.109.0
-uvicorn[standard]==0.27.0
-pydantic==2.5.3
-pydantic-settings==2.1.0
+#
+# backend/requirements.txt
+# 智能生活服务助手后端 - 完整依赖
+#
 
-# 数据库
-sqlalchemy==2.0.25
-asyncpg==0.29.0
-alembic==1.13.1
-psycopg2-binary==2.9.9
+# ===== 核心Web框架 =====
+# FastAPI - 现代异步Web框架
+fastapi==0.104.1
 
-# 认证
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
-python-multipart==0.0.6
+# ===== 数据库 =====
+# SQLAlchemy ORM框架 - 支持异步
+sqlalchemy==2.0.23
 
-# Redis
-redis==5.0.1
-hiredis==2.3.2
+# ===== HTTP请求 =====
+# 用于调用外部API（讯飞、深度求索等）
+requests==2.31.0
 
-# HTTP 客户端
-httpx==0.26.0
-aiohttp==3.9.1
+# ===== Flask支持（Tools/api） =====
+# Flask Web框架 - 用于Tools模块
+Flask==3.0.0
 
-# AI SDK
-openai==1.10.0  # 用于兼容 Qwen/DeepSeek API
-anthropic==0.18.0
-
-# 工具库
+# ===== 环境变量 =====
+# .env文件加载
 python-dotenv==1.0.0
-pillow==10.2.0
-pytesseract==0.3.10
 
-# 日志与监控
-loguru==0.7.2
-
-# 开发工具
+# ===== 测试 =====
+# 单元测试框架
 pytest==7.4.4
-pytest-asyncio==0.23.3
-black==24.1.1
-flake8==7.0.0
+# 异步测试支持
+pytest-asyncio==0.21.1
+
+# ===== 开发工具 =====
+# HTTP客户端测试工具
+httpx==0.25.1
