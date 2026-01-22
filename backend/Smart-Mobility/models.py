@@ -1,57 +1,51 @@
 # models.py
-from sqlalchemy import String, Integer
-from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, relationship
-from sqlalchemy import Table, Column, ForeignKey, DateTime
+from sqlalchemy import String, Integer, Float, DateTime
+from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 
 from db import Base
 
-# 语音输入暂存 / 暂存后转文字变为 Search_Input
-class Voice_Input(Base):
-    __tablename__ = 'voice_input'
-    
-#    user_id
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-
-
 # 搜索输入
 class Search_Input(Base):
-    __tablename__ = 'search_input'
+    __tablename__ = 'search_history'
+    
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, nullable=True, index=True)
+    search_input: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
+    search_time: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    search_type: Mapped[str] = mapped_column(String(50), nullable=True, default="general")
+    ai_response: Mapped[str] = mapped_column(String(1000), nullable=True)
 
-#    user_id
+class Weather(Base):
+    __tablename__ = 'weathers'
+    
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    city: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    weather: Mapped[str] = mapped_column(String(64), nullable=False)
+    min_temperature: Mapped[float] = mapped_column(Float, nullable=False)
+    max_temperature: Mapped[float] = mapped_column(Float, nullable=False)
+    humidity: Mapped[float] = mapped_column(Float, nullable=False)
+    wind_speed: Mapped[float] = mapped_column(Float, nullable=False)
+    wind_direction: Mapped[str] = mapped_column(String(64), nullable=False)
+    precipitation: Mapped[float] = mapped_column(Float, nullable=False)
+    date: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+class Route(Base):
+    __tablename__ = 'routes'
+    
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    start_location: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
+    end_location: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
+    distance_km: Mapped[float] = mapped_column(Float, nullable=False)
+    estimated_time_min: Mapped[float] = mapped_column(Float, nullable=False)
+    transportation_mode: Mapped[str] = mapped_column(String(64), nullable=False)
 
-
-# 每日日程
-class Schedule(Base):
-    __tablename__ = 'schedule'
-
-#    user_id
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    destination : Mapped[String] = mapped_column(String(64), nullable=False, index=True)                    # 目的地
-    date : Mapped[DateTime] = mapped_column(DateTime, nullable=False, index=True)                           # 日期
-    weather : Mapped[String] = mapped_column(String(64), nullable=False, index=True)                        # 天气
-    celsius_min : Mapped[float] = mapped_column(float, nullable=False, index=True)                          # 最低温度
-    celsius_max : Mapped[float] = mapped_column(float, nullable=False, index=True)                          # 最高温度
-    travel_recommendation : Mapped[String] = mapped_column(String(64), nullable=False, index=True)          # 出行建议(目的地)
-    clothing_recommendation : Mapped[String] = mapped_column(String(64), nullable=False, index=True)        # 着装建议(目的地)
-
-    # 外键指向Schedules
-    schedules_id: Mapped[int] = mapped_column(ForeignKey("schedules.id"))
-    # 关系定义
-    schedules: Mapped["Schedules"] = relationship("Schedules", back_populates="schedule")
-
-# 日程表
-class Schedules(Base):
-    __tablename__ = 'schedules'
-
-#    user_id
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    location : Mapped[String] = mapped_column(String(64), nullable=False, index=True)
-    destination : Mapped[String] = mapped_column(String(64), nullable=False, index=True)
-
-    Schedules : Mapped[list['Schedule']] = relationship('Schedule', back_populates="schedules")
+class Ticket(Base):
+    __tablename__ = 'tickets'
+    
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    attraction_name: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    remaining_amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    link: Mapped[str] = mapped_column(String(191), nullable=False)
+    date: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)

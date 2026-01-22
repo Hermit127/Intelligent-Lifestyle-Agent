@@ -1,34 +1,16 @@
-#
-# backend/requirements.txt
-# 智能生活服务助手后端 - 完整依赖
-#
-
-# ===== 核心Web框架 =====
-# FastAPI - 现代异步Web框架
-fastapi==0.104.1
-
-# ===== 数据库 =====
-# SQLAlchemy ORM框架 - 支持异步
-sqlalchemy==2.0.23
-
-# ===== HTTP请求 =====
-# 用于调用外部API（讯飞、深度求索等）
+# requirements.txt
+fastapi==0.110.0
+uvicorn[standard]==0.29.0
+sqlalchemy==2.0.35
 requests==2.31.0
-
-# ===== Flask支持（Tools/api） =====
-# Flask Web框架 - 用于Tools模块
-Flask==3.0.0
-
-# ===== 环境变量 =====
-# .env文件加载
-python-dotenv==1.0.0
-
-# ===== 测试 =====
-# 单元测试框架
+Flask==3.0.3
+python-dotenv==1.0.1
 pytest==7.4.4
-# 异步测试支持
 pytest-asyncio==0.21.1
-
-# ===== 开发工具 =====
-# HTTP客户端测试工具
-httpx==0.25.1
+httpx==0.27.0
+pydantic==2.8.0
+pydantic-core==2.20.0
+greenlet==3.1.0
+starlette==0.36.3
+anyio==4.6.0
+pymysql==1.1.2

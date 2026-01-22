@@ -1,18 +1,16 @@
 # 智能出行 -> Smart Mobility
 
 ## 📦 核心功能
-- ✅ 自然语音输入解析
 - ✅ 多源信息整合（天气、路线、票务）
 - ✅ 可视化行程表生成（扣50 Tokens）
 
 ## 🏗️ 分支架构
 ``` bash
 Smart-Mobility/
-├── routers/                # api
+├── api/                # api
 │   ├── __init__.py
 ├── services/               # 操作服务
 │   ├── __init__.py
-│   ├── speech_to_text.py   # 语音转文字
 ├── __init__.py
 ├── .env                    # 环境变量
 ├── .gitignore              # git忽视
@@ -20,7 +18,6 @@ Smart-Mobility/
 ├── main.py                 # 主程序
 ├── models.py               # 数据模型
 ├── Readme.md
-├── requirements.txt        # 版本依赖
 ```
 
 ## 🚀 快速开始
