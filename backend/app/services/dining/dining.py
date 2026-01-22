@@ -6,7 +6,7 @@ from http import HTTPStatus
 from typing import Dict, Any, Optional
 
 # 配置 API KEY (建议在环境变量中设置，这里为了演示直接赋值)
-dashscope.api_key = "sk-326918771505490b95636fb3975bfc0b"  # <--- 请替换这里
+#dashscope.api_key = "sk-326918771505490b95636fb3975bfc0b"  # <--- 请替换这里
 
 class MockUserAccount:
     """

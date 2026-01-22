@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     
     # AI 服务配置
     # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
-    QWEN_API_KEY: Optional[str] = "sk-07a10eff8c484eaa9bb84ae1eae281be"
+    QWEN_API_KEY: Optional[str] = "sk-326918771505490b95636fb3975bfc0b"
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
     # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。

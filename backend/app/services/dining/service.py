@@ -37,6 +37,15 @@ class DiningService:
                 print(f"JSON解析失败，原始文本: {text}")
                 return {"dishes": []}
 
+    @staticmethod
+    def _normalize_dish_name(name: Optional[str]) -> str:
+        if not isinstance(name, str):
+            return ""
+        cleaned = name.replace("\u3000", " ").strip()
+        # Collapse whitespace to improve matching across OCR/LLM
+        cleaned = " ".join(cleaned.split())
+        return cleaned
+
     async def recognize_and_analyze(
         self,
         image_base64: str,
@@ -121,11 +130,20 @@ class DiningService:
             )
         except Exception as e:
             print(f"DeepSeek 调用失败: {e}")
+            # DeepSeek 已配置但调用失败时，不要静默吞掉，否则上层会误以为“模型没返回字段”。
+            if settings.DEEPSEEK_API_KEY:
+                raise
             analysis_result = {"dishes": [], "recommendations": []}
 
-        analysis_map = {d.get("name"): d for d in analysis_result.get("dishes", []) if d.get("name")}
+        analysis_map = {
+            self._normalize_dish_name(d.get("name")): d
+            for d in (analysis_result.get("dishes", []) or [])
+            if isinstance(d, dict) and d.get("name")
+        }
         recommended_name_set = {
-            r.get("name") for r in (analysis_result.get("recommendations") or []) if isinstance(r, dict)
+            self._normalize_dish_name(r.get("name"))
+            for r in (analysis_result.get("recommendations") or [])
+            if isinstance(r, dict) and r.get("name")
         }
 
         dishes: List[DishInfo] = []
@@ -136,7 +154,18 @@ class DiningService:
             name = q_dish.get("name")
             if not isinstance(name, str) or not name:
                 continue
-            a_dish = analysis_map.get(name, {})
+            normalized_name = self._normalize_dish_name(name)
+            a_dish = analysis_map.get(normalized_name, {})
+
+            # 补全 DeepSeek 缺省字段，避免下游看到 None/缺字段像“没返回”。
+            if not isinstance(a_dish, dict):
+                a_dish = {}
+            if not isinstance(a_dish.get("ingredients"), list):
+                a_dish["ingredients"] = []
+            if not isinstance(a_dish.get("allergens"), list):
+                a_dish["allergens"] = []
+            if not isinstance(a_dish.get("tags"), list):
+                a_dish["tags"] = []
 
             nutrition_obj: Optional[NutritionEstimate] = None
             nutrition = a_dish.get("nutrition")
@@ -148,6 +177,14 @@ class DiningService:
                     sodium_mg_range=nutrition.get("sodium_mg_range"),
                 )
 
+            estimated_calories = a_dish.get("calories")
+            if estimated_calories is None and nutrition_obj and nutrition_obj.calories_kcal_range:
+                try:
+                    lo, hi = nutrition_obj.calories_kcal_range
+                    estimated_calories = (float(lo) + float(hi)) / 2.0
+                except Exception:
+                    estimated_calories = None
+
             dish_info = DishInfo(
                 name=name,
                 category=q_dish.get("category"),
@@ -155,7 +192,7 @@ class DiningService:
                 description=q_dish.get("description"),
                 ingredients=a_dish.get("ingredients", []),
                 allergens=a_dish.get("allergens", []),
-                estimated_calories=a_dish.get("calories"),
+                estimated_calories=estimated_calories,
                 estimated_calories_range=(nutrition_obj.calories_kcal_range if nutrition_obj else None),
                 nutrition=nutrition_obj,
                 tags=a_dish.get("tags", []),
@@ -181,7 +218,7 @@ class DiningService:
                     )
 
             # Prefer model-ranked recommendations; fallback to tag match.
-            if dish_info.name in recommended_name_set:
+            if normalized_name in recommended_name_set:
                 recommendations.append(dish_info)
             elif user_tags and dish_info.tags:
                 if any(tag in dish_info.tags for tag in user_tags):

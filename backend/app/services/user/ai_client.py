@@ -1,10 +1,15 @@
 """
 AI 服务客户端封装
 """
+import asyncio
 import httpx
 import base64
-from typing import Optional, List, Dict
+import binascii
+import io
+from typing import Optional, List, Dict, Any
 from app.core.config import settings
+
+from PIL import Image
 
 
 class QwenVLClient:
@@ -13,6 +18,56 @@ class QwenVLClient:
     def __init__(self):
         self.api_key = settings.QWEN_API_KEY
         self.api_base = settings.QWEN_API_BASE
+
+    def _compress_image_base64(self, image_base64: str, max_side: int = 1024, jpeg_quality: int = 80) -> str:
+        """对传入图片做轻量压缩，减少上传体积与超时概率。
+
+        支持两种输入：
+        - 纯 base64
+        - data URL（data:image/...;base64,xxxx）
+        """
+
+        raw = (image_base64 or "").strip()
+        if not raw:
+            return raw
+
+        prefix = ""
+        if raw.startswith("data:image/"):
+            comma = raw.find(",")
+            if comma != -1:
+                prefix = raw[: comma + 1]
+                raw = raw[comma + 1 :]
+
+        try:
+            img_bytes = base64.b64decode(raw, validate=True)
+        except (binascii.Error, ValueError):
+            # 输入不是标准 base64，原样返回，交给下游报错更明确
+            return image_base64
+
+        try:
+            with Image.open(io.BytesIO(img_bytes)) as im:
+                # 转 RGB，避免 PNG/WEBP alpha 导致 JPEG 保存失败
+                if im.mode not in ("RGB", "L"):
+                    im = im.convert("RGB")
+                elif im.mode == "L":
+                    im = im.convert("RGB")
+
+                w, h = im.size
+                if max(w, h) > max_side:
+                    scale = max_side / float(max(w, h))
+                    new_size = (max(1, int(w * scale)), max(1, int(h * scale)))
+                    im = im.resize(new_size, Image.Resampling.LANCZOS)
+
+                out = io.BytesIO()
+                im.save(out, format="JPEG", quality=jpeg_quality, optimize=True)
+                compressed_b64 = base64.b64encode(out.getvalue()).decode("utf-8")
+        except Exception:
+            # 任何 Pillow 处理异常都不阻断流程，回退为原图
+            return image_base64
+
+        if prefix:
+            return prefix + compressed_b64
+        return compressed_b64
 
     async def recognize_image(self, image_base64: str, prompt: str) -> str:
         """
@@ -37,7 +92,10 @@ class QwenVLClient:
             "Content-Type": "application/json",
         }
 
-        image_payload = image_base64.strip()
+        # 上传前压缩图片，降低网络负载并减少超时概率
+        compressed = self._compress_image_base64(image_base64)
+
+        image_payload = compressed.strip()
         # Accept either a full data URL or raw base64.
         if not image_payload.startswith("data:image/"):
             image_payload = f"data:image/jpeg;base64,{image_payload}"
@@ -60,23 +118,39 @@ class QwenVLClient:
             }
         }
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            try:
-                response = await client.post(
-                    f"{self.api_base}/services/aigc/multimodal-generation/generation",
-                    headers=headers,
-                    json=payload,
-                )
-                response.raise_for_status()
-            except httpx.HTTPStatusError as e:
-                body = ""
+        # 视觉模型推理通常较慢：加长 read timeout。
+        timeout = httpx.Timeout(connect=20.0, read=180.0, write=60.0, pool=20.0)
+
+        # 用户要求“无代理环境”：强制忽略任何 HTTP(S)_PROXY/ALL_PROXY。
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+            last_exc: Optional[Exception] = None
+            for attempt in range(3):
                 try:
-                    body = e.response.text
-                except Exception:
-                    body = "(no response body)"
-                raise ValueError(f"Qwen API HTTP {e.response.status_code}: {body}") from e
-            except httpx.RequestError as e:
-                raise ValueError(f"Qwen API request error: {str(e)}") from e
+                    response = await client.post(
+                        f"{self.api_base}/services/aigc/multimodal-generation/generation",
+                        headers=headers,
+                        json=payload,
+                    )
+                    response.raise_for_status()
+                    last_exc = None
+                    break
+                except httpx.HTTPStatusError as e:
+                    body = ""
+                    try:
+                        body = e.response.text
+                    except Exception:
+                        body = "(no response body)"
+                    raise ValueError(f"Qwen API HTTP {e.response.status_code}: {body}") from e
+                except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.ConnectError, httpx.RemoteProtocolError) as e:
+                    # 这类错误多数是网络抖动/链路不稳：短暂退避后重试。
+                    last_exc = e
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                except httpx.RequestError as e:
+                    last_exc = e
+                    break
+
+            if last_exc is not None:
+                raise ValueError(f"Qwen API request error: {str(last_exc)}") from last_exc
 
             result = response.json()
 
@@ -108,6 +182,7 @@ class DeepSeekClient:
         messages: List[Dict[str, str]],
         temperature: float = 0.7,
         max_tokens: int = 2000,
+        response_format: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         对话补全
@@ -135,16 +210,83 @@ class DeepSeekClient:
             "max_tokens": max_tokens,
         }
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{self.api_base}/chat/completions",
-                headers=headers,
-                json=payload
-            )
-            response.raise_for_status()
-            result = response.json()
+        if response_format is not None:
+            payload["response_format"] = response_format
 
+        timeout = httpx.Timeout(connect=20.0, read=180.0, write=60.0, pool=20.0)
+
+        # 用户环境要求“无代理”：忽略任何 HTTP(S)_PROXY/ALL_PROXY。
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+            last_exc: Optional[Exception] = None
+            for attempt in range(3):
+                try:
+                    response = await client.post(
+                        f"{self.api_base}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+                    response.raise_for_status()
+                    last_exc = None
+                    break
+                except httpx.HTTPStatusError as e:
+                    body = ""
+                    try:
+                        body = e.response.text
+                    except Exception:
+                        body = "(no response body)"
+                    raise ValueError(f"DeepSeek API HTTP {e.response.status_code}: {body}") from e
+                except (httpx.ReadTimeout, httpx.ConnectTimeout, httpx.ConnectError, httpx.RemoteProtocolError) as e:
+                    last_exc = e
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                except httpx.RequestError as e:
+                    last_exc = e
+                    break
+
+            if last_exc is not None:
+                raise ValueError(f"DeepSeek API request error: {str(last_exc)}") from last_exc
+
+            result = response.json()
             return result["choices"][0]["message"]["content"]
+
+    @staticmethod
+    def _extract_json_object(text: str) -> Optional[str]:
+        """从文本中提取第一个完整 JSON 对象（基于花括号配对）。
+
+        用于兜底：当模型输出混入了说明文字/Markdown 时，正则可能误伤。
+        """
+
+        s = (text or "").strip()
+        start = s.find("{")
+        if start < 0:
+            return None
+
+        depth = 0
+        in_string = False
+        escape = False
+        for i in range(start, len(s)):
+            ch = s[i]
+
+            if in_string:
+                if escape:
+                    escape = False
+                elif ch == "\\":
+                    escape = True
+                elif ch == '"':
+                    in_string = False
+                continue
+
+            if ch == '"':
+                in_string = True
+                continue
+
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return s[start : i + 1]
+
+        return None
 
     async def analyze_dishes(self, dish_names: List[str], user_allergies: Optional[List[str]] = None) -> Dict:
         """
@@ -177,16 +319,129 @@ class DeepSeekClient:
         )
 
         messages = [{"role": "user", "content": prompt}]
-        response = await self.chat_completion(messages, temperature=0.3)
+        response = await self.chat_completion(
+            messages,
+            temperature=0.3,
+            response_format={"type": "json_object"},
+        )
 
-        # 解析 JSON
         import json
-        import re
-        # 提取 JSON 部分
-        json_match = re.search(r'\{.*\}', response, re.DOTALL)
-        if json_match:
-            return json.loads(json_match.group())
+
+        try:
+            return json.loads(response)
+        except json.JSONDecodeError:
+            extracted = self._extract_json_object(response)
+            if extracted:
+                try:
+                    return json.loads(extracted)
+                except json.JSONDecodeError as e:
+                    preview = (response or "")[:400].replace("\n", " ")
+                    raise ValueError(f"DeepSeek returned invalid JSON (preview): {preview}") from e
+
         return {"dishes": []}
+
+
+    async def analyze_dishes_map(
+        self,
+        dish_names: List[str],
+        user_allergies: Optional[List[str]] = None,
+    ) -> Dict[str, Dict[str, Any]]:
+        """按菜名返回简化结构。
+
+        返回示例：
+        {
+          "宫保鸡丁": {"ingredients": [...], "allergens": [...], "calories": 320, "tags": [...]},
+          ...
+        }
+        """
+
+        names = [n.strip() for n in (dish_names or []) if isinstance(n, str) and n.strip()]
+        if not names:
+            return {}
+
+        dish_block = "\n".join(f"- {n}" for n in names)
+        allergy_text = ", ".join(user_allergies) if user_allergies else "无"
+
+        prompt = (
+            "请分析以下菜品，并严格只输出一个 JSON 对象（不要 Markdown、不要代码块、不要解释文字）。\n\n"
+            f"菜品列表：\n{dish_block}\n\n"
+            f"用户过敏原：{allergy_text}\n\n"
+            "输出 JSON 结构要求：\n"
+            "- 顶层必须是对象（dict），每个 key 是菜品名（与输入一致）\n"
+            "- value 只能包含 4 个字段：ingredients(数组)、allergens(数组)、calories(数字)、tags(数组)\n"
+            "- 不要输出任何其他字段\n\n"
+            "示例：\n"
+            "{\n"
+            "  \"宫保鸡丁\": {\"ingredients\": [\"鸡肉\"], \"allergens\": [\"花生\"], \"calories\": 320, \"tags\": [\"高蛋白\"]}\n"
+            "}\n"
+        )
+
+        response = await self.chat_completion(
+            [{"role": "user", "content": prompt}],
+            temperature=0.2,
+            response_format={"type": "json_object"},
+        )
+
+        import json
+
+        try:
+            data = json.loads(response)
+        except json.JSONDecodeError:
+            extracted = self._extract_json_object(response)
+            if not extracted:
+                return {}
+            data = json.loads(extracted)
+
+        if not isinstance(data, dict):
+            return {}
+
+        # 轻量清洗：只保留要求的四个字段
+        def _to_str_list(val: Any) -> List[str]:
+            if isinstance(val, list):
+                items: List[str] = []
+                for x in val:
+                    if isinstance(x, str) and x.strip():
+                        items.append(x.strip())
+                return items
+            if isinstance(val, str):
+                s = val.strip()
+                if not s:
+                    return []
+                # Split by common Chinese/English separators
+                for sep in ["、", "，", ",", ";", "；", "|", "/"]:
+                    s = s.replace(sep, ",")
+                parts = [p.strip() for p in s.split(",")]
+                return [p for p in parts if p]
+            return []
+
+        def _to_number(val: Any) -> Optional[float]:
+            if isinstance(val, (int, float)):
+                return float(val)
+            if isinstance(val, str):
+                s = val.strip().lower()
+                if not s:
+                    return None
+                # keep digits/decimal only
+                import re
+                m = re.search(r"(\d+(?:\.\d+)?)", s)
+                if m:
+                    try:
+                        return float(m.group(1))
+                    except Exception:
+                        return None
+            return None
+
+        out: Dict[str, Dict[str, Any]] = {}
+        for k, v in data.items():
+            if not isinstance(k, str) or not isinstance(v, dict):
+                continue
+            out[k] = {
+                "ingredients": _to_str_list(v.get("ingredients")),
+                "allergens": _to_str_list(v.get("allergens")),
+                "calories": _to_number(v.get("calories")),
+                "tags": _to_str_list(v.get("tags")),
+            }
+        return out
 
 
     async def analyze_menu(
@@ -262,14 +517,25 @@ class DeepSeekClient:
         )
 
         messages = [{"role": "user", "content": prompt}]
-        response = await self.chat_completion(messages, temperature=0.2)
+        response = await self.chat_completion(
+            messages,
+            temperature=0.2,
+            response_format={"type": "json_object"},
+        )
 
         import json
-        import re
 
-        json_match = re.search(r"\{.*\}", response, re.DOTALL)
-        if json_match:
-            return json.loads(json_match.group())
+        try:
+            return json.loads(response)
+        except json.JSONDecodeError:
+            extracted = self._extract_json_object(response)
+            if extracted:
+                try:
+                    return json.loads(extracted)
+                except json.JSONDecodeError as e:
+                    preview = (response or "")[:400].replace("\n", " ")
+                    raise ValueError(f"DeepSeek returned invalid JSON (preview): {preview}") from e
+
         return {"dishes": [], "recommendations": []}
 
 
