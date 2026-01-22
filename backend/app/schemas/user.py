@@ -81,3 +81,88 @@ class SignInResponse(BaseModel):
     tokens_gained: int
     new_balance: int
     streak: int
+
+
+# ===== 密码管理 =====
+class PasswordChangeRequest(BaseModel):
+    """修改密码请求"""
+    old_password: str = Field(..., min_length=6, max_length=50)
+    new_password: str = Field(..., min_length=6, max_length=50)
+
+
+class PasswordResetRequest(BaseModel):
+    """重置密码请求"""
+    username: str = Field(..., min_length=3, max_length=50)
+    email: Optional[EmailStr] = None
+
+
+class MessageResponse(BaseModel):
+    """通用消息响应"""
+    success: bool
+    message: str
+
+
+# ===== 统计数据 =====
+class TokenStats(BaseModel):
+    """Token 统计"""
+    total_earned: int = 0
+    total_spent: int = 0
+    current_balance: int = 0
+    transaction_count: int = 0
+
+
+class SignInStats(BaseModel):
+    """签到统计"""
+    streak_days: int = 0
+    total_signins: int = 0
+
+
+class UsageStats(BaseModel):
+    """使用统计"""
+    menu_recognition_count: int = 0
+    travel_planning_count: int = 0
+
+
+class UserStatsResponse(BaseModel):
+    """用户统计数据响应"""
+    user_id: int
+    username: str
+    token_stats: TokenStats
+    signin_stats: SignInStats
+    usage_stats: UsageStats
+
+
+# ===== 用户偏好 =====
+class UserPreferencesResponse(BaseModel):
+    """用户偏好响应"""
+    allergies: Optional[List[str]] = None
+    dietary_preferences: Optional[List[str]] = None
+
+
+class UserPreferencesUpdate(BaseModel):
+    """更新用户偏好"""
+    allergies: Optional[List[str]] = None
+    dietary_preferences: Optional[List[str]] = None
+
+
+# ===== 用户设置 =====
+class UserSettingsResponse(BaseModel):
+    """用户设置响应"""
+    email: Optional[str] = None
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
+    is_active: bool = True
+
+
+class UserSettingsUpdate(BaseModel):
+    """更新用户设置"""
+    email: Optional[EmailStr] = None
+    nickname: Optional[str] = None
+
+
+# ===== 头像上传 =====
+class AvatarUploadResponse(BaseModel):
+    """头像上传响应"""
+    success: bool
+    message: str
+    avatar_url: str

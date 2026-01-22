@@ -3,21 +3,37 @@
 """
 from datetime import datetime, date
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, func, case
 
 from app.db.session import get_db
 from app.models.user import User, TokenRecord
+from app.models.dining import MenuAnalysis
+from app.models.travel import TravelPlan
 from app.schemas.user import (
     UserProfile,
     UserProfileUpdate,
     TokenRecordSchema,
     SignInResponse,
+    PasswordChangeRequest,
+    PasswordResetRequest,
+    MessageResponse,
+    UserStatsResponse,
+    TokenStats,
+    SignInStats,
+    UsageStats,
+    UserPreferencesResponse,
+    UserPreferencesUpdate,
+    UserSettingsResponse,
+    UserSettingsUpdate,
+    AvatarUploadResponse,
 )
-from app.core.security import get_current_user_id
+from app.core.security import get_current_user_id, verify_password, get_password_hash
 from app.core.config import settings
 import json
+import uuid
+from pathlib import Path
 
 router = APIRouter()
 
@@ -185,3 +201,337 @@ async def get_token_records(
     records = result.scalars().all()
     
     return records
+
+
+# ===== 密码管理 =====
+@router.put("/password", response_model=MessageResponse)
+async def change_password(
+    password_data: PasswordChangeRequest,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """修改用户密码"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 验证旧密码
+    if not verify_password(password_data.old_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="旧密码错误"
+        )
+    
+    # 检查新旧密码是否相同
+    if password_data.old_password == password_data.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="新密码不能与旧密码相同"
+        )
+    
+    # 更新密码
+    user.hashed_password = get_password_hash(password_data.new_password)
+    user.updated_at = datetime.utcnow()
+    await db.commit()
+    
+    return MessageResponse(
+        success=True,
+        message="密码修改成功"
+    )
+
+
+@router.post("/password/reset", response_model=MessageResponse)
+async def reset_password(
+    reset_data: PasswordResetRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    """重置密码（简化版本，需要邮箱验证）"""
+    # 查找用户
+    query = select(User).where(User.username == reset_data.username)
+    if reset_data.email:
+        query = query.where(User.email == reset_data.email)
+    
+    result = await db.execute(query)
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在或邮箱不匹配"
+        )
+    
+    # 简化版本：返回提示信息
+    # 生产环境应该发送重置链接到邮箱
+    return MessageResponse(
+        success=True,
+        message="密码重置功能需要邮箱验证，请联系管理员或使用修改密码功能"
+    )
+
+
+# ===== 统计数据 =====
+@router.get("/stats", response_model=UserStatsResponse)
+async def get_user_stats(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取用户统计数据"""
+    # 查询用户基本信息
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 统计 Token 记录
+    token_stats_result = await db.execute(
+        select(
+            func.sum(case((TokenRecord.amount > 0, TokenRecord.amount), else_=0)).label("total_earned"),
+            func.sum(case((TokenRecord.amount < 0, func.abs(TokenRecord.amount)), else_=0)).label("total_spent"),
+            func.count(TokenRecord.id).label("transaction_count")
+        ).where(TokenRecord.user_id == user_id)
+    )
+    token_stats_row = token_stats_result.first()
+    
+    token_stats = TokenStats(
+        total_earned=int(token_stats_row.total_earned or 0),
+        total_spent=int(token_stats_row.total_spent or 0),
+        current_balance=user.token_balance,
+        transaction_count=int(token_stats_row.transaction_count or 0)
+    )
+    
+    # 统计签到次数
+    signin_count_result = await db.execute(
+        select(func.count(TokenRecord.id))
+        .where(TokenRecord.user_id == user_id)
+        .where(TokenRecord.transaction_type == "signin")
+    )
+    total_signins = signin_count_result.scalar() or 0
+    
+    signin_stats = SignInStats(
+        streak_days=user.signin_streak,
+        total_signins=int(total_signins)
+    )
+    
+    # 统计使用次数
+    menu_count_result = await db.execute(
+        select(func.count(MenuAnalysis.id))
+        .where(MenuAnalysis.user_id == user_id)
+    )
+    menu_count = menu_count_result.scalar() or 0
+    
+    travel_count_result = await db.execute(
+        select(func.count(TravelPlan.id))
+        .where(TravelPlan.user_id == user_id)
+    )
+    travel_count = travel_count_result.scalar() or 0
+    
+    usage_stats = UsageStats(
+        menu_recognition_count=int(menu_count),
+        travel_planning_count=int(travel_count)
+    )
+    
+    return UserStatsResponse(
+        user_id=user.id,
+        username=user.username,
+        token_stats=token_stats,
+        signin_stats=signin_stats,
+        usage_stats=usage_stats
+    )
+
+
+# ===== 用户偏好 =====
+@router.get("/preferences", response_model=UserPreferencesResponse)
+async def get_preferences(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取用户偏好设置"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    return UserPreferencesResponse(
+        allergies=json.loads(user.allergies) if user.allergies else None,
+        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None
+    )
+
+
+@router.put("/preferences", response_model=UserPreferencesResponse)
+async def update_preferences(
+    preferences_data: UserPreferencesUpdate,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """更新用户偏好设置"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 更新偏好设置
+    if preferences_data.allergies is not None:
+        user.allergies = json.dumps(preferences_data.allergies, ensure_ascii=False)
+    if preferences_data.dietary_preferences is not None:
+        user.dietary_preferences = json.dumps(preferences_data.dietary_preferences, ensure_ascii=False)
+    
+    user.updated_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(user)
+    
+    return UserPreferencesResponse(
+        allergies=json.loads(user.allergies) if user.allergies else None,
+        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None
+    )
+
+
+# ===== 用户设置 =====
+@router.get("/settings", response_model=UserSettingsResponse)
+async def get_settings(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取用户设置"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    return UserSettingsResponse(
+        email=user.email,
+        nickname=user.nickname,
+        avatar_url=user.avatar_url,
+        is_active=user.is_active
+    )
+
+
+@router.put("/settings", response_model=UserSettingsResponse)
+async def update_settings(
+    settings_data: UserSettingsUpdate,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """更新用户设置"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 更新设置
+    if settings_data.email is not None:
+        # 检查邮箱是否已被其他用户使用
+        if settings_data.email != user.email:
+            email_check = await db.execute(
+                select(User).where(User.email == settings_data.email).where(User.id != user_id)
+            )
+            if email_check.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="该邮箱已被其他用户使用"
+                )
+        user.email = settings_data.email
+    
+    if settings_data.nickname is not None:
+        user.nickname = settings_data.nickname
+    
+    user.updated_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(user)
+    
+    return UserSettingsResponse(
+        email=user.email,
+        nickname=user.nickname,
+        avatar_url=user.avatar_url,
+        is_active=user.is_active
+    )
+
+
+# ===== 头像上传 =====
+@router.post("/avatar", response_model=AvatarUploadResponse)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """上传用户头像"""
+    # 验证用户存在
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    # 验证文件类型
+    allowed_types = ["image/jpeg", "image/png", "image/gif", "image/jpg", "image/webp"]
+    if file.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"不支持的文件类型，仅支持: {', '.join(allowed_types)}"
+        )
+    
+    # 验证文件大小（5MB）
+    max_size = 5 * 1024 * 1024  # 5MB
+    file_content = await file.read()
+    if len(file_content) > max_size:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="文件大小超过 5MB 限制"
+        )
+    
+    # 创建头像目录
+    avatar_dir = Path("static/avatars")
+    avatar_dir.mkdir(parents=True, exist_ok=True)
+    
+    # 生成唯一文件名
+    file_ext = file.filename.split(".")[-1] if "." in file.filename else "jpg"
+    filename = f"{uuid.uuid4()}.{file_ext}"
+    file_path = avatar_dir / filename
+    
+    # 保存文件
+    try:
+        with open(file_path, "wb") as f:
+            f.write(file_content)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"文件保存失败: {str(e)}"
+        )
+    
+    # 更新用户头像 URL
+    avatar_url = f"/static/avatars/{filename}"
+    user.avatar_url = avatar_url
+    user.updated_at = datetime.utcnow()
+    await db.commit()
+    
+    return AvatarUploadResponse(
+        success=True,
+        message="头像上传成功",
+        avatar_url=avatar_url
+    )

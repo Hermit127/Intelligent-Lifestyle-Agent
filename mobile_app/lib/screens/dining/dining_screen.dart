@@ -1,0 +1,450 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../services/api_service.dart';
+import '../../providers/token_provider.dart';
+
+/// 智能餐饮助手页面
+class DiningScreen extends StatefulWidget {
+  const DiningScreen({super.key});
+
+  @override
+  State<DiningScreen> createState() => _DiningScreenState();
+}
+
+class _DiningScreenState extends State<DiningScreen> {
+  final ImagePicker _picker = ImagePicker();
+  File? _imageFile;
+  bool _isAnalyzing = false;
+  Map<String, dynamic>? _result;
+  
+  final List<String> _availableTags = [
+    '少油少盐',
+    '控糖',
+    '低脂',
+    '高蛋白',
+    '素食',
+  ];
+  final Set<String> _selectedTags = {};
+  
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        imageQuality: 85,
+      );
+      
+      if (image != null) {
+        setState(() {
+          _imageFile = File(image.path);
+          _result = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('选择图片失败: $e')),
+        );
+      }
+    }
+  }
+  
+  Future<void> _analyzeMenu() async {
+    if (_imageFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先选择菜单图片')),
+      );
+      return;
+    }
+    
+    setState(() {
+      _isAnalyzing = true;
+    });
+    
+    try {
+      // 读取图片并转换为 Base64
+      final bytes = await _imageFile!.readAsBytes();
+      final base64Image = base64Encode(bytes);
+      
+      // 调用 API
+      final apiService = ApiService();
+      final result = await apiService.recognizeMenu(
+        imageBase64: base64Image,
+        userTags: _selectedTags.isNotEmpty ? _selectedTags.toList() : null,
+      );
+      
+      if (result != null && result['success'] == true) {
+        setState(() {
+          _result = result;
+        });
+        
+        // 更新 Token 余额
+        if (mounted) {
+          context.read<TokenProvider>().loadBalance();
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('分析完成！')),
+        );
+      } else {
+        throw Exception('分析失败');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('分析失败: $e')),
+        );
+      }
+    } finally {
+      setState(() {
+        _isAnalyzing = false;
+      });
+    }
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('智能餐饮助手'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 功能说明
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.orange.withOpacity(0.15),
+                    Colors.orange.withOpacity(0.05),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.orange.withOpacity(0.3),
+                  width: 1.5,
+                ),
+              ),
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.restaurant_menu,
+                      size: 48,
+                      color: Colors.orange,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '拍摄或上传菜单图片',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'AI 将为您识别菜品、分析营养、检测过敏原',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 14,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            // 健康标签选择
+            const Text(
+              '选择健康偏好（可选）',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _availableTags.map((tag) {
+                final isSelected = _selectedTags.contains(tag);
+                return FilterChip(
+                  label: Text(tag),
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedTags.add(tag);
+                      } else {
+                        _selectedTags.remove(tag);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+            
+            // 图片选择按钮
+            if (_imageFile == null) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton.icon(
+                  onPressed: () => _pickImage(ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt),
+                  label: const Text(
+                    '拍摄菜单',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: OutlinedButton.icon(
+                  onPressed: () => _pickImage(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library),
+                  label: const Text(
+                    '从相册选择',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.orange,
+                    side: const BorderSide(color: Colors.orange, width: 2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            
+            // 显示选中的图片
+            if (_imageFile != null) ...[
+              Card(
+                child: Column(
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(12),
+                      ),
+                      child: Image.file(
+                        _imageFile!,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: _isAnalyzing ? null : _analyzeMenu,
+                              child: _isAnalyzing
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Text('开始分析（10 Tokens）'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            onPressed: () {
+                              setState(() {
+                                _imageFile = null;
+                                _result = null;
+                              });
+                            },
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            
+            // 显示分析结果
+            if (_result != null) ...[
+              const SizedBox(height: 24),
+              _buildResultSection(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildResultSection() {
+    final dishes = _result?['dishes'] as List? ?? [];
+    final recommendations = _result?['recommendations'] as List? ?? [];
+    final warnings = _result?['allergy_warnings'] as List? ?? [];
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 过敏警告
+        if (warnings.isNotEmpty) ...[
+          Card(
+            color: Colors.red[50],
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.warning, color: Colors.red[700]),
+                      const SizedBox(width: 8),
+                      Text(
+                        '过敏警告',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red[700],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...warnings.map((warning) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• ${warning['dish_name']}: 含 ${warning['allergens'].join('、')}',
+                          style: TextStyle(color: Colors.red[700]),
+                        ),
+                      )),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        
+        // 推荐菜品
+        if (recommendations.isNotEmpty) ...[
+          const Text(
+            '为您推荐',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...recommendations.map((dish) => _buildDishCard(dish, isRecommended: true)),
+          const SizedBox(height: 16),
+        ],
+        
+        // 所有菜品
+        const Text(
+          '识别到的菜品',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...dishes.map((dish) => _buildDishCard(dish)),
+      ],
+    );
+  }
+  
+  Widget _buildDishCard(Map<String, dynamic> dish, {bool isRecommended = false}) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    dish['name'] ?? '未知菜品',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (isRecommended)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      '推荐',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (dish['estimated_calories'] != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                '热量: ${dish['estimated_calories']} kcal/份',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+            ],
+            if (dish['tags'] != null && (dish['tags'] as List).isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: (dish['tags'] as List).map((tag) => Chip(
+                      label: Text(
+                        tag,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: EdgeInsets.zero,
+                    )).toList(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+

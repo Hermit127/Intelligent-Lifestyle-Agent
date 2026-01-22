@@ -2,7 +2,7 @@
 餐饮相关模型
 """
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Text, Float
+from sqlalchemy import Column, Integer, String, DateTime, Text, Float, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -12,7 +12,7 @@ class MenuAnalysis(Base):
     __tablename__ = "menu_analyses"
     
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
     
     # 图片信息
     image_url = Column(String(500), nullable=True)  # 菜单图片URL或路径

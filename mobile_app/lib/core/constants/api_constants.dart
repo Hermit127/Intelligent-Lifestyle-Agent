@@ -1,4 +1,5 @@
 /// API 常量配置
+<<<<<<< HEAD
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConstants {
@@ -10,6 +11,11 @@ class ApiConstants {
     }
     return 'http://10.0.2.2:8000/api/v1';
   }
+=======
+class ApiConstants {
+  // 基础URL（根据实际情况修改）
+  static const String baseUrl = 'http://10.0.2.2:8000/api/v1';  
+>>>>>>> main
   
   // 认证相关
   static const String register = '/auth/register';
