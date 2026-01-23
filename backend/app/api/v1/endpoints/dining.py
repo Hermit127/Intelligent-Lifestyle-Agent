@@ -11,8 +11,9 @@ from app.models.user import User, TokenRecord
 from app.models.dining import MenuAnalysis
 from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
 from app.core.security import get_current_user_id
-from app.services.dining_service import DiningService
+from app.services.dining.service import DiningService
 from app.core.config import settings
+from app.core.dev_bypass import get_dev_user, set_balance
 
 router = APIRouter()
 
@@ -27,21 +28,57 @@ async def recognize_menu(
     菜单识别与分析
     - 扣除 10 Tokens
     """
-    # 获取用户信息
+    # ===== Dev bypass: no DB reads/writes =====
+    if settings.DEV_BYPASS_DB:
+        dev_user = get_dev_user(user_id or 1)
+
+        if dev_user.token_balance < settings.TOKEN_MENU_RECOGNITION:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens。请先去签到获取 Tokens。",
+            )
+
+        dining_service = DiningService()
+        try:
+            recognition_result = await dining_service.recognize_and_analyze(
+                image_base64=request.image_base64,
+                user_allergies=dev_user.allergies_json,
+                user_tags=request.user_tags,
+                dietary_preferences=dev_user.dietary_preferences_json,
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"识别失败: {str(e)}",
+            )
+
+        new_balance = dev_user.token_balance - settings.TOKEN_MENU_RECOGNITION
+        set_balance(dev_user.user_id, new_balance)
+
+        return MenuRecognitionResponse(
+            success=True,
+            dishes=recognition_result["dishes"],
+            recommendations=recognition_result["recommendations"],
+            allergy_warnings=recognition_result["warnings"],
+            tokens_used=settings.TOKEN_MENU_RECOGNITION,
+            remaining_balance=new_balance,
+        )
+
+    # ===== Normal path: DB-backed =====
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
-    
+
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在"
+            detail="用户不存在",
         )
-    
+
     # 检查 Token 余额
     if user.token_balance < settings.TOKEN_MENU_RECOGNITION:
         raise HTTPException(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens"
+            detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens。请先去签到获取 Tokens。",
         )
     
     # 调用 AI 服务进行识别
@@ -51,6 +88,7 @@ async def recognize_menu(
             image_base64=request.image_base64,
             user_allergies=user.allergies,
             user_tags=request.user_tags,
+            dietary_preferences=user.dietary_preferences,
         )
     except Exception as e:
         raise HTTPException(
@@ -100,6 +138,9 @@ async def get_analysis_history(
     db: AsyncSession = Depends(get_db)
 ):
     """获取菜单分析历史"""
+    if settings.DEV_BYPASS_DB:
+        return []
+
     result = await db.execute(
         select(MenuAnalysis)
         .where(MenuAnalysis.user_id == user_id)

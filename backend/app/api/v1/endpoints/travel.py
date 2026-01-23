@@ -11,7 +11,7 @@ from app.models.user import User, TokenRecord
 from app.models.travel import TravelPlan
 from app.schemas.travel import TravelPlanRequest, TravelPlanResponse, TravelPlanHistory
 from app.core.security import get_current_user_id
-from app.services.travel_service import TravelService
+from app.services.travel.travel_service import TravelService
 from app.core.config import settings
 
 router = APIRouter()

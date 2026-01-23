@@ -17,25 +17,33 @@ from app.db.base import Base
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时执行
-    print("🚀 启动智能生活服务助手...")
-    print(f"📝 应用版本: {settings.APP_VERSION}")
-    print(f"🔧 调试模式: {settings.DEBUG}")
+    # 避免 Windows 控制台默认 GBK 编码导致 Emoji 输出崩溃
+    print("启动智能生活服务助手...")
+    print(f"应用版本: {settings.APP_VERSION}")
+    print(f"调试模式: {settings.DEBUG}")
     
     # 创建静态文件目录
     static_dir = Path("static")
     static_dir.mkdir(exist_ok=True)
     avatar_dir = static_dir / "avatars"
     avatar_dir.mkdir(exist_ok=True)
-    print(f"📁 静态文件目录已创建: {static_dir.absolute()}")
+    print(f"静态文件目录已创建: {static_dir.absolute()}")
     
     # 创建数据库表
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    if settings.DEV_BYPASS_DB:
+        print("DEV_BYPASS_DB=True，跳过数据库初始化")
+    else:
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+        except Exception as e:
+            print(f"数据库初始化失败: {e}")
+            raise
     
     yield
     
     # 关闭时执行
-    print("👋 关闭应用...")
+    print("关闭应用...")
 
 
 # 创建 FastAPI 应用

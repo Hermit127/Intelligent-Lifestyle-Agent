@@ -14,6 +14,7 @@ class AppRouter {
   static GoRouter router(AuthProvider authProvider) {
     return GoRouter(
       initialLocation: '/splash',
+      refreshListenable: authProvider,
       redirect: (context, state) {
         final isLoggedIn = authProvider.isAuthenticated;
         final isLoggingIn = state.matchedLocation == '/login' || 
