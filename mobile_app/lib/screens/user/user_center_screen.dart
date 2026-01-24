@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 用户中心页面
 class UserCenterScreen extends StatefulWidget {
@@ -34,6 +35,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
     final authProvider = context.watch<AuthProvider>();
@@ -41,7 +43,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('个人中心'),
+        title: Text(l10n.userCenter),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -112,7 +114,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      profile?.nickname ?? profile?.username ?? '用户',
+                      profile?.nickname ?? profile?.username ?? l10n.user,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -138,7 +140,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                       child: ElevatedButton.icon(
                         onPressed: () => context.push('/user/edit'),
                         icon: const Icon(Icons.edit_outlined),
-                        label: const Text('编辑个人档案'),
+                        label: Text(l10n.editProfile),
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
@@ -198,18 +200,18 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                             Text(
                               '${tokenProvider.balance}',
                               style: const TextStyle(
-                                fontSize: 40,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.amber,
-                              ),
+                              fontSize: 40,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
                             ),
-                            const Text(
-                              'Token 余额',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey,
-                              ),
+                          ),
+                          Text(
+                            l10n.tokenBalanceLabel,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey,
                             ),
+                          ),
                           ],
                         ),
                       ],
@@ -220,7 +222,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                       child: ElevatedButton.icon(
                         onPressed: _handleSignin,
                         icon: const Icon(Icons.calendar_today),
-                        label: const Text('每日签到 +50 Tokens'),
+                        label: Text(l10n.dailySigninReward),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.amber,
                           foregroundColor: Colors.white,
@@ -242,7 +244,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                             const Icon(Icons.local_fire_department, size: 16, color: Colors.orange),
                             const SizedBox(width: 4),
                             Text(
-                              '已连续签到 ${profile.signinStreak} 天',
+                              l10n.consecutiveSignin(profile.signinStreak),
                               style: const TextStyle(
                                 color: Colors.orange,
                                 fontSize: 13,
@@ -259,9 +261,9 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
               const SizedBox(height: 16),
               
               // Token 记录
-              const Text(
-                'Token 使用记录',
-                style: TextStyle(
+              Text(
+                l10n.tokenRecords,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -275,7 +277,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                     padding: const EdgeInsets.all(32),
                     child: Center(
                       child: Text(
-                        '暂无记录',
+                        l10n.noRecords,
                         style: TextStyle(color: Colors.grey[600]),
                       ),
                     ),
@@ -294,7 +296,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                             color: record.isIncome ? Colors.green : Colors.red,
                           ),
                         ),
-                        title: Text(record.typeDisplay),
+                        title: Text(_getTokenTypeDisplay(l10n, record.transactionType)),
                         subtitle: record.description != null
                             ? Text(record.description!)
                             : null,
@@ -311,7 +313,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                               ),
                             ),
                             Text(
-                              '余额: ${record.balanceAfter}',
+                              AppLocalizations.of(context)!.balance(record.balanceAfter),
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.grey[600],
@@ -332,7 +334,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                   }
                 },
                 icon: const Icon(Icons.logout, color: Colors.red),
-                label: const Text('退出登录', style: TextStyle(color: Colors.red)),
+                label: Text(l10n.signout, style: const TextStyle(color: Colors.red)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.all(16),
                   side: const BorderSide(color: Colors.red),
@@ -346,6 +348,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
   }
   
   Future<void> _handleSignin() async {
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.read<UserProvider>();
     final result = await userProvider.dailySignin();
     
@@ -354,16 +357,31 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '签到成功！获得 ${result['tokens_gained']} Tokens，连续签到 ${result['streak']} 天',
+              l10n.signinSuccess(result['tokens_gained'], result['streak']),
             ),
           ),
         );
         _loadData();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('今天已经签到过了')),
+          SnackBar(content: Text(l10n.alreadySignedInToday)),
         );
       }
+    }
+  }
+  
+  String _getTokenTypeDisplay(AppLocalizations l10n, String type) {
+    switch (type) {
+      case 'signin':
+        return l10n.tokenTypeDailySignin;
+      case 'menu_recognition':
+        return l10n.tokenTypeMenuRecognition;
+      case 'travel_planning':
+        return l10n.tokenTypeTravelPlanning;
+      case 'gift':
+        return l10n.tokenTypeGift;
+      default:
+        return l10n.tokenTypeOther;
     }
   }
 }

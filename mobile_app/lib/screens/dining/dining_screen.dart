@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 智能餐饮助手页面
 class DiningScreen extends StatefulWidget {
@@ -22,12 +23,13 @@ class _DiningScreenState extends State<DiningScreen> {
   bool _isAnalyzing = false;
   Map<String, dynamic>? _result;
   
-  final List<String> _availableTags = [
-    '少油少盐',
-    '控糖',
-    '低脂',
-    '高蛋白',
-    '素食',
+  // 使用英文作为内部值，这样不受语言切换影响
+  final List<String> _tagKeys = [
+    'lowoilsalt',
+    'sugarcontrol',
+    'lowfat',
+    'highprotein',
+    'vegetarian',
   ];
   final Set<String> _selectedTags = {};
   
@@ -48,17 +50,19 @@ class _DiningScreenState extends State<DiningScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('选择图片失败: $e')),
+          SnackBar(content: Text(l10n.imageSelectionFailed(e.toString()))),
         );
       }
     }
   }
   
   Future<void> _analyzeMenu() async {
+    final l10n = AppLocalizations.of(context)!;
     if (_imageFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先选择菜单图片')),
+        SnackBar(content: Text(l10n.selectMenuImage)),
       );
       return;
     }
@@ -90,15 +94,16 @@ class _DiningScreenState extends State<DiningScreen> {
         }
         
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('分析完成！')),
+          SnackBar(content: Text(l10n.analysisComplete)),
         );
       } else {
-        throw Exception('分析失败');
+        throw Exception(l10n.error);
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('分析失败: $e')),
+          SnackBar(content: Text(l10n.analysisFailed(e.toString()))),
         );
       }
     } finally {
@@ -110,9 +115,10 @@ class _DiningScreenState extends State<DiningScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('智能餐饮助手'),
+        title: Text(l10n.intelligentDining),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -156,16 +162,16 @@ class _DiningScreenState extends State<DiningScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    '拍摄或上传菜单图片',
-                    style: TextStyle(
+                  Text(
+                    l10n.scanMenu,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'AI 将为您识别菜品、分析营养、检测过敏原',
+                    l10n.scanMenuDesc,
                     style: TextStyle(
                       color: Colors.grey[600],
                       fontSize: 14,
@@ -178,9 +184,9 @@ class _DiningScreenState extends State<DiningScreen> {
             const SizedBox(height: 16),
             
             // 健康标签选择
-            const Text(
-              '选择健康偏好（可选）',
-              style: TextStyle(
+            Text(
+              l10n.selectHealthPreferences,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
@@ -189,17 +195,17 @@ class _DiningScreenState extends State<DiningScreen> {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: _availableTags.map((tag) {
-                final isSelected = _selectedTags.contains(tag);
+              children: _tagKeys.map((key) {
+                final isSelected = _selectedTags.contains(key);
                 return FilterChip(
-                  label: Text(tag),
+                  label: Text(_getHealthTagLabel(l10n, key)),
                   selected: isSelected,
                   onSelected: (selected) {
                     setState(() {
                       if (selected) {
-                        _selectedTags.add(tag);
+                        _selectedTags.add(key);
                       } else {
-                        _selectedTags.remove(tag);
+                        _selectedTags.remove(key);
                       }
                     });
                   },
@@ -216,9 +222,9 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () => _pickImage(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt),
-                  label: const Text(
-                    '拍摄菜单',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  label: Text(
+                    l10n.captureMenu,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.orange,
@@ -235,9 +241,9 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => _pickImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text(
-                    '从相册选择',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  label: Text(
+                    l10n.chooseFromGalleryMenu,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.orange,
@@ -277,7 +283,7 @@ class _DiningScreenState extends State<DiningScreen> {
                                       width: 20,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
-                                  : const Text('开始分析（10 Tokens）'),
+                                  : Text(l10n.startAnalysis),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -310,6 +316,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildResultSection() {
+    final l10n = AppLocalizations.of(context)!;
     final dishes = _result?['dishes'] as List? ?? [];
     final recommendations = _result?['recommendations'] as List? ?? [];
     final warnings = _result?['allergy_warnings'] as List? ?? [];
@@ -331,7 +338,7 @@ class _DiningScreenState extends State<DiningScreen> {
                       Icon(Icons.warning, color: Colors.red[700]),
                       const SizedBox(width: 8),
                       Text(
-                        '过敏警告',
+                        l10n.allergyWarnings,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -357,9 +364,9 @@ class _DiningScreenState extends State<DiningScreen> {
         
         // 推荐菜品
         if (recommendations.isNotEmpty) ...[
-          const Text(
-            '为您推荐',
-            style: TextStyle(
+          Text(
+            l10n.recommendedForYou,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
             ),
@@ -370,9 +377,9 @@ class _DiningScreenState extends State<DiningScreen> {
         ],
         
         // 所有菜品
-        const Text(
-          '识别到的菜品',
-          style: TextStyle(
+        Text(
+          l10n.identifiedDishes,
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -384,6 +391,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildDishCard(Map<String, dynamic> dish, {bool isRecommended = false}) {
+    final l10n = AppLocalizations.of(context)!;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
@@ -395,7 +403,7 @@ class _DiningScreenState extends State<DiningScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    dish['name'] ?? '未知菜品',
+                    dish['name'] ?? l10n.unknownDish,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -409,9 +417,9 @@ class _DiningScreenState extends State<DiningScreen> {
                       color: Colors.green,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text(
-                      '推荐',
-                      style: TextStyle(
+                    child: Text(
+                      l10n.recommended,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
                       ),
@@ -422,7 +430,7 @@ class _DiningScreenState extends State<DiningScreen> {
             if (dish['estimated_calories'] != null) ...[
               const SizedBox(height: 4),
               Text(
-                '热量: ${dish['estimated_calories']} kcal/份',
+                l10n.calories(dish['estimated_calories'].toString()),
                 style: TextStyle(color: Colors.grey[600]),
               ),
             ],
@@ -445,6 +453,23 @@ class _DiningScreenState extends State<DiningScreen> {
         ),
       ),
     );
+  }
+  
+  String _getHealthTagLabel(AppLocalizations l10n, String key) {
+    switch (key) {
+      case 'lowoilsalt':
+        return l10n.healthTagLowOilSalt;
+      case 'sugarcontrol':
+        return l10n.healthTagSugarControl;
+      case 'lowfat':
+        return l10n.healthTagLowFat;
+      case 'highprotein':
+        return l10n.healthTagHighProtein;
+      case 'vegetarian':
+        return l10n.healthTagVegetarian;
+      default:
+        return key;
+    }
   }
 }
 

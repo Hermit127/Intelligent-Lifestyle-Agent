@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/user_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 编辑档案页面
 class ProfileEditScreen extends StatefulWidget {
@@ -16,23 +17,24 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nicknameController;
   
-  final List<String> _availableAllergies = [
-    '海鲜',
-    '花生',
-    '麸质',
-    '蛋类',
-    '奶制品',
-    '坚果',
-    '大豆',
+  // 使用英文作为内部值，这样不受语言切换影响
+  final List<String> _allergyKeys = [
+    'seafood',
+    'peanuts',
+    'gluten',
+    'eggs',
+    'dairy',
+    'nuts',
+    'soy',
   ];
   
-  final List<String> _availablePreferences = [
-    '素食',
-    '低糖',
-    '低脂',
-    '低盐',
-    '高蛋白',
-    '无辣',
+  final List<String> _preferenceKeys = [
+    'vegetarian',
+    'lowsugar',
+    'lowfat',
+    'lowsalt',
+    'highprotein',
+    'nospicy',
   ];
   
   Set<String> _selectedAllergies = {};
@@ -56,6 +58,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
     
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.read<UserProvider>();
     final success = await userProvider.updateProfile(
       nickname: _nicknameController.text.trim().isNotEmpty 
@@ -68,12 +71,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     if (mounted) {
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('保存成功')),
+          SnackBar(content: Text(l10n.saveSuccess)),
         );
         context.pop();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('保存失败，请稍后重试')),
+          SnackBar(content: Text(l10n.error)),
         );
       }
     }
@@ -81,15 +84,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.watch<UserProvider>();
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('编辑档案'),
+        title: Text(l10n.editProfile),
         actions: [
           TextButton(
             onPressed: userProvider.isLoading ? null : _saveProfile,
-            child: const Text('保存'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -105,9 +109,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 children: [
                   Icon(Icons.info_outline, color: Theme.of(context).primaryColor, size: 24),
                   const SizedBox(width: 8),
-                  const Text(
-                    '基础信息',
-                    style: TextStyle(
+                  Text(
+                    l10n.basicInfo,
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -121,16 +125,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   padding: const EdgeInsets.all(16),
                   child: TextFormField(
                     controller: _nicknameController,
-                    decoration: const InputDecoration(
-                      labelText: '昵称',
-                      hintText: '给自己起个好听的昵称吧',
-                      prefixIcon: Icon(Icons.person_outline),
+                    decoration: InputDecoration(
+                      labelText: l10n.nicknameLabel,
+                      hintText: l10n.nicknameHint,
+                      prefixIcon: const Icon(Icons.person_outline),
                       border: InputBorder.none,
                       filled: false,
                     ),
                     validator: (value) {
                       if (value != null && value.length > 20) {
-                        return '昵称最多20个字符';
+                        return l10n.pleaseEnterNickname;
                       }
                       return null;
                     },
@@ -144,9 +148,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 children: [
                   Icon(Icons.warning_amber_outlined, color: Colors.red[700], size: 24),
                   const SizedBox(width: 8),
-                  const Text(
-                    '过敏源',
-                    style: TextStyle(
+                  Text(
+                    l10n.allergiesLabel,
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -155,7 +159,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '选择您的过敏源，AI 将在菜单识别时自动提醒',
+                l10n.allergiesDesc,
                 style: TextStyle(
                   color: Colors.grey[600],
                   fontSize: 14,
@@ -175,10 +179,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _availableAllergies.map((allergy) {
-                    final isSelected = _selectedAllergies.contains(allergy);
+                  children: _allergyKeys.map((key) {
+                    final isSelected = _selectedAllergies.contains(key);
                     return FilterChip(
-                      label: Text(allergy),
+                      label: Text(_getAllergyLabel(l10n, key)),
                       selected: isSelected,
                       selectedColor: Colors.red[300],
                       checkmarkColor: Colors.white,
@@ -190,9 +194,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       onSelected: (selected) {
                         setState(() {
                           if (selected) {
-                            _selectedAllergies.add(allergy);
+                            _selectedAllergies.add(key);
                           } else {
-                            _selectedAllergies.remove(allergy);
+                            _selectedAllergies.remove(key);
                           }
                         });
                       },
@@ -207,9 +211,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 children: [
                   Icon(Icons.restaurant_outlined, color: Colors.green[700], size: 24),
                   const SizedBox(width: 8),
-                  const Text(
-                    '饮食偏好',
-                    style: TextStyle(
+                  Text(
+                    l10n.preferencesLabel,
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
@@ -218,7 +222,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                '选择您的饮食偏好，获得更精准的推荐',
+                l10n.preferencesDesc,
                 style: TextStyle(
                   color: Colors.grey[600],
                   fontSize: 14,
@@ -238,10 +242,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _availablePreferences.map((pref) {
-                    final isSelected = _selectedPreferences.contains(pref);
+                  children: _preferenceKeys.map((key) {
+                    final isSelected = _selectedPreferences.contains(key);
                     return FilterChip(
-                      label: Text(pref),
+                      label: Text(_getPreferenceLabel(l10n, key)),
                       selected: isSelected,
                       selectedColor: Colors.green[300],
                       checkmarkColor: Colors.white,
@@ -253,9 +257,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       onSelected: (selected) {
                         setState(() {
                           if (selected) {
-                            _selectedPreferences.add(pref);
+                            _selectedPreferences.add(key);
                           } else {
-                            _selectedPreferences.remove(pref);
+                            _selectedPreferences.remove(key);
                           }
                         });
                       },
@@ -282,7 +286,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                         )
                       : const Icon(Icons.check_circle_outline),
                   label: Text(
-                    userProvider.isLoading ? '保存中...' : '保存设置',
+                    userProvider.isLoading ? l10n.saving : l10n.saveSettings,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -297,6 +301,46 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         ),
       ),
     );
+  }
+  
+  String _getAllergyLabel(AppLocalizations l10n, String key) {
+    switch (key) {
+      case 'seafood':
+        return l10n.allergySeafood;
+      case 'peanuts':
+        return l10n.allergyPeanuts;
+      case 'gluten':
+        return l10n.allergyGluten;
+      case 'eggs':
+        return l10n.allergyEggs;
+      case 'dairy':
+        return l10n.allergyDairy;
+      case 'nuts':
+        return l10n.allergyNuts;
+      case 'soy':
+        return l10n.allergySoy;
+      default:
+        return key;
+    }
+  }
+  
+  String _getPreferenceLabel(AppLocalizations l10n, String key) {
+    switch (key) {
+      case 'vegetarian':
+        return l10n.prefVegetarian;
+      case 'lowsugar':
+        return l10n.prefLowSugar;
+      case 'lowfat':
+        return l10n.prefLowFat;
+      case 'lowsalt':
+        return l10n.prefLowSalt;
+      case 'highprotein':
+        return l10n.prefHighProtein;
+      case 'nospicy':
+        return l10n.prefNoSpicy;
+      default:
+        return key;
+    }
   }
 }
 

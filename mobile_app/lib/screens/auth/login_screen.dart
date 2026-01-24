@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 登录页面
 class LoginScreen extends StatefulWidget {
@@ -28,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     
+    final l10n = AppLocalizations.of(context)!;
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.login(
       username: _usernameController.text.trim(),
@@ -36,10 +38,13 @@ class _LoginScreenState extends State<LoginScreen> {
     
     if (mounted) {
       if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.loginSuccess)),
+        );
         context.go('/home');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('登录失败，请检查用户名和密码')),
+          SnackBar(content: Text(l10n.error)),
         );
       }
     }
@@ -47,6 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final authProvider = context.watch<AuthProvider>();
     final theme = Theme.of(context);
     
@@ -87,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      '欢迎回来',
+                      l10n.login,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -96,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '登录您的智能生活服务助手',
+                      l10n.appTitle,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.grey[600],
@@ -117,18 +123,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             // 用户名输入
                             TextFormField(
                               controller: _usernameController,
-                              decoration: const InputDecoration(
-                                labelText: '用户名',
-                                hintText: '请输入用户名',
-                                prefixIcon: Icon(Icons.person_outline),
+                              decoration: InputDecoration(
+                                labelText: l10n.username,
+                                hintText: l10n.pleaseEnterUsername,
+                                prefixIcon: const Icon(Icons.person_outline),
                               ),
                               textInputAction: TextInputAction.next,
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '请输入用户名';
+                                  return l10n.pleaseEnterUsername;
                                 }
                                 if (value.length < 3) {
-                                  return '用户名至少3个字符';
+                                  return l10n.pleaseEnterUsername;
                                 }
                                 return null;
                               },
@@ -140,8 +146,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _passwordController,
                               obscureText: _obscurePassword,
                               decoration: InputDecoration(
-                                labelText: '密码',
-                                hintText: '请输入密码',
+                                labelText: l10n.password,
+                                hintText: l10n.pleaseEnterPassword,
                                 prefixIcon: const Icon(Icons.lock_outline),
                                 suffixIcon: IconButton(
                                   icon: Icon(
@@ -160,10 +166,10 @@ class _LoginScreenState extends State<LoginScreen> {
                               onFieldSubmitted: (_) => _handleLogin(),
                               validator: (value) {
                                 if (value == null || value.isEmpty) {
-                                  return '请输入密码';
+                                  return l10n.pleaseEnterPassword;
                                 }
                                 if (value.length < 6) {
-                                  return '密码至少6个字符';
+                                  return l10n.pleaseEnterPassword;
                                 }
                                 return null;
                               },
@@ -190,9 +196,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                         valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                                       ),
                                     )
-                                  : const Text(
-                                      '登录',
-                                      style: TextStyle(
+                                  : Text(
+                                      l10n.loginButton,
+                                      style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -210,14 +216,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          '还没有账号？',
+                          l10n.noAccount,
                           style: TextStyle(color: Colors.grey[600]),
                         ),
                         TextButton(
                           onPressed: () => context.go('/register'),
-                          child: const Text(
-                            '立即注册',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          child: Text(
+                            l10n.goToRegister,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],

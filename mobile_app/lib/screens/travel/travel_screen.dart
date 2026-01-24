@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 智能出行助手页面
 class TravelScreen extends StatefulWidget {
@@ -25,9 +26,10 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Future<void> _createPlan() async {
+    final l10n = AppLocalizations.of(context)!;
     if (_textController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入您的旅游需求')),
+        SnackBar(content: Text(l10n.enterTravelNeeds)),
       );
       return;
     }
@@ -53,15 +55,16 @@ class _TravelScreenState extends State<TravelScreen> {
         }
         
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('行程规划完成！')),
+          SnackBar(content: Text(l10n.planningComplete)),
         );
       } else {
-        throw Exception('规划失败');
+        throw Exception(l10n.error);
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('规划失败: $e')),
+          SnackBar(content: Text(l10n.planningFailed(e.toString()))),
         );
       }
     } finally {
@@ -73,9 +76,10 @@ class _TravelScreenState extends State<TravelScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('智能出行助手'),
+        title: Text(l10n.intelligentTravel),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -119,16 +123,16 @@ class _TravelScreenState extends State<TravelScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    '描述您的旅游需求',
-                    style: TextStyle(
+                  Text(
+                    l10n.describeTravelNeeds,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'AI 将为您规划详细行程、查询天气、推荐景点',
+                    l10n.describeTravelNeedsDesc,
                     style: TextStyle(
                       color: Colors.grey[600],
                       fontSize: 14,
@@ -144,9 +148,9 @@ class _TravelScreenState extends State<TravelScreen> {
             TextField(
               controller: _textController,
               maxLines: 5,
-              decoration: const InputDecoration(
-                hintText: '例如：帮我规划周末去苏州的亲子游，不要太累...',
-                labelText: '您的需求',
+              decoration: InputDecoration(
+                hintText: l10n.needsPlaceholder,
+                labelText: l10n.yourNeeds,
               ),
             ),
             const SizedBox(height: 16),
@@ -168,7 +172,7 @@ class _TravelScreenState extends State<TravelScreen> {
                       )
                     : const Icon(Icons.auto_awesome, size: 24),
                 label: Text(
-                  _isPlanning ? '正在生成中...' : '生成行程（50 Tokens）',
+                  _isPlanning ? l10n.generating : l10n.generateItinerary,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -190,12 +194,12 @@ class _TravelScreenState extends State<TravelScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                        Row(
                         children: [
                           Icon(Icons.lightbulb, color: Colors.blue[700]),
                           const SizedBox(width: 8),
                           Text(
-                            '试试这样说',
+                            l10n.trySaying,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: Colors.blue[700],
@@ -204,9 +208,9 @@ class _TravelScreenState extends State<TravelScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text('• 帮我规划一个杭州三日游，喜欢自然风光'),
-                      const Text('• 周末带孩子去上海迪士尼，需要详细攻略'),
-                      const Text('• 下周去成都，想吃美食、看熊猫'),
+                      Text(l10n.travelExample1),
+                      Text(l10n.travelExample2),
+                      Text(l10n.travelExample3),
                     ],
                   ),
                 ),
@@ -225,6 +229,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Widget _buildPlanResult() {
+    final l10n = AppLocalizations.of(context)!;
     final title = _planResult?['title'] ?? '';
     final itinerary = _planResult?['itinerary'] as List? ?? [];
     final weather = _planResult?['weather_summary'];
@@ -270,9 +275,9 @@ class _TravelScreenState extends State<TravelScreen> {
         const SizedBox(height: 16),
         
         // 行程时间轴
-        const Text(
-          '行程安排',
-          style: TextStyle(
+        Text(
+          l10n.itinerarySchedule,
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -283,9 +288,9 @@ class _TravelScreenState extends State<TravelScreen> {
         // 旅游小贴士
         if (tips.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const Text(
-            '旅游小贴士',
-            style: TextStyle(
+          Text(
+            l10n.travelTips,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
             ),

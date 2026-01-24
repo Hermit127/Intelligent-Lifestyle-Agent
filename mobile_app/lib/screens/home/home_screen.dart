@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
+import '../../providers/language_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
@@ -30,27 +32,30 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
   
-  String _getGreeting() {
+  String _getGreeting(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final hour = DateTime.now().hour;
     if (hour < 6) {
-      return '夜深了，早点休息';
+      return l10n.greetingLateNight;
     } else if (hour < 12) {
-      return '早上好，开启美好一天';
+      return l10n.greetingMorning;
     } else if (hour < 14) {
-      return '中午好，记得吃午饭';
+      return l10n.greetingNoon;
     } else if (hour < 18) {
-      return '下午好，继续加油';
+      return l10n.greetingAfternoon;
     } else if (hour < 22) {
-      return '晚上好，放松一下';
+      return l10n.greetingEvening;
     } else {
-      return '夜深了，早点休息';
+      return l10n.greetingLateNight;
     }
   }
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
+    final languageProvider = context.watch<LanguageProvider>();
     final profile = userProvider.profile;
     
     return Scaffold(
@@ -59,10 +64,21 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.auto_awesome, color: Theme.of(context).primaryColor, size: 24),
             const SizedBox(width: 8),
-            const Text('智能生活助手'),
+            Text(l10n.intelligentLifestyleAssistant),
           ],
         ),
         actions: [
+          // 语言切换按钮
+          IconButton(
+            icon: Icon(
+              languageProvider.isChineseLanguage 
+                ? Icons.language 
+                : Icons.translate,
+              size: 24,
+            ),
+            tooltip: l10n.switchLanguage,
+            onPressed: () => _showLanguageDialog(context),
+          ),
           // Token 余额显示
           Container(
             margin: const EdgeInsets.only(right: 16),
@@ -146,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '你好，${profile?.nickname ?? profile?.username ?? '用户'}！',
+                            l10n.hello(profile?.nickname ?? profile?.username ?? l10n.user),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -163,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                _getGreeting(),
+                                _getGreeting(context),
                                 style: TextStyle(
                                   color: Colors.white.withOpacity(0.9),
                                   fontSize: 15,
@@ -180,9 +196,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 24),
               
               // 功能入口
-              const Text(
-                '核心功能',
-                style: TextStyle(
+              Text(
+                l10n.coreFunctions,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -192,8 +208,8 @@ class _HomeScreenState extends State<HomeScreen> {
               // 智能餐饮助手卡片
               _buildFeatureCard(
                 context,
-                title: '智能餐饮助手',
-                subtitle: '拍照识别菜单，获取健康建议',
+                title: l10n.intelligentDining,
+                subtitle: l10n.intelligentDiningDesc,
                 icon: Icons.restaurant_menu,
                 color: Colors.orange,
                 tokenCost: 10,
@@ -204,8 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
               // 智能出行助手卡片
               _buildFeatureCard(
                 context,
-                title: '智能出行助手',
-                subtitle: '语音规划行程，轻松出游',
+                title: l10n.intelligentTravel,
+                subtitle: l10n.intelligentTravelDesc,
                 icon: Icons.luggage,
                 color: Colors.blue,
                 tokenCost: 50,
@@ -219,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '个人中心',
+                      title: l10n.userCenter,
                       icon: Icons.person,
                       onTap: () => context.push('/user'),
                     ),
@@ -228,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '每日签到',
+                      title: l10n.dailySignin,
                       icon: Icons.calendar_today,
                       onTap: _handleSignin,
                     ),
@@ -293,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const Icon(Icons.bolt, size: 16, color: Colors.amber),
                         const SizedBox(width: 4),
                         Text(
-                          '$tokenCost Tokens/次',
+                          AppLocalizations.of(context)!.tokensPerUse(tokenCost),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -340,6 +356,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
   
   Future<void> _handleSignin() async {
+    final l10n = AppLocalizations.of(context)!;
     final userProvider = context.read<UserProvider>();
     final result = await userProvider.dailySignin();
     
@@ -348,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '签到成功！获得 ${result['tokens_gained']} Tokens，连续签到 ${result['streak']} 天',
+              l10n.signinSuccess(result['tokens_gained'], result['streak']),
             ),
           ),
         );
@@ -356,10 +373,54 @@ class _HomeScreenState extends State<HomeScreen> {
         context.read<TokenProvider>().loadBalance();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('今天已经签到过了')),
+          SnackBar(content: Text(l10n.alreadySignedIn)),
         );
       }
     }
+  }
+  
+  /// 显示语言切换对话框
+  void _showLanguageDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final languageProvider = context.read<LanguageProvider>();
+    
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(l10n.languageSettings),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile<String>(
+                title: Text(l10n.chinese),
+                value: 'zh',
+                groupValue: languageProvider.locale.languageCode,
+                onChanged: (value) {
+                  languageProvider.setChineseLanguage();
+                  Navigator.pop(context);
+                },
+              ),
+              RadioListTile<String>(
+                title: Text(l10n.english),
+                value: 'en',
+                groupValue: languageProvider.locale.languageCode,
+                onChanged: (value) {
+                  languageProvider.setEnglishLanguage();
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 

@@ -1,0 +1,217 @@
+{
+  "@@locale": "en",
+  "appTitle": "Intelligent Lifestyle Agent",
+  "intelligentLifestyleAssistant": "Lifestyle Assistant",
+  "hello": "Hello, {name}!",
+  "@hello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "user": "User",
+  "greetingLateNight": "It's late, get some rest",
+  "greetingMorning": "Good morning, have a great day",
+  "greetingNoon": "Good noon, remember to eat lunch",
+  "greetingAfternoon": "Good afternoon, keep going",
+  "greetingEvening": "Good evening, relax a bit",
+  "coreFunctions": "Core Features",
+  "intelligentDining": "Intelligent Dining",
+  "intelligentDiningDesc": "Scan menu, get health advice",
+  "intelligentTravel": "Intelligent Travel",
+  "intelligentTravelDesc": "Voice planning, easy travel",
+  "tokensPerUse": "{tokens} Tokens/use",
+  "@tokensPerUse": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "userCenter": "User Center",
+  "dailySignin": "Daily Sign-in",
+  "signinSuccess": "Sign-in successful! Gained {tokens} Tokens, {streak} days streak",
+  "@signinSuccess": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      },
+      "streak": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadySignedIn": "Already signed in today",
+  "login": "Login",
+  "register": "Register",
+  "username": "Username",
+  "password": "Password",
+  "confirmPassword": "Confirm Password",
+  "email": "Email",
+  "loginButton": "Login",
+  "registerButton": "Register",
+  "noAccount": "Don't have an account?",
+  "hasAccount": "Already have an account?",
+  "goToRegister": "Register",
+  "goToLogin": "Login",
+  "loginSuccess": "Login successful",
+  "registerSuccess": "Registration successful",
+  "pleaseEnterUsername": "Please enter username",
+  "pleaseEnterPassword": "Please enter password",
+  "pleaseEnterEmail": "Please enter email",
+  "passwordsNotMatch": "Passwords do not match",
+  "profile": "Profile",
+  "nickname": "Nickname",
+  "pleaseEnterNickname": "Please enter nickname",
+  "height": "Height (cm)",
+  "weight": "Weight (kg)",
+  "allergies": "Allergies",
+  "allergiesHint": "Separate multiple allergies with commas",
+  "healthConditions": "Health Conditions",
+  "healthConditionsHint": "Separate multiple conditions with commas",
+  "preferences": "Dietary Preferences",
+  "preferencesHint": "Separate multiple preferences with commas",
+  "save": "Save",
+  "saveSuccess": "Saved successfully",
+  "editProfile": "Edit Profile",
+  "tokenBalance": "Token Balance",
+  "signout": "Sign Out",
+  "confirmSignout": "Are you sure you want to sign out?",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "uploadPhoto": "Upload Photo",
+  "takePhoto": "Take Photo",
+  "chooseFromGallery": "Choose from Gallery",
+  "analyzing": "Analyzing...",
+  "analyzeMenu": "Analyze Menu",
+  "analyzeResult": "Analysis Result",
+  "voiceInput": "Voice Input",
+  "planTravel": "Plan Travel",
+  "travelResult": "Travel Plan",
+  "listening": "Listening...",
+  "startRecording": "Start Recording",
+  "stopRecording": "Stop Recording",
+  "processing": "Processing...",
+  "error": "Error",
+  "retry": "Retry",
+  "networkError": "Network error, please try again later",
+  "language": "Language",
+  "languageSettings": "Language Settings",
+  "chinese": "简体中文",
+  "english": "English",
+  "switchLanguage": "Switch Language",
+  "tokenRecords": "Token History",
+  "noRecords": "No records",
+  "tokenBalanceLabel": "Token Balance",
+  "dailySigninReward": "Daily Sign-in +50 Tokens",
+  "consecutiveSignin": "{days} days streak",
+  "@consecutiveSignin": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "balance": "Balance: {balance}",
+  "@balance": {
+    "placeholders": {
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "basicInfo": "Basic Information",
+  "nicknameLabel": "Nickname",
+  "nicknameHint": "Give yourself a nice nickname",
+  "allergiesLabel": "Allergies",
+  "allergiesDesc": "Select your allergies, AI will remind you when scanning menu",
+  "preferencesLabel": "Dietary Preferences",
+  "preferencesDesc": "Select your preferences for better recommendations",
+  "saveSettings": "Save Settings",
+  "saving": "Saving...",
+  "alreadySignedInToday": "Already signed in today",
+  "scanMenu": "Scan or Upload Menu Image",
+  "scanMenuDesc": "AI will identify dishes, analyze nutrition, and detect allergens",
+  "selectHealthPreferences": "Select Health Preferences (Optional)",
+  "captureMenu": "Capture Menu",
+  "chooseFromGalleryMenu": "Choose from Gallery",
+  "imageSelectionFailed": "Image selection failed: {error}",
+  "@imageSelectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "selectMenuImage": "Please select a menu image first",
+  "analysisFailed": "Analysis failed: {error}",
+  "@analysisFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisComplete": "Analysis complete!",
+  "startAnalysis": "Start Analysis (10 Tokens)",
+  "allergyWarnings": "Allergy Warnings",
+  "recommendedForYou": "Recommended for You",
+  "identifiedDishes": "Identified Dishes",
+  "recommended": "Recommended",
+  "calories": "Calories: {cal} kcal/serving",
+  "@calories": {
+    "placeholders": {
+      "cal": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownDish": "Unknown Dish",
+  "describeTravelNeeds": "Describe Your Travel Needs",
+  "describeTravelNeedsDesc": "AI will plan detailed itinerary, check weather, and recommend attractions",
+  "yourNeeds": "Your Needs",
+  "needsPlaceholder": "e.g., Plan a weekend family trip to Suzhou, not too tiring...",
+  "generateItinerary": "Generate Itinerary (50 Tokens)",
+  "generating": "Generating...",
+  "planningFailed": "Planning failed: {error}",
+  "@planningFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planningComplete": "Itinerary planning complete!",
+  "enterTravelNeeds": "Please enter your travel needs",
+  "trySaying": "Try saying",
+  "itinerarySchedule": "Itinerary Schedule",
+  "travelTips": "Travel Tips",
+  "aiPoweredLife": "AI-Powered Intelligent Life",
+  "tokenTypeDailySignin": "Daily Sign-in",
+  "tokenTypeMenuRecognition": "Menu Recognition",
+  "tokenTypeTravelPlanning": "Travel Planning",
+  "tokenTypeGift": "System Gift",
+  "tokenTypeOther": "Other",
+  "allergySeafood": "Seafood",
+  "allergyPeanuts": "Peanuts",
+  "allergyGluten": "Gluten",
+  "allergyEggs": "Eggs",
+  "allergyDairy": "Dairy",
+  "allergyNuts": "Nuts",
+  "allergySoy": "Soy",
+  "prefVegetarian": "Vegetarian",
+  "prefLowSugar": "Low Sugar",
+  "prefLowFat": "Low Fat",
+  "prefLowSalt": "Low Salt",
+  "prefHighProtein": "High Protein",
+  "prefNoSpicy": "No Spicy",
+  "healthTagLowOilSalt": "Low Oil & Salt",
+  "healthTagSugarControl": "Sugar Control",
+  "healthTagLowFat": "Low Fat",
+  "healthTagHighProtein": "High Protein",
+  "healthTagVegetarian": "Vegetarian",
+  "travelExample1": "• Plan a 3-day trip to Hangzhou, love nature",
+  "travelExample2": "• Weekend trip with kids to Shanghai Disneyland, need detailed guide",
+  "travelExample3": "• Going to Chengdu next week, want to taste food and see pandas"
+}
