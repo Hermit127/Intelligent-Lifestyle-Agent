@@ -1,7 +1,7 @@
 """
 用户中心 API
 """
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,7 +97,7 @@ async def update_profile(
     if profile_data.dietary_preferences is not None:
         user.dietary_preferences = json.dumps(profile_data.dietary_preferences, ensure_ascii=False)
     
-    user.updated_at = datetime.utcnow()
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     await db.refresh(user)
     
@@ -140,7 +140,7 @@ async def daily_signin(
     # 更新 Token 余额
     tokens_gained = settings.TOKEN_DAILY_SIGNIN
     user.token_balance += tokens_gained
-    user.last_signin_date = datetime.utcnow()
+    user.last_signin_date = datetime.now(timezone.utc).replace(tzinfo=None)
     
     # 记录交易
     token_record = TokenRecord(
@@ -236,7 +236,7 @@ async def change_password(
     
     # 更新密码
     user.hashed_password = get_password_hash(password_data.new_password)
-    user.updated_at = datetime.utcnow()
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     
     return MessageResponse(
@@ -391,7 +391,7 @@ async def update_preferences(
     if preferences_data.dietary_preferences is not None:
         user.dietary_preferences = json.dumps(preferences_data.dietary_preferences, ensure_ascii=False)
     
-    user.updated_at = datetime.utcnow()
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     await db.refresh(user)
     
@@ -458,7 +458,7 @@ async def update_settings(
     if settings_data.nickname is not None:
         user.nickname = settings_data.nickname
     
-    user.updated_at = datetime.utcnow()
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     await db.refresh(user)
     
@@ -527,7 +527,7 @@ async def upload_avatar(
     # 更新用户头像 URL
     avatar_url = f"/static/avatars/{filename}"
     user.avatar_url = avatar_url
-    user.updated_at = datetime.utcnow()
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     
     return AvatarUploadResponse(

@@ -2,7 +2,7 @@
 旅游规划相关 Schema
 """
 from datetime import datetime, date
-from typing import Optional, List
+from typing import Optional, List, Dict
 from pydantic import BaseModel, Field
 
 
@@ -26,6 +26,24 @@ class DayItinerary(BaseModel):
     weather: Optional[str] = None
 
 
+class WeatherDayInfo(BaseModel):
+    """单日天气信息"""
+    date: str
+    weather_type: str
+    temperature_range: str
+    rain_probability: int
+    wind_level: str
+
+
+class WeatherForecast(BaseModel):
+    """天气预报"""
+    destination: str
+    forecast_days: List[WeatherDayInfo]
+    overall_rain_probability: int
+    recommendation: str
+    has_rainy_days: bool
+
+
 class TravelPlanRequest(BaseModel):
     """旅游规划请求"""
     voice_input: Optional[str] = None  # 语音转文字后的输入
@@ -34,6 +52,15 @@ class TravelPlanRequest(BaseModel):
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     preferences: Optional[List[str]] = None  # 亲子游、美食、文化等
+    plan_type: Optional[str] = "auto"  # auto/sunny/rainy/both
+
+
+class LearningInsights(BaseModel):
+    """学习模式的洞察信息"""
+    decision_tags: List[str] = []
+    reasoning_steps: List[str] = []
+    key_factors: Dict[str, str] = {}
+    alternatives: List[str] = []
 
 
 class TravelPlanResponse(BaseModel):
@@ -49,6 +76,17 @@ class TravelPlanResponse(BaseModel):
     tips: Optional[List[str]] = None
     tokens_used: int
     remaining_balance: int
+    
+    # 天气相关
+    weather_forecast: Optional[WeatherForecast] = None
+    has_dual_plan: bool = False
+    sunny_plan: Optional[List[DayItinerary]] = None
+    rainy_plan: Optional[List[DayItinerary]] = None
+    current_plan_type: str = "sunny"  # sunny/rainy
+    
+    # 学习模式相关
+    learning_insights: Optional[LearningInsights] = None
+    is_learning_mode: bool = False
 
 
 # ===== 行程历史 =====

@@ -1,7 +1,7 @@
 """
 旅游规划相关模型
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, DateTime, Text, Date, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
@@ -37,8 +37,8 @@ class TravelPlan(Base):
     # 是否保存到本地
     is_saved_locally = Column(Integer, default=0)  # 0: 未保存, 1: 已保存
     
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     user = relationship("User", back_populates="travel_plans")

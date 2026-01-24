@@ -20,12 +20,15 @@ router = APIRouter()
 @router.post("/plan", response_model=TravelPlanResponse)
 async def create_travel_plan(
     request: TravelPlanRequest,
+    learning_mode: bool = False,
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     """
     创建旅游规划
-    - 扣除 50 Tokens
+    - 扣除 50 Tokens（双方案扣除 100 Tokens）
+    - 支持学习模式 (learning_mode=true)
+    - 支持方案选择 (plan_type: auto/sunny/rainy/both)
     """
     # 获取用户信息
     result = await db.execute(select(User).where(User.id == user_id))
@@ -54,6 +57,8 @@ async def create_travel_plan(
             start_date=request.start_date,
             end_date=request.end_date,
             preferences=request.preferences,
+            learning_mode=learning_mode,
+            plan_type=request.plan_type or "auto",
         )
     except Exception as e:
         raise HTTPException(
@@ -61,50 +66,77 @@ async def create_travel_plan(
             detail=f"规划生成失败: {str(e)}"
         )
     
-    # 扣除 Token
-    user.token_balance -= settings.TOKEN_TRAVEL_PLANNING
+    # 计算Token消费（双方案加倍）
+    token_cost = settings.TOKEN_TRAVEL_PLANNING
+    if plan_result.get("has_dual_plan", False):
+        token_cost = settings.TOKEN_TRAVEL_PLANNING * 2
     
-    # 记录消费
-    token_record = TokenRecord(
-        user_id=user.id,
-        amount=-settings.TOKEN_TRAVEL_PLANNING,
-        balance_after=user.token_balance,
-        transaction_type="travel_planning",
-        description=f"旅游规划 - {plan_result['destination']}"
-    )
-    db.add(token_record)
-    
-    # 保存规划记录
-    travel_plan = TravelPlan(
-        user_id=user.id,
-        title=plan_result["title"],
-        destination=plan_result["destination"],
-        start_date=request.start_date,
-        end_date=request.end_date,
-        user_input=request.voice_input or request.text_input,
-        itinerary=plan_result["itinerary_json"],
-        weather_info=plan_result.get("weather_json"),
-        route_info=plan_result.get("route_json"),
-        ticket_links=plan_result.get("tickets_json"),
-        tokens_used=settings.TOKEN_TRAVEL_PLANNING,
-    )
-    db.add(travel_plan)
-    await db.commit()
-    await db.refresh(travel_plan)
-    
-    return TravelPlanResponse(
-        success=True,
-        plan_id=travel_plan.id,
-        title=plan_result["title"],
-        destination=plan_result["destination"],
-        itinerary=plan_result["itinerary"],
-        weather_summary=plan_result.get("weather_summary"),
-        route_info=plan_result.get("route_summary"),
-        estimated_cost=plan_result.get("cost_estimate"),
-        tips=plan_result.get("tips"),
-        tokens_used=settings.TOKEN_TRAVEL_PLANNING,
-        remaining_balance=user.token_balance,
-    )
+    # 扣除 Token 并记录（添加事务保护）
+    try:
+        user.token_balance -= token_cost
+        
+        # 记录消费
+        plan_desc = f"旅游规划 - {plan_result['destination']}"
+        if plan_result.get("has_dual_plan", False):
+            plan_desc += "（双方案）"
+        
+        token_record = TokenRecord(
+            user_id=user.id,
+            amount=-token_cost,
+            balance_after=user.token_balance,
+            transaction_type="travel_planning",
+            description=plan_desc
+        )
+        db.add(token_record)
+        
+        # 保存规划记录
+        travel_plan = TravelPlan(
+            user_id=user.id,
+            title=plan_result["title"],
+            destination=plan_result["destination"],
+            start_date=request.start_date,
+            end_date=request.end_date,
+            user_input=request.voice_input or request.text_input,
+            itinerary=plan_result["itinerary_json"],
+            weather_info=plan_result.get("weather_json"),
+            route_info=plan_result.get("route_json"),
+            ticket_links=plan_result.get("tickets_json"),
+            tokens_used=token_cost,
+        )
+        db.add(travel_plan)
+        await db.commit()
+        await db.refresh(travel_plan)
+        
+        return TravelPlanResponse(
+            success=True,
+            plan_id=travel_plan.id,
+            title=plan_result["title"],
+            destination=plan_result["destination"],
+            itinerary=plan_result["itinerary"],
+            weather_summary=plan_result.get("weather_summary"),
+            route_info=plan_result.get("route_summary"),
+            estimated_cost=plan_result.get("cost_estimate"),
+            tips=plan_result.get("tips"),
+            tokens_used=token_cost,
+            remaining_balance=user.token_balance,
+            
+            # 天气相关
+            weather_forecast=plan_result.get("weather_forecast"),
+            has_dual_plan=plan_result.get("has_dual_plan", False),
+            sunny_plan=plan_result.get("sunny_plan"),
+            rainy_plan=plan_result.get("rainy_plan"),
+            current_plan_type=plan_result.get("current_plan_type", "sunny"),
+            
+            # 学习模式相关
+            learning_insights=plan_result.get("learning_insights"),
+            is_learning_mode=plan_result.get("is_learning_mode", False),
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"保存规划记录失败: {str(e)}"
+        )
 
 
 @router.get("/history", response_model=List[TravelPlanHistory])

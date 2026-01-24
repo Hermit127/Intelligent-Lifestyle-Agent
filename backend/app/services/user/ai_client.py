@@ -7,6 +7,7 @@ import base64
 import binascii
 import io
 from typing import Optional, List, Dict, Any
+from datetime import date, timedelta
 from app.core.config import settings
 
 from PIL import Image
@@ -590,7 +591,174 @@ class TavilyClient:
             return result.get("results", [])
 
     async def search_attractions(self, destination: str) -> List[Dict]:
-        """
-搜索景点信息"""
+        """搜索景点信息"""
         query = f"{destination} 旅游景点推荐 门票预订"
         return await self.search(query, max_results=5)
+
+
+class AMapWeatherClient:
+    """高德天气API客户端"""
+    
+    def __init__(self):
+        self.api_key = settings.AMAP_API_KEY
+        self.api_base = "https://restapi.amap.com/v3"
+        
+    async def get_city_code(self, city_name: str) -> Optional[str]:
+        """根据城市名称获取城市编码"""
+        if not self.api_key:
+            print("AMAP_API_KEY 未配置，使用模拟数据")
+            city_codes = {
+                "苏州": "320500", "上海": "310000", "北京": "110000",
+                "杭州": "330100", "南京": "320100", "成都": "510100",
+                "西安": "610100", "重庆": "500000", "广州": "440100",
+                "深圳": "440300",
+            }
+            return city_codes.get(city_name, "320500")
+        
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(
+                    f"{self.api_base}/config/district",
+                    params={
+                        "key": self.api_key,
+                        "keywords": city_name,
+                        "subdistrict": 0,
+                    }
+                )
+                response.raise_for_status()
+                data = response.json()
+                
+                if data["status"] == "1" and data["districts"]:
+                    return data["districts"][0]["adcode"]
+                return None
+        except Exception as e:
+            print(f"获取城市编码失败: {e}")
+            return None
+    
+    async def get_weather_forecast(self, city_name: str, start_date: date, end_date: date) -> Dict[str, Any]:
+        """获取天气预报"""
+        city_code = await self.get_city_code(city_name)
+        if not city_code:
+            return self._get_mock_weather(city_name, start_date, end_date)
+        
+        if not self.api_key:
+            print("AMAP_API_KEY 未配置，使用模拟天气数据")
+            return self._get_mock_weather(city_name, start_date, end_date)
+        
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(
+                    f"{self.api_base}/weather/weatherInfo",
+                    params={
+                        "key": self.api_key,
+                        "city": city_code,
+                        "extensions": "all",
+                    }
+                )
+                response.raise_for_status()
+                data = response.json()
+                
+                if data["status"] == "1" and "forecasts" in data:
+                    forecast_data = data["forecasts"][0]
+                    return self._parse_weather_data(forecast_data, start_date, end_date)
+                else:
+                    return self._get_mock_weather(city_name, start_date, end_date)
+                    
+        except Exception as e:
+            print(f"获取天气预报失败: {e}")
+            return self._get_mock_weather(city_name, start_date, end_date)
+    
+    def _parse_weather_data(self, forecast_data: Dict, start_date: date, end_date: date) -> Dict[str, Any]:
+        """解析高德天气API返回的数据"""
+        casts = forecast_data.get("casts", [])
+        days_count = (end_date - start_date).days + 1
+        weather_details = []
+        total_rain_prob = 0
+        rainy_days = 0
+        
+        for i in range(min(days_count, len(casts))):
+            cast = casts[i]
+            current_date = start_date + timedelta(days=i)
+            weather_type = cast.get("dayweather", "晴")
+            has_rain = any(keyword in weather_type for keyword in ["雨", "雪", "雹"])
+            rain_prob = self._estimate_rain_probability(weather_type)
+            total_rain_prob += rain_prob
+            if has_rain:
+                rainy_days += 1
+            
+            weather_details.append({
+                "date": current_date.strftime("%Y-%m-%d"),
+                "weather_type": weather_type,
+                "temperature_range": f"{cast.get('nighttemp', '15')}~{cast.get('daytemp', '25')}℃",
+                "rain_probability": rain_prob,
+                "wind_level": cast.get("daywind", "微风"),
+            })
+        
+        avg_rain_prob = int(total_rain_prob / days_count) if days_count > 0 else 0
+        recommendation = self._generate_weather_recommendation(avg_rain_prob, rainy_days, days_count)
+        
+        return {
+            "destination": forecast_data.get("city", "未知"),
+            "forecast_days": weather_details,
+            "overall_rain_probability": avg_rain_prob,
+            "recommendation": recommendation,
+            "has_rainy_days": rainy_days > 0,
+        }
+    
+    def _estimate_rain_probability(self, weather_type: str) -> int:
+        """根据天气类型估算降雨概率"""
+        if "暴雨" in weather_type or "大雨" in weather_type:
+            return 90
+        elif "中雨" in weather_type:
+            return 70
+        elif "小雨" in weather_type or "阵雨" in weather_type:
+            return 50
+        elif "雷阵雨" in weather_type:
+            return 60
+        elif "雨夹雪" in weather_type or "雪" in weather_type:
+            return 70
+        elif "阴" in weather_type:
+            return 30
+        elif "多云" in weather_type:
+            return 15
+        elif "晴" in weather_type:
+            return 5
+        else:
+            return 20
+    
+    def _generate_weather_recommendation(self, avg_rain_prob: int, rainy_days: int, total_days: int) -> str:
+        """生成天气建议"""
+        if avg_rain_prob < 30:
+            return f"未来{total_days}天天气良好，适合户外活动，建议安排户外景点游览。"
+        elif avg_rain_prob < 50:
+            return f"未来{total_days}天有{rainy_days}天可能有降雨，建议准备雨具，可考虑室内外活动结合。"
+        elif avg_rain_prob < 70:
+            return f"未来{total_days}天降雨概率较高（{avg_rain_prob}%），建议优先安排室内活动，准备好雨具。"
+        else:
+            return f"未来{total_days}天大概率降雨（{avg_rain_prob}%），强烈建议以室内景点为主，做好雨天出行准备。"
+    
+    def _get_mock_weather(self, city_name: str, start_date: date, end_date: date) -> Dict[str, Any]:
+        """获取模拟天气数据（API未配置时使用）"""
+        days_count = (end_date - start_date).days + 1
+        weather_details = []
+        
+        for i in range(days_count):
+            current_date = start_date + timedelta(days=i)
+            weather_type = "晴" if i % 3 != 2 else "多云"
+            rain_prob = 5 if weather_type == "晴" else 20
+            
+            weather_details.append({
+                "date": current_date.strftime("%Y-%m-%d"),
+                "weather_type": weather_type,
+                "temperature_range": "15~25℃",
+                "rain_probability": rain_prob,
+                "wind_level": "微风",
+            })
+        
+        return {
+            "destination": city_name,
+            "forecast_days": weather_details,
+            "overall_rain_probability": 15,
+            "recommendation": f"未来{days_count}天天气良好，适合户外活动（模拟数据）。",
+            "has_rainy_days": False,
+        }

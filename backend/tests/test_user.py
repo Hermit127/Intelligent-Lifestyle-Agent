@@ -4,7 +4,7 @@
 import pytest
 import json
 import io
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -193,7 +193,7 @@ class TestDailySignIn:
     ):
         """测试连续签到"""
         # Arrange - 设置昨天已签到
-        test_user.last_signin_date = datetime.utcnow() - timedelta(days=1)
+        test_user.last_signin_date = datetime.now(timezone.utc) - timedelta(days=1)
         test_user.signin_streak = 5
         await test_db.commit()
         
@@ -216,7 +216,7 @@ class TestDailySignIn:
     ):
         """测试断签后重置"""
         # Arrange - 设置3天前签到
-        test_user.last_signin_date = datetime.utcnow() - timedelta(days=3)
+        test_user.last_signin_date = datetime.now(timezone.utc) - timedelta(days=3)
         test_user.signin_streak = 10
         await test_db.commit()
         
@@ -238,7 +238,7 @@ class TestDailySignIn:
     ):
         """测试重复签到失败"""
         # Arrange - 今天已签到
-        test_user.last_signin_date = datetime.utcnow()
+        test_user.last_signin_date = datetime.now(timezone.utc)
         await test_db.commit()
         
         # Act
@@ -288,7 +288,7 @@ class TestTokenRecords:
     ):
         """测试获取记录列表"""
         # Arrange - 创建一些记录
-        base_time = datetime.utcnow()
+        base_time = datetime.now(timezone.utc)
         records = [
             TokenRecord(
                 user_id=test_user.id,

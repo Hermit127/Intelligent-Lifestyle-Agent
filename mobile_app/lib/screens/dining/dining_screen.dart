@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
+import '../../providers/learning_mode_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../models/learning_mode.dart';
 
 /// 智能餐饮助手页面
 class DiningScreen extends StatefulWidget {
@@ -22,6 +24,7 @@ class _DiningScreenState extends State<DiningScreen> {
   File? _imageFile;
   bool _isAnalyzing = false;
   Map<String, dynamic>? _result;
+  LearningInsights? _learningInsights;
   
   // 使用英文作为内部值，这样不受语言切换影响
   final List<String> _tagKeys = [
@@ -78,14 +81,25 @@ class _DiningScreenState extends State<DiningScreen> {
       
       // 调用 API
       final apiService = ApiService();
+      final learningMode = context.read<LearningModeProvider>().isLearningMode;
+      
       final result = await apiService.recognizeMenu(
         imageBase64: base64Image,
         userTags: _selectedTags.isNotEmpty ? _selectedTags.toList() : null,
+        learningMode: learningMode,
       );
       
       if (result != null && result['success'] == true) {
         setState(() {
           _result = result;
+          // 解析学习模式数据
+          if (result['learning_insights'] != null) {
+            _learningInsights = LearningInsights.fromJson(
+              result['learning_insights']
+            );
+          } else {
+            _learningInsights = null;
+          }
         });
         
         // 更新 Token 余额
@@ -123,6 +137,9 @@ class _DiningScreenState extends State<DiningScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
+        actions: [
+          _buildLearningModeToggle(),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -307,6 +324,11 @@ class _DiningScreenState extends State<DiningScreen> {
             // 显示分析结果
             if (_result != null) ...[
               const SizedBox(height: 24),
+              
+              // 学习模式洞察（如果有）
+              if (_learningInsights != null)
+                _buildDiningLearningInsights(),
+              
               _buildResultSection(),
             ],
           ],
@@ -470,6 +492,225 @@ class _DiningScreenState extends State<DiningScreen> {
       default:
         return key;
     }
+  }
+  
+  Widget _buildLearningModeToggle() {
+    return Consumer<LearningModeProvider>(
+      builder: (context, provider, child) {
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                provider.isLearningMode ? Icons.school : Icons.psychology_outlined,
+                size: 20,
+                color: provider.isLearningMode ? Colors.amber : Colors.grey,
+              ),
+              const SizedBox(width: 4),
+              Switch(
+                value: provider.isLearningMode,
+                onChanged: (_) {
+                  provider.toggleMode();
+                  final message = provider.isLearningMode 
+                      ? '学习模式已开启' 
+                      : '普通模式';
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(message),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
+                activeColor: Colors.amber,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+  
+  Widget _buildDiningLearningInsights() {
+    if (_learningInsights == null) return const SizedBox.shrink();
+    
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          elevation: 3,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.lightbulb, color: Colors.amber, size: 24),
+                    const SizedBox(width: 8),
+                    Text(
+                      isZh ? '分析洞察' : 'Analysis Insights',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                
+                // 决策标签
+                if (_learningInsights!.decisionTags.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _learningInsights!.decisionTags.map((tagKey) {
+                      final tag = TagLibrary.tags[tagKey];
+                      if (tag == null) return const SizedBox.shrink();
+                      
+                      return ActionChip(
+                        avatar: Text(tag.icon, style: const TextStyle(fontSize: 16)),
+                        label: Text(tag.getName(isZh)),
+                        onPressed: () => _showTagExplanation(tag, isZh),
+                        backgroundColor: Colors.orange[50],
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                
+                // 关键因素
+                if (_learningInsights!.keyFactors.isNotEmpty) ...[
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  Text(
+                    isZh ? '关键考虑因素' : 'Key Factors',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  ..._learningInsights!.keyFactors.entries.map((entry) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text('${entry.key}：${entry.value}'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+        ),
+        
+        // 推理步骤面板
+        _buildDiningReasoningPanel(isZh),
+      ],
+    );
+  }
+  
+  Widget _buildDiningReasoningPanel(bool isZh) {
+    if (_learningInsights == null) return const SizedBox.shrink();
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: ExpansionTile(
+        leading: const Icon(Icons.psychology, color: Colors.orange),
+        title: Text(isZh ? '查看分析思考过程' : 'View Analysis Process'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ..._learningInsights!.reasoningSteps.asMap().entries.map((entry) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: Colors.orange,
+                          child: Text(
+                            '${entry.key + 1}',
+                            style: const TextStyle(fontSize: 12, color: Colors.white),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            entry.value,
+                            style: const TextStyle(fontSize: 14, height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                
+                // 健康建议
+                if (_learningInsights!.alternatives.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(Icons.tips_and_updates, size: 20, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Text(
+                        isZh ? '健康建议' : 'Health Tips',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ..._learningInsights!.alternatives.map((tip) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('• '),
+                          Expanded(child: Text(tip)),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  void _showTagExplanation(DecisionTag tag, bool isZh) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Text(tag.icon, style: const TextStyle(fontSize: 32)),
+            const SizedBox(width: 12),
+            Expanded(child: Text(tag.getName(isZh))),
+          ],
+        ),
+        content: Text(tag.getDescription(isZh)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(isZh ? '知道了' : 'Got it'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

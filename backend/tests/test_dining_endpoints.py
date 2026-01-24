@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -154,7 +154,7 @@ async def test_get_analysis_history_parses_json():
                 {"dish_name": "A", "allergens": ["X"], "severity": "high"}
             ], ensure_ascii=False),
             tokens_used=10,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc),
         )
     ]
     db = FakeAsyncSession(user=None, analyses=analyses)

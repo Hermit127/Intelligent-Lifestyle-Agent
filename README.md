@@ -37,6 +37,38 @@ intelligent-lifestyle-agent/
 - **网络请求**: Dio
 - **状态管理**: Provider
 
+## 🧪 测试
+
+### 快速健康检查
+
+检查后端服务是否正常运行：
+
+```bash
+python quick_health_check.py
+```
+
+### 完整API测试
+
+运行全面的后端功能测试：
+
+```bash
+# 确保后端服务已启动
+cd backend
+uvicorn app.main:app --reload
+
+# 在另一个终端运行测试
+python test_backend_api.py
+```
+
+测试覆盖：
+- ✅ 认证功能（注册、登录）
+- ✅ 用户中心（档案、Token、签到、统计）
+- ✅ 智能餐饮（菜单识别、学习模式）
+- ✅ 智能出行（行程规划、学习模式、天气功能）
+- ✅ 模板管理（保存、应用、列表）
+
+详细说明请查看 [TEST_GUIDE.md](./TEST_GUIDE.md)
+
 ## 🚀 快速开始
 
 ### 后端启动

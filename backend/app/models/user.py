@@ -1,7 +1,7 @@
 """
 用户模型
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
@@ -33,8 +33,8 @@ class User(Base):
     
     # 状态
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     token_records = relationship("TokenRecord", back_populates="user")
@@ -55,7 +55,7 @@ class TokenRecord(Base):
     transaction_type = Column(String(50), nullable=False)  # signin, menu_recognition, travel_planning, gift
     description = Column(String(255), nullable=True)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     user = relationship("User", back_populates="token_records")

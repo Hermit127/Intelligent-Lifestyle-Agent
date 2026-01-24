@@ -21,12 +21,14 @@ router = APIRouter()
 @router.post("/recognize", response_model=MenuRecognitionResponse)
 async def recognize_menu(
     request: MenuRecognitionRequest,
+    learning_mode: bool = False,
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
     """
     菜单识别与分析
     - 扣除 10 Tokens
+    - 支持学习模式 (learning_mode=true)
     """
     # ===== Dev bypass: no DB reads/writes =====
     if settings.DEV_BYPASS_DB:
@@ -45,6 +47,7 @@ async def recognize_menu(
                 user_allergies=dev_user.allergies_json,
                 user_tags=request.user_tags,
                 dietary_preferences=dev_user.dietary_preferences_json,
+                learning_mode=learning_mode,
             )
         except Exception as e:
             raise HTTPException(
@@ -62,6 +65,8 @@ async def recognize_menu(
             allergy_warnings=recognition_result["warnings"],
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
             remaining_balance=new_balance,
+            learning_insights=recognition_result.get("learning_insights"),
+            is_learning_mode=recognition_result.get("is_learning_mode", False),
         )
 
     # ===== Normal path: DB-backed =====
@@ -89,6 +94,7 @@ async def recognize_menu(
             user_allergies=user.allergies,
             user_tags=request.user_tags,
             dietary_preferences=user.dietary_preferences,
+            learning_mode=learning_mode,
         )
     except Exception as e:
         raise HTTPException(
@@ -96,39 +102,48 @@ async def recognize_menu(
             detail=f"识别失败: {str(e)}"
         )
     
-    # 扣除 Token
-    user.token_balance -= settings.TOKEN_MENU_RECOGNITION
-    
-    # 记录消费
-    token_record = TokenRecord(
-        user_id=user.id,
-        amount=-settings.TOKEN_MENU_RECOGNITION,
-        balance_after=user.token_balance,
-        transaction_type="menu_recognition",
-        description="菜单识别"
-    )
-    db.add(token_record)
-    
-    # 保存分析记录
-    menu_analysis = MenuAnalysis(
-        user_id=user.id,
-        dishes=recognition_result["dishes_json"],
-        recommendations=recognition_result["recommendations_json"],
-        allergy_warnings=recognition_result["warnings_json"],
-        tokens_used=settings.TOKEN_MENU_RECOGNITION,
-    )
-    db.add(menu_analysis)
-    
-    await db.commit()
-    
-    return MenuRecognitionResponse(
-        success=True,
-        dishes=recognition_result["dishes"],
-        recommendations=recognition_result["recommendations"],
-        allergy_warnings=recognition_result["warnings"],
-        tokens_used=settings.TOKEN_MENU_RECOGNITION,
-        remaining_balance=user.token_balance,
-    )
+    # 扣除 Token 并记录（添加事务保护）
+    try:
+        user.token_balance -= settings.TOKEN_MENU_RECOGNITION
+        
+        # 记录消费
+        token_record = TokenRecord(
+            user_id=user.id,
+            amount=-settings.TOKEN_MENU_RECOGNITION,
+            balance_after=user.token_balance,
+            transaction_type="menu_recognition",
+            description="菜单识别"
+        )
+        db.add(token_record)
+        
+        # 保存分析记录
+        menu_analysis = MenuAnalysis(
+            user_id=user.id,
+            dishes=recognition_result["dishes_json"],
+            recommendations=recognition_result["recommendations_json"],
+            allergy_warnings=recognition_result["warnings_json"],
+            tokens_used=settings.TOKEN_MENU_RECOGNITION,
+        )
+        db.add(menu_analysis)
+        
+        await db.commit()
+        
+        return MenuRecognitionResponse(
+            success=True,
+            dishes=recognition_result["dishes"],
+            recommendations=recognition_result["recommendations"],
+            allergy_warnings=recognition_result["warnings"],
+            tokens_used=settings.TOKEN_MENU_RECOGNITION,
+            remaining_balance=user.token_balance,
+            learning_insights=recognition_result.get("learning_insights"),
+            is_learning_mode=recognition_result.get("is_learning_mode", False),
+        )
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"保存识别记录失败: {str(e)}"
+        )
 
 
 @router.get("/history", response_model=List[MenuAnalysisHistory])

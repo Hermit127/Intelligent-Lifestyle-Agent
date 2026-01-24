@@ -10,6 +10,7 @@ import 'providers/auth_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/token_provider.dart';
 import 'providers/language_provider.dart';
+import 'providers/learning_mode_provider.dart';
 import 'l10n/app_localizations.dart';
 
 void main() async {
@@ -39,6 +40,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => TokenProvider()),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(create: (_) => LearningModeProvider()),
       ],
       child: Builder(
         builder: (context) {

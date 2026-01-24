@@ -4,6 +4,7 @@
 from datetime import datetime
 from typing import Optional, List, Dict
 from pydantic import BaseModel, Field
+from app.schemas.learning import LearningInsights
 
 
 class NutritionEstimate(BaseModel):
@@ -56,6 +57,10 @@ class MenuRecognitionResponse(BaseModel):
     tokens_used: int
     remaining_balance: int
     calorie_disclaimer: str = "热量与营养数据为模型估算，仅供参考。"
+    
+    # 学习模式相关
+    learning_insights: Optional[LearningInsights] = None
+    is_learning_mode: bool = False
 
 
 # ===== 菜单分析历史 =====

@@ -4,7 +4,7 @@
 import json
 from datetime import datetime, date, timedelta
 from typing import Optional, List, Dict
-from app.services.user.ai_client import DeepSeekClient, TavilyClient
+from app.services.user.ai_client import DeepSeekClient, TavilyClient, AMapWeatherClient
 from app.schemas.travel import DayItinerary, ActivityItem
 
 
@@ -16,6 +16,7 @@ class TravelService:
     def __init__(self):
         self.deepseek_client = DeepSeekClient()
         self.tavily_client = TavilyClient()
+        self.weather_client = AMapWeatherClient()
 
     async def generate_plan(
         self,
@@ -25,6 +26,8 @@ class TravelService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         preferences: Optional[List[str]] = None,
+        learning_mode: bool = False,
+        plan_type: str = "auto",
     ) -> Dict:
         """
         生成旅游规划
@@ -54,33 +57,108 @@ class TravelService:
             start_date = today + timedelta(days=days_until_saturday)
             end_date = start_date + timedelta(days=1)
 
-        # Step 1: 搜索景点信息
+        # Step 1: 获取天气预报
+        weather_forecast = None
+        try:
+            weather_forecast = await self.weather_client.get_weather_forecast(
+                destination, start_date, end_date
+            )
+        except Exception as e:
+            print(f"天气查询失败: {e}")
+        
+        # Step 2: 搜索景点信息
         try:
             attractions = await self.tavily_client.search_attractions(destination)
         except Exception as e:
             print(f"Tavily 搜索失败: {e}")
             attractions = []
 
-        # Step 2: 使用 DeepSeek 生成行程
+        # Step 3: 根据天气和用户选择生成行程方案
+        rain_probability = weather_forecast["overall_rain_probability"] if weather_forecast else 20
+        
+        # 判断生成方案类型
+        should_generate_dual = False
+        if plan_type == "both":
+            should_generate_dual = True
+        elif plan_type == "auto" and 40 <= rain_probability <= 60:
+            should_generate_dual = True
+        
+        sunny_plan = None
+        rainy_plan = None
+        itinerary = None
+        current_plan_type = "sunny"
+        
         try:
-            itinerary = await self._generate_itinerary(
-                destination=destination,
-                start_date=start_date,
-                end_date=end_date,
-                preferences=preferences,
-                user_input=user_input,
-                attractions=attractions,
-            )
+            if should_generate_dual:
+                # 生成双方案
+                sunny_plan = await self._generate_itinerary(
+                    destination=destination,
+                    start_date=start_date,
+                    end_date=end_date,
+                    preferences=preferences,
+                    user_input=user_input,
+                    attractions=attractions,
+                    weather_type="sunny",
+                    weather_forecast=weather_forecast,
+                )
+                rainy_plan = await self._generate_itinerary(
+                    destination=destination,
+                    start_date=start_date,
+                    end_date=end_date,
+                    preferences=preferences,
+                    user_input=user_input,
+                    attractions=attractions,
+                    weather_type="rainy",
+                    weather_forecast=weather_forecast,
+                )
+                # 默认展示晴天方案
+                itinerary = sunny_plan
+                current_plan_type = "sunny"
+            elif plan_type == "rainy" or (plan_type == "auto" and rain_probability > 60):
+                # 仅生成雨天方案
+                itinerary = await self._generate_itinerary(
+                    destination=destination,
+                    start_date=start_date,
+                    end_date=end_date,
+                    preferences=preferences,
+                    user_input=user_input,
+                    attractions=attractions,
+                    weather_type="rainy",
+                    weather_forecast=weather_forecast,
+                )
+                current_plan_type = "rainy"
+            else:
+                # 仅生成晴天方案
+                itinerary = await self._generate_itinerary(
+                    destination=destination,
+                    start_date=start_date,
+                    end_date=end_date,
+                    preferences=preferences,
+                    user_input=user_input,
+                    attractions=attractions,
+                    weather_type="sunny",
+                    weather_forecast=weather_forecast,
+                )
+                current_plan_type = "sunny"
         except Exception as e:
             print(f"DeepSeek 规划失败: {e}")
-            # 使用模拟数据
             itinerary = self._mock_itinerary(destination, start_date, end_date)
 
-        # Step 3: 获取天气信息（模拟）
-        weather_summary = f"{destination}周末天气：晴转多云，气温15-25℃，适合出游"
+        # Step 4: 生成天气摘要
+        weather_summary = weather_forecast["recommendation"] if weather_forecast else f"{destination}周末天气：晴转多云，气温15-25℃，适合出游"
 
-        return {
-            "title": f"{destination}周末游",
+        # Step 5: 生成学习模式洞察（如果启用）
+        learning_insights = None
+        if learning_mode:
+            learning_insights = await self._generate_learning_insights(
+                user_input=user_input,
+                destination=destination,
+                preferences=preferences,
+                itinerary=itinerary,
+            )
+
+        result = {
+            "title": f"{destination}{'雨天' if current_plan_type == 'rainy' else ''}周末游",
             "destination": destination,
             "itinerary": itinerary,
             "itinerary_json": json.dumps([day.model_dump() for day in itinerary], ensure_ascii=False),
@@ -91,11 +169,26 @@ class TravelService:
             "cost_estimate": "预计花费：500-800元/人",
             "tips": [
                 "建议提前预订景点门票",
-                "携带防晒用品",
+                "携带防晒用品" if current_plan_type == "sunny" else "准备雨具和雨衣",
                 "注意交通高峰期"
             ],
             "tickets_json": json.dumps({"links": []}, ensure_ascii=False),
+            
+            # 天气相关
+            "weather_forecast": weather_forecast,
+            "has_dual_plan": should_generate_dual,
+            "current_plan_type": current_plan_type,
         }
+        
+        if should_generate_dual:
+            result["sunny_plan"] = sunny_plan
+            result["rainy_plan"] = rainy_plan
+        
+        if learning_insights:
+            result["learning_insights"] = learning_insights
+            result["is_learning_mode"] = True
+        
+        return result
 
     async def _extract_destination(self, user_input: str) -> str:
         """
@@ -121,6 +214,8 @@ class TravelService:
         preferences: Optional[List[str]],
         user_input: str,
         attractions: List[Dict],
+        weather_type: str = "sunny",
+        weather_forecast: Optional[Dict] = None,
     ) -> List[DayItinerary]:
         """
 生成详细行程
@@ -132,6 +227,9 @@ class TravelService:
             for attr in attractions[:5]
         ]) if attractions else "请根据常识推荐"
 
+        # 生成天气约束提示
+        weather_constraint = self._generate_weather_constraint(weather_type, weather_forecast)
+
         prompt = f"""
 请为用户生成 {destination} 的 {days} 天旅游行程规划。
 
@@ -139,6 +237,19 @@ class TravelService:
 偏好：{', '.join(preferences) if preferences else '常规游览'}
 景点参考：
 {attractions_text}
+
+{weather_constraint}
+
+【重要原则】：
+1. 用户的想法和偏好是第一优先级，必须充分尊重
+2. 天气因素是第二优先级，需要合理考虑并给出建议
+3. 我们的默认建议是第三优先级，作为补充参考
+
+如果用户明确表达想去某个地方或做某事，即使天气不太适合，也应该：
+- 优先安排用户想要的活动
+- 同时给出天气相关的实用建议和注意事项
+- 提供应对措施（如带雨具、调整时间等）
+- 温和地建议备选方案，但不强制改变用户计划
 
 请生成详细的日程安排，包括：
 - 每天的活动时间、地点、描述
@@ -168,26 +279,100 @@ class TravelService:
         messages = [{"role": "user", "content": prompt}]
         response = await self.deepseek_client.chat_completion(messages, temperature=0.7, max_tokens=2000)
 
-        # 解析 JSON
+        # 解析 JSON（增强异常处理）
         import re
-        json_match = re.search(r'\{.*\}', response, re.DOTALL)
-        if json_match:
-            data = json.loads(json_match.group())
-            itinerary = []
-            for day_data in data.get("days", []):
-                activities = [
-                    ActivityItem(**act) for act in day_data.get("activities", [])
-                ]
-                itinerary.append(DayItinerary(
-                    date=day_data["date"],
-                    day_title=day_data["day_title"],
-                    activities=activities,
-                    weather="晴"
-                ))
-            return itinerary
-
+        try:
+            # 尝试使用非贪婪匹配提取JSON
+            json_match = re.search(r'\{.*?\}(?=\s*$|\s*\n\s*```)', response, re.DOTALL)
+            if not json_match:
+                # 如果非贪婪失败，尝试贪婪匹配
+                json_match = re.search(r'\{.*\}', response, re.DOTALL)
+            
+            if json_match:
+                try:
+                    data = json.loads(json_match.group())
+                    itinerary = []
+                    
+                    for day_data in data.get("days", []):
+                        try:
+                            activities = [
+                                ActivityItem(**act) for act in day_data.get("activities", [])
+                            ]
+                            itinerary.append(DayItinerary(
+                                date=day_data.get("date", str(start_date)),
+                                day_title=day_data.get("day_title", f"第{len(itinerary)+1}天"),
+                                activities=activities,
+                                weather="晴"
+                            ))
+                        except Exception as e:
+                            print(f"解析单日行程失败: {e}")
+                            continue
+                    
+                    if itinerary:
+                        return itinerary
+                    
+                except json.JSONDecodeError as e:
+                    print(f"JSON解析失败: {e}, 原文: {json_match.group()[:200]}")
+        
+        except Exception as e:
+            print(f"正则匹配失败: {e}")
+        
         # 解析失败，返回模拟数据
+        print(f"使用模拟数据，AI响应: {response[:200]}")
         return self._mock_itinerary(destination, start_date, end_date)
+
+    def _generate_weather_constraint(self, weather_type: str, weather_forecast: Optional[Dict]) -> str:
+        """生成天气约束提示"""
+        if not weather_forecast:
+            return "天气条件：请根据常规天气情况规划。"
+        
+        rain_prob = weather_forecast.get("overall_rain_probability", 20)
+        forecast_days = weather_forecast.get("forecast_days", [])
+        
+        if weather_type == "rainy":
+            weather_info = "\n".join([
+                f"- {day['date']}: {day['weather_type']}，降雨概率{day['rain_probability']}%"
+                for day in forecast_days
+            ])
+            
+            return f"""
+【天气条件】（降雨概率：{rain_prob}%）
+{weather_info}
+
+【天气建议】（作为参考，不强制执行）：
+由于有较大降雨概率，建议：
+- 优先推荐室内景点（博物馆、美术馆、购物中心、特色书店等）
+- 选择交通便利、有遮蔽的场所
+- 如果用户想去户外景点，安排时要考虑：
+  · 提醒携带雨具
+  · 选择有避雨设施的景点
+  · 预留灵活调整时间
+  · 提供室内备选方案
+- 推荐适合雨天的特色体验（温泉、茶馆、手工体验等）
+- 适当增加室内休息和用餐时间
+
+注意：用户的意愿最重要，如果用户坚持户外活动，应给出实用的应对建议而非阻止。
+"""
+        else:  # sunny
+            weather_info = "\n".join([
+                f"- {day['date']}: {day['weather_type']}，温度{day['temperature_range']}"
+                for day in forecast_days
+            ])
+            
+            return f"""
+【天气条件】（降雨概率：{rain_prob}%）
+{weather_info}
+
+【天气建议】（作为参考，不强制执行）：
+天气适合户外活动，建议：
+- 优先安排户外景点（公园、山水、古镇、风景区等）
+- 可安排徒步、拍照、野餐等活动
+- 考虑防晒和补水需求
+- 午间气温较高时可安排室内活动或休息
+- 如遇小概率降雨，提供备选方案
+
+注意：仍需尊重用户想要的室内活动偏好，不要强制安排户外。
+"""
 
     def _mock_itinerary(self, destination: str, start_date: date, end_date: date) -> List[DayItinerary]:
         """
@@ -265,3 +450,355 @@ class TravelService:
                 weather="多云 16-24℃"
             )
         ]
+
+    async def _generate_learning_insights(
+        self,
+        user_input: str,
+        destination: str,
+        preferences: Optional[List[str]],
+        itinerary: List[DayItinerary],
+    ) -> Dict:
+        """生成学习模式洞察（AI增强版）"""
+        # 1. 分析并匹配决策标签（规则匹配，免费）
+        decision_tags = self._analyze_decision_tags(user_input, preferences, itinerary)
+        
+        # 2. 生成推理步骤（AI增强）
+        reasoning_steps = await self._generate_reasoning_steps(
+            destination=destination,
+            preferences=preferences, 
+            decision_tags=decision_tags,
+            user_input=user_input,
+            itinerary=itinerary
+        )
+        
+        # 3. 提取关键决策因素（AI增强）
+        key_factors = await self._extract_key_factors_ai(
+            user_input=user_input,
+            destination=destination,
+            preferences=preferences, 
+            decision_tags=decision_tags,
+            itinerary=itinerary
+        )
+        
+        # 4. 生成备选方案（AI增强）
+        alternatives = await self._generate_alternatives_ai(
+            user_input=user_input,
+            decision_tags=decision_tags, 
+            destination=destination,
+            itinerary=itinerary
+        )
+        
+        return {
+            "decision_tags": decision_tags,
+            "reasoning_steps": reasoning_steps,
+            "key_factors": key_factors,
+            "alternatives": alternatives,
+        }
+
+    def _analyze_decision_tags(
+        self,
+        user_input: str,
+        preferences: Optional[List[str]],
+        itinerary: List[DayItinerary]
+    ) -> List[str]:
+        """分析并匹配决策标签（基于关键词规则）"""
+        tags = []
+        
+        # 关键词映射
+        keywords_map = {
+            "family_friendly": ["亲子", "孩子", "儿童", "小朋友", "宝宝", "小孩"],
+            "low_intensity": ["不累", "轻松", "休闲", "慢节奏", "老人", "不要太累"],
+            "food_focused": ["美食", "吃", "小吃", "餐厅", "特色菜", "美食家"],
+            "culture_rich": ["历史", "文化", "博物馆", "古迹", "传统", "人文"],
+            "nature_oriented": ["自然", "山", "湖", "公园", "风景", "户外"],
+            "photo_spot": ["拍照", "打卡", "网红", "ins", "照片"],
+            "budget_friendly": ["省钱", "便宜", "经济", "实惠", "穷游"],
+            "time_efficient": ["时间紧", "快速", "高效", "一日游"],
+            "elderly_friendly": ["老人", "父母", "长辈", "爷爷", "奶奶"],
+        }
+        
+        # 合并输入文本
+        input_text = (user_input or "") + " " + " ".join(preferences or [])
+        input_lower = input_text.lower()
+        
+        # 匹配标签
+        for tag, keywords in keywords_map.items():
+            if any(kw in input_lower for kw in keywords):
+                tags.append(tag)
+        
+        # 默认添加天气规避标签
+        if "weather_aware" not in tags:
+            tags.append("weather_aware")
+        
+        # 限制最多5个标签
+        return tags[:5]
+
+    async def _generate_reasoning_steps(
+        self,
+        destination: str,
+        preferences: Optional[List[str]],
+        decision_tags: List[str],
+        user_input: str,
+        itinerary: List[DayItinerary]
+    ) -> List[str]:
+        """生成推理步骤（AI增强版）"""
+        steps = [
+            f"📍 确定目的地：{destination}",
+            f"👥 识别用户需求：{'、'.join(preferences) if preferences else '常规游览'}",
+        ]
+        
+        # 提取行程摘要（用于AI分析）
+        itinerary_summary = self._extract_itinerary_summary(itinerary)
+        
+        # 使用AI生成个性化的推理解释
+        try:
+            ai_explanation = await self._ai_generate_reasoning(
+                user_input=user_input,
+                destination=destination,
+                preferences=preferences,
+                decision_tags=decision_tags,
+                itinerary_summary=itinerary_summary
+            )
+            
+            if ai_explanation:
+                # 将AI生成的推理步骤添加进来
+                steps.extend(ai_explanation)
+        except Exception as e:
+            print(f"AI推理生成失败，使用备用模板: {e}")
+            # 失败时使用固定模板作为备用
+            steps.extend(self._generate_fallback_steps(decision_tags))
+        
+        steps.append("✅ 生成完整行程，包含时间、地点、活动细节")
+        
+        return steps
+    
+    def _extract_itinerary_summary(self, itinerary: List[DayItinerary]) -> str:
+        """提取行程摘要"""
+        summary_parts = []
+        for day in itinerary:
+            activities = [act.title for act in day.activities[:3]]  # 只取前3个
+            summary_parts.append(f"{day.day_title}：{', '.join(activities)}")
+        return "；".join(summary_parts)
+    
+    async def _ai_generate_reasoning(
+        self,
+        user_input: str,
+        destination: str,
+        preferences: Optional[List[str]],
+        decision_tags: List[str],
+        itinerary_summary: str
+    ) -> List[str]:
+        """使用AI生成个性化推理步骤"""
+        # 标签说明（用于AI理解）
+        tag_descriptions = {
+            "family_friendly": "亲子友好",
+            "low_intensity": "低强度/轻松",
+            "weather_aware": "天气规避",
+            "food_focused": "美食导向",
+            "culture_rich": "文化深度",
+            "nature_oriented": "自然风光",
+            "photo_spot": "打卡拍照",
+            "budget_friendly": "经济实惠",
+            "time_efficient": "时间高效",
+            "elderly_friendly": "长辈友好",
+        }
+        
+        tags_str = "、".join([tag_descriptions.get(tag, tag) for tag in decision_tags])
+        
+        prompt = f"""你是一个旅游规划专家。请根据以下信息，用简洁的语言解释规划思路（3-5条，每条1-2句话）。
+
+用户需求：{user_input}
+目的地：{destination}
+考虑因素：{tags_str}
+生成的行程：{itinerary_summary}
+
+要求：
+1. 针对具体情况，不要泛泛而谈
+2. 解释为什么这样安排（如时间、景点选择等）
+3. 体现对用户需求的理解
+4. 每条以emoji开头（如🎯、🚶、⛈️、🍜等）
+5. 总共100字以内
+
+格式示例：
+🎯 考虑到5岁孩子的注意力特点，选择了互动性强的拙政园，时间控制在2小时
+🚶 安排了午休时间，避免连续游览造成疲劳"""
+
+        messages = [{"role": "user", "content": prompt}]
+        
+        try:
+            response = await self.deepseek_client.chat_completion(
+                messages, 
+                temperature=0.7, 
+                max_tokens=200  # 限制长度，控制成本
+            )
+            
+            # 解析AI返回的步骤（按行分割）
+            steps = [line.strip() for line in response.strip().split('\n') if line.strip()]
+            return steps[:5]  # 最多5条
+            
+        except Exception as e:
+            print(f"AI调用失败: {e}")
+            return []
+    
+    def _generate_fallback_steps(self, decision_tags: List[str]) -> List[str]:
+        """生成备用推理步骤（当AI失败时使用）"""
+        tag_steps = {
+            "family_friendly": "🎯 优先筛选亲子友好景点（互动性、安全性、休息设施）",
+            "low_intensity": "🚶 调整游览强度，预留充足休息时间",
+            "weather_aware": "⛈️ 分析天气预报，室内外活动合理搭配",
+            "food_focused": "🍜 规划美食路线，推荐特色餐厅和当地小吃",
+            "culture_rich": "🏛️ 深度游览历史文化景点",
+            "budget_friendly": "💰 优先推荐性价比高的景点",
+        }
+        
+        steps = []
+        for tag in decision_tags:
+            if tag in tag_steps:
+                steps.append(tag_steps[tag])
+        
+        return steps[:4]
+
+    async def _extract_key_factors_ai(
+        self,
+        user_input: str,
+        destination: str,
+        preferences: Optional[List[str]],
+        decision_tags: List[str],
+        itinerary: List[DayItinerary]
+    ) -> Dict[str, str]:
+        """提取关键决策因素（AI增强版）"""
+        itinerary_summary = self._extract_itinerary_summary(itinerary)
+        
+        prompt = f"""根据以下旅游规划信息，提取3个关键决策因素。
+
+用户需求：{user_input}
+目的地：{destination}
+行程安排：{itinerary_summary}
+
+要求：
+1. 只返回3个因素，格式：因素名称|具体说明
+2. 要具体，不要泛泛而谈
+3. 每条说明15字以内
+
+示例格式：
+人群类型|亲子家庭（5岁儿童）
+时间安排|每景点2小时，含休息
+预算控制|人均500元/天"""
+
+        messages = [{"role": "user", "content": prompt}]
+        
+        try:
+            response = await self.deepseek_client.chat_completion(
+                messages, 
+                temperature=0.5, 
+                max_tokens=100
+            )
+            
+            # 解析AI返回（格式：因素名|说明）
+            factors = {}
+            for line in response.strip().split('\n'):
+                if '|' in line:
+                    key, value = line.split('|', 1)
+                    factors[key.strip()] = value.strip()
+            
+            return factors if factors else self._extract_key_factors_fallback(user_input, decision_tags)
+            
+        except Exception as e:
+            print(f"AI提取因素失败: {e}")
+            return self._extract_key_factors_fallback(user_input, decision_tags)
+    
+    def _extract_key_factors_fallback(
+        self,
+        user_input: str,
+        decision_tags: List[str]
+    ) -> Dict[str, str]:
+        """提取关键决策因素（备用方案）"""
+        factors = {}
+        text = user_input or ""
+        
+        if any(kw in text for kw in ["孩子", "亲子", "儿童"]):
+            factors["人群类型"] = "亲子家庭"
+        elif any(kw in text for kw in ["老人", "父母", "长辈"]):
+            factors["人群类型"] = "家庭出游（含长辈）"
+        else:
+            factors["人群类型"] = "朋友/个人出游"
+        
+        if "low_intensity" in decision_tags:
+            factors["时间安排"] = "控制游览强度，预留休息"
+        elif "time_efficient" in decision_tags:
+            factors["时间安排"] = "优化路线，提高效率"
+        
+        if "weather_aware" in decision_tags:
+            factors["天气考虑"] = "室内外活动搭配"
+        
+        return factors
+
+    async def _generate_alternatives_ai(
+        self,
+        user_input: str,
+        decision_tags: List[str],
+        destination: str,
+        itinerary: List[DayItinerary]
+    ) -> List[str]:
+        """生成备选方案（AI增强版）"""
+        itinerary_summary = self._extract_itinerary_summary(itinerary)
+        
+        prompt = f"""根据以下旅游规划，提供3个实用的备选方案建议。
+
+用户需求：{user_input}
+目的地：{destination}
+计划行程：{itinerary_summary}
+
+要求：
+1. 每条建议针对可能出现的具体情况
+2. 提供可行的替代方案
+3. 每条20字以内
+4. 实用、具体
+
+示例：
+雨天可改游苏州博物馆和诚品书店
+孩子疲劳可缩短拙政园游览，增加午休
+用餐可就近选择观前街小吃街"""
+
+        messages = [{"role": "user", "content": prompt}]
+        
+        try:
+            response = await self.deepseek_client.chat_completion(
+                messages, 
+                temperature=0.7, 
+                max_tokens=120
+            )
+            
+            # 解析AI返回的建议（按行分割）
+            alternatives = [
+                line.strip() 
+                for line in response.strip().split('\n') 
+                if line.strip() and not line.startswith('#')
+            ]
+            
+            return alternatives[:3] if alternatives else self._generate_alternatives_fallback(decision_tags, destination)
+            
+        except Exception as e:
+            print(f"AI生成备选方案失败: {e}")
+            return self._generate_alternatives_fallback(decision_tags, destination)
+    
+    def _generate_alternatives_fallback(
+        self,
+        decision_tags: List[str],
+        destination: str
+    ) -> List[str]:
+        """生成备选方案（备用方案）"""
+        alternatives = []
+        
+        if "weather_aware" in decision_tags:
+            alternatives.append("雨天可改游室内场馆")
+        
+        if "low_intensity" in decision_tags:
+            alternatives.append("可根据体力调整景点停留时间")
+        
+        if "family_friendly" in decision_tags:
+            alternatives.append("孩子疲劳可增加休息或游乐场")
+        
+        alternatives.append(f"出发前确认{destination}景点开放情况")
+        
+        return alternatives[:3]

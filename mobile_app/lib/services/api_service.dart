@@ -162,10 +162,11 @@ class ApiService {
   Future<Map<String, dynamic>?> recognizeMenu({
     required String imageBase64,
     List<String>? userTags,
+    bool learningMode = false,
   }) async {
     try {
       final response = await _dio.post(
-        ApiConstants.menuRecognize,
+        '${ApiConstants.menuRecognize}?learning_mode=$learningMode',
         data: {
           'image_base64': imageBase64,
           if (userTags != null) 'user_tags': userTags,
@@ -200,10 +201,12 @@ class ApiService {
     DateTime? startDate,
     DateTime? endDate,
     List<String>? preferences,
+    bool learningMode = false,
+    String planType = "auto",  // auto/sunny/rainy/both
   }) async {
     try {
       final response = await _dio.post(
-        ApiConstants.travelPlan,
+        '${ApiConstants.travelPlan}?learning_mode=$learningMode',
         data: {
           if (voiceInput != null) 'voice_input': voiceInput,
           if (textInput != null) 'text_input': textInput,
@@ -211,11 +214,71 @@ class ApiService {
           if (startDate != null) 'start_date': startDate.toIso8601String().split('T')[0],
           if (endDate != null) 'end_date': endDate.toIso8601String().split('T')[0],
           if (preferences != null) 'preferences': preferences,
+          'plan_type': planType,
         },
       );
       return response.data;
     } catch (e) {
       debugPrint('创建旅游规划失败: $e');
+      return null;
+    }
+  }
+  
+  // ===== 模板管理相关 =====
+  
+  Future<Map<String, dynamic>?> saveTemplate({
+    required String templateName,
+    required int planId,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/templates/save',
+        data: {
+          'template_name': templateName,
+          'plan_id': planId,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('保存模板失败: $e');
+      return null;
+    }
+  }
+  
+  Future<List<dynamic>?> getMyTemplates() async {
+    try {
+      final response = await _dio.get('/api/v1/templates/list');
+      return response.data as List;
+    } catch (e) {
+      debugPrint('获取模板失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> applyTemplate({
+    required int templateId,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/templates/$templateId/apply',
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('应用模板失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> deleteTemplate({
+    required int templateId,
+  }) async {
+    try {
+      final response = await _dio.delete(
+        '/api/v1/templates/$templateId',
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('删除模板失败: $e');
       return null;
     }
   }

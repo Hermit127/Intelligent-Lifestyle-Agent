@@ -2,6 +2,7 @@
 from app.models.user import User, TokenRecord
 from app.models.dining import MenuAnalysis, Dish
 from app.models.travel import TravelPlan
+from app.models.template import PlanTemplate
 
 __all__ = [
     "User",
@@ -9,4 +10,5 @@ __all__ = [
     "MenuAnalysis",
     "Dish",
     "TravelPlan",
+    "PlanTemplate",
 ]
