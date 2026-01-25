@@ -53,6 +53,7 @@ class DiningService:
         user_tags: Optional[List[str]] = None,
         dietary_preferences: Optional[str] = None,
         learning_mode: bool = False,
+        daily_status: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """识别菜单并分析
 
@@ -128,6 +129,7 @@ class DiningService:
                 user_allergies=allergies_list,
                 user_tags=user_tags,
                 dietary_preferences=dietary_list,
+                daily_status=daily_status,
             )
         except Exception as e:
             print(f"DeepSeek 调用失败: {e}")

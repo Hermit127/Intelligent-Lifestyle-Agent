@@ -1,13 +1,15 @@
 """
 智能餐饮助手 API
 """
+from datetime import datetime, date
 from typing import List
+import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 
 from app.db.session import get_db
-from app.models.user import User, TokenRecord
+from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
 from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
 from app.core.security import get_current_user_id
@@ -42,12 +44,14 @@ async def recognize_menu(
 
         dining_service = DiningService()
         try:
+            # 即使在开发模式，如果需要也可以模拟一个每日状态
             recognition_result = await dining_service.recognize_and_analyze(
                 image_base64=request.image_base64,
                 user_allergies=dev_user.allergies_json,
                 user_tags=request.user_tags,
                 dietary_preferences=dev_user.dietary_preferences_json,
                 learning_mode=learning_mode,
+                daily_status=None,  # 开发模式暂时不传递每日状态
             )
         except Exception as e:
             raise HTTPException(
@@ -86,6 +90,24 @@ async def recognize_menu(
             detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens。请先去签到获取 Tokens。",
         )
     
+    # 获取用户今日状态
+    today = date.today()
+    status_query = await db.execute(
+        select(DailyStatusRecord)
+        .where(DailyStatusRecord.user_id == user_id)
+        .where(DailyStatusRecord.date == today)
+    )
+    status_record = status_query.scalar_one_or_none()
+    
+    daily_status = None
+    if status_record:
+        daily_status = {
+            "status_list": json.loads(status_record.status_list) if status_record.status_list else [],
+            "mood": status_record.mood,
+            "energy_level": status_record.energy_level,
+            "special_needs": status_record.special_needs
+        }
+
     # 调用 AI 服务进行识别
     dining_service = DiningService()
     try:
@@ -95,6 +117,7 @@ async def recognize_menu(
             user_tags=request.user_tags,
             dietary_preferences=user.dietary_preferences,
             learning_mode=learning_mode,
+            daily_status=daily_status,
         )
     except Exception as e:
         raise HTTPException(

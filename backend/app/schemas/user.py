@@ -166,3 +166,33 @@ class AvatarUploadResponse(BaseModel):
     success: bool
     message: str
     avatar_url: str
+
+
+# ===== 每日状态 =====
+class DailyStatusUpdate(BaseModel):
+    """更新每日状态"""
+    status_list: Optional[List[str]] = Field(default_factory=list, description="状态列表：生病、训练日、聚餐、熬夜、考试、工作繁忙等")
+    mood: Optional[str] = Field(None, description="心情")
+    energy_level: Optional[int] = Field(None, ge=1, le=10, description="能量水平：1-10")
+    special_needs: Optional[str] = Field(None, description="特殊需求")
+
+
+class DailyStatusResponse(BaseModel):
+    """每日状态响应"""
+    id: int
+    user_id: int
+    date: str  # ISO 格式日期
+    status_list: List[str]
+    mood: Optional[str] = None
+    energy_level: Optional[int] = None
+    special_needs: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class DailyStatusHistoryResponse(BaseModel):
+    """每日状态历史记录"""
+    total: int
+    records: List[DailyStatusResponse]
