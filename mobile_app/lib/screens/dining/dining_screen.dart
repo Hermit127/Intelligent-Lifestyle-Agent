@@ -21,6 +21,8 @@ class DiningScreen extends StatefulWidget {
 
 class _DiningScreenState extends State<DiningScreen> {
   final ImagePicker _picker = ImagePicker();
+  final _budgetController = TextEditingController();
+  final _caloriesController = TextEditingController();
   File? _imageFile;
   bool _isAnalyzing = false;
   Map<String, dynamic>? _result;
@@ -35,6 +37,57 @@ class _DiningScreenState extends State<DiningScreen> {
     'vegetarian',
   ];
   final Set<String> _selectedTags = {};
+  
+  // 新增：推荐模式
+  String _recommendationMode = 'balanced'; // explorer/recommended/balanced
+  
+  // 新增：当天状态
+  final Set<String> _dailyStatus = {};
+  final List<String> _availableStatus = [
+    '生病', '训练日', '聚餐', '熬夜', '考试', '工作繁忙'
+  ];
+  
+  // 今日卡路里数据
+  Map<String, dynamic>? _todayCalories;
+  bool _isLoadingCalories = false;
+  
+  @override
+  void initState() {
+    super.initState();
+    _loadTodayCalories();
+  }
+  
+  Future<void> _loadTodayCalories() async {
+    setState(() {
+      _isLoadingCalories = true;
+    });
+    
+    try {
+      final apiService = ApiService();
+      final result = await apiService.getTodayCalories();
+      
+      if (result != null && mounted) {
+        setState(() {
+          _todayCalories = result;
+        });
+      }
+    } catch (e) {
+      debugPrint('加载今日卡路里失败: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingCalories = false;
+        });
+      }
+    }
+  }
+  
+  @override
+  void dispose() {
+    _budgetController.dispose();
+    _caloriesController.dispose();
+    super.dispose();
+  }
   
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -79,6 +132,18 @@ class _DiningScreenState extends State<DiningScreen> {
       final bytes = await _imageFile!.readAsBytes();
       final base64Image = base64Encode(bytes);
       
+      // 解析预算和卡路里
+      int? budget;
+      int? targetCals;
+      
+      if (_budgetController.text.trim().isNotEmpty) {
+        budget = int.tryParse(_budgetController.text.trim());
+      }
+      
+      if (_caloriesController.text.trim().isNotEmpty) {
+        targetCals = int.tryParse(_caloriesController.text.trim());
+      }
+      
       // 调用 API
       final apiService = ApiService();
       final learningMode = context.read<LearningModeProvider>().isLearningMode;
@@ -87,6 +152,10 @@ class _DiningScreenState extends State<DiningScreen> {
         imageBase64: base64Image,
         userTags: _selectedTags.isNotEmpty ? _selectedTags.toList() : null,
         learningMode: learningMode,
+        recommendationMode: _recommendationMode,
+        dailyStatus: _dailyStatus.isNotEmpty ? _dailyStatus.toList() : null,
+        mealBudget: budget,
+        targetCalories: targetCals,
       );
       
       if (result != null && result['success'] == true) {
@@ -146,6 +215,10 @@ class _DiningScreenState extends State<DiningScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 今日卡路里状态卡片
+            if (_todayCalories != null) _buildTodayCaloriesCard(),
+            if (_todayCalories != null) const SizedBox(height: 16),
+            
             // 功能说明
             Container(
               decoration: BoxDecoration(
@@ -228,6 +301,167 @@ class _DiningScreenState extends State<DiningScreen> {
                   },
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 20),
+            
+            // 推荐模式选择
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.restaurant_menu, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          '推荐模式',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildRecommendationModeChip(
+                            icon: '🔍',
+                            label: '尝鲜模式',
+                            subtitle: '特色创新',
+                            value: 'explorer',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildRecommendationModeChip(
+                            icon: '👤',
+                            label: '推荐模式',
+                            subtitle: '基于偏好',
+                            value: 'recommended',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildRecommendationModeChip(
+                            icon: '⚖️',
+                            label: '平衡模式',
+                            subtitle: '推荐',
+                            value: 'balanced',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            
+            // 当天状态选择
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.today, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          '今天的状态（选填）',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _availableStatus.map((status) {
+                        final isSelected = _dailyStatus.contains(status);
+                        return FilterChip(
+                          label: Text(status),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _dailyStatus.add(status);
+                              } else {
+                                _dailyStatus.remove(status);
+                              }
+                            });
+                          },
+                          selectedColor: Colors.blue.withOpacity(0.2),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            
+            // 预算和卡路里输入
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.track_changes, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          '预算和热量管理（选填）',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _budgetController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: '本餐预算（元）',
+                              prefixIcon: Icon(Icons.attach_money),
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _caloriesController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: '目标卡路里',
+                              prefixIcon: Icon(Icons.local_fire_department),
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             
@@ -324,6 +558,18 @@ class _DiningScreenState extends State<DiningScreen> {
             // 显示分析结果
             if (_result != null) ...[
               const SizedBox(height: 24),
+              
+              // 推荐原因（如果有）
+              if (_result!['recommendation_reason'] != null)
+                _buildRecommendationReason(),
+              
+              // 预算摘要（如果有）
+              if (_result!['budget_summary'] != null)
+                _buildBudgetSummary(),
+              
+              // 卡路里摘要（如果有）
+              if (_result!['calorie_summary'] != null)
+                _buildCalorieSummary(),
               
               // 学习模式洞察（如果有）
               if (_learningInsights != null)
@@ -471,6 +717,81 @@ class _DiningScreenState extends State<DiningScreen> {
                     )).toList(),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildRecommendationModeChip({
+    required String icon,
+    required String label,
+    required String subtitle,
+    required String value,
+  }) {
+    final isSelected = _recommendationMode == value;
+    
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _recommendationMode = value;
+        });
+        
+        String message = '';
+        switch (value) {
+          case 'explorer':
+            message = '已选择尝鲜模式：将推荐特色创新菜品';
+            break;
+          case 'recommended':
+            message = '已选择推荐模式：将严格根据您的偏好推荐';
+            break;
+          case 'balanced':
+            message = '已选择平衡模式：综合考虑口味和营养';
+            break;
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.orange.withOpacity(0.1) : Colors.grey.withOpacity(0.05),
+          border: Border.all(
+            color: isSelected ? Colors.orange : Colors.grey.withOpacity(0.3),
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              icon,
+              style: const TextStyle(fontSize: 24),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? Colors.orange : Colors.black87,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                color: isSelected ? Colors.orange : Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -712,5 +1033,461 @@ class _DiningScreenState extends State<DiningScreen> {
       ),
     );
   }
+  
+  Widget _buildTodayCaloriesCard() {
+    final tdee = _todayCalories!['tdee'] as int?;
+    final targetCalories = _todayCalories!['target_calories'] as int?;
+    final consumedCalories = _todayCalories!['consumed_calories'] as int?;
+    final remainingCalories = _todayCalories!['remaining_calories'] as int?;
+    final date = _todayCalories!['date'] as String?;
+    
+    final target = targetCalories ?? tdee ?? 2000;
+    final consumed = consumedCalories ?? 0;
+    final remaining = remainingCalories ?? target;
+    final percentage = ((consumed / target) * 100).clamp(0, 100).toInt();
+    
+    final isOverTarget = consumed > target;
+    
+    return Card(
+      color: isOverTarget ? Colors.red.shade50 : Colors.blue.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.local_fire_department, color: Colors.orange, size: 24),
+                    SizedBox(width: 8),
+                    Text(
+                      '今日卡路里',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                TextButton.icon(
+                  onPressed: _loadTodayCalories,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('刷新', style: TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildCalorieMetric(
+                  label: '目标',
+                  value: '$target',
+                  unit: 'kcal',
+                  color: Colors.blue,
+                ),
+                Container(
+                  height: 40,
+                  width: 1,
+                  color: Colors.grey[300],
+                ),
+                _buildCalorieMetric(
+                  label: '已摄入',
+                  value: '$consumed',
+                  unit: 'kcal',
+                  color: isOverTarget ? Colors.red : Colors.green,
+                ),
+                Container(
+                  height: 40,
+                  width: 1,
+                  color: Colors.grey[300],
+                ),
+                _buildCalorieMetric(
+                  label: '剩余',
+                  value: remaining >= 0 ? '$remaining' : '${remaining.abs()}',
+                  unit: 'kcal',
+                  color: isOverTarget ? Colors.red : Colors.orange,
+                  prefix: isOverTarget ? '超出' : '',
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 16),
+            LinearProgressIndicator(
+              value: percentage / 100,
+              backgroundColor: Colors.grey[300],
+              color: isOverTarget ? Colors.red : Colors.blue,
+              minHeight: 8,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isOverTarget 
+                  ? '已超出目标 ${percentage - 100}%'
+                  : '已完成 $percentage%',
+              style: TextStyle(
+                fontSize: 12,
+                color: isOverTarget ? Colors.red : Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildCalorieMetric({
+    required String label,
+    required String value,
+    required String unit,
+    required Color color,
+    String prefix = '',
+  }) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey[600],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (prefix.isNotEmpty) ...[
+              Text(
+                prefix,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 2),
+            ],
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Text(
+              unit,
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildRecommendationReason() {
+    final reason = _result!['recommendation_reason'] as String?;
+    if (reason == null || reason.isEmpty) return const SizedBox.shrink();
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.lightbulb_outline, color: Colors.orange),
+                SizedBox(width: 8),
+                Text(
+                  '推荐说明',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              reason,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[700],
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildBudgetSummary() {
+    final summary = _result!['budget_summary'] as Map<String, dynamic>?;
+    if (summary == null) return const SizedBox.shrink();
+    
+    final budget = summary['budget'] as int?;
+    final estimatedCost = summary['estimated_cost'] as int?;
+    final remaining = summary['remaining'] as int?;
+    final withinBudget = summary['within_budget'] as bool? ?? true;
+    final message = summary['message'] as String?;
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      color: withinBudget ? Colors.green.shade50 : Colors.red.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  withinBudget ? Icons.check_circle : Icons.warning,
+                  color: withinBudget ? Colors.green : Colors.red,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  '预算分析',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('预算', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      '¥$budget',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('预计花费', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      '¥$estimatedCost',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: withinBudget ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('剩余/超出', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      remaining != null && remaining >= 0 ? '¥$remaining' : '¥${remaining?.abs()}',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: withinBudget ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            if (message != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: withinBudget 
+                      ? Colors.green.withOpacity(0.1) 
+                      : Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: withinBudget ? Colors.green.shade700 : Colors.red.shade700,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildCalorieSummary() {
+    final summary = _result!['calorie_summary'] as Map<String, dynamic>?;
+    if (summary == null) return const SizedBox.shrink();
+    
+    final target = summary['target'] as int?;
+    final estimatedTotal = summary['estimated_total'] as int?;
+    final remaining = summary['remaining'] as int?;
+    final withinTarget = summary['within_target'] as bool? ?? true;
+    final percentage = summary['percentage'] as int? ?? 0;
+    final items = summary['items'] as List<dynamic>? ?? [];
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      color: withinTarget ? Colors.blue.shade50 : Colors.orange.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.local_fire_department,
+                  color: withinTarget ? Colors.blue : Colors.orange,
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  '卡路里分析',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('目标', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      '$target kcal',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('预计摄入', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      '$estimatedTotal kcal',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: withinTarget ? Colors.blue : Colors.orange,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('剩余', style: TextStyle(color: Colors.grey[600])),
+                    Text(
+                      remaining != null && remaining >= 0 ? '$remaining kcal' : '${remaining?.abs()} kcal',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: withinTarget ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: percentage / 100,
+              backgroundColor: Colors.grey[200],
+              color: withinTarget ? Colors.blue : Colors.orange,
+              minHeight: 8,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '已达目标的 $percentage%',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey[600],
+              ),
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 8),
+              const Text(
+                '菜品卡路里明细',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...items.map((item) {
+                final name = item['name'] as String?;
+                final calories = item['calories'] as int?;
+                final caloriesPer100g = item['calories_per_100g'] as int?;
+                
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(child: Text(name ?? '')),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '$calories kcal',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          if (caloriesPer100g != null)
+                            Text(
+                              '${caloriesPer100g} kcal/100g',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
+
 

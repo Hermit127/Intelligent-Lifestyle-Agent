@@ -151,6 +151,50 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
               ),
               const SizedBox(height: 16),
               
+              // 设置选项
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.favorite, color: Colors.red),
+                      ),
+                      title: const Text(
+                        '健康档案',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      subtitle: const Text('管理身体数据和卡路里目标'),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () => context.push('/user/health'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.green.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.calculate, color: Colors.green),
+                      ),
+                      title: const Text(
+                        '卡路里计算器',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      subtitle: const Text('计算每日卡路里需求'),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () => context.push('/dining/calculator'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              
               // Token 余额卡片
               Container(
                 decoration: BoxDecoration(

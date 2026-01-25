@@ -384,6 +384,137 @@ def test_user_stats():
 
 
 # ===========================================
+# 3.5 健康档案和卡路里追踪模块测试
+# ===========================================
+def test_health_profile():
+    """测试健康档案管理"""
+    print_section("3.5 健康档案和卡路里追踪模块")
+    
+    print_test("GET /health/profile - 获取健康档案")
+    try:
+        response = requests.get(
+            f"{API_BASE}/health/profile",
+            headers=get_auth_headers()
+        )
+        data = response.json()
+        print_result(
+            response.status_code in [200, 404],
+            f"状态码: {response.status_code}",
+            data if response.status_code == 200 else None
+        )
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+def test_update_health_profile():
+    """测试更新健康档案"""
+    print_test("PUT /health/profile - 更新健康档案")
+    try:
+        response = requests.put(
+            f"{API_BASE}/health/profile",
+            headers=get_auth_headers(),
+            json={
+                "height_cm": 175.0,
+                "weight_kg": 70.0,
+                "gender": "male",
+                "birth_date": "1990-01-01",
+                "activity_level": "moderate",
+                "target_calories": 2000
+            }
+        )
+        data = response.json()
+        
+        if response.status_code == 200:
+            print_result(True, f"状态码: {response.status_code}")
+            print(f"    📊 BMI: {data.get('bmi', 'N/A'):.1f}")
+            print(f"    🔥 基础代谢(BMR): {data.get('bmr', 'N/A'):.0f} kcal")
+            print(f"    💪 每日消耗(TDEE): {data.get('tdee', 'N/A'):.0f} kcal")
+        else:
+            print_result(False, f"状态码: {response.status_code}", data)
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+def test_calorie_calculator():
+    """测试卡路里计算器"""
+    print_test("POST /health/calculator - 卡路里计算器")
+    try:
+        response = requests.post(
+            f"{API_BASE}/health/calculator",
+            headers=get_auth_headers(),
+            json={
+                "height_cm": 170.0,
+                "weight_kg": 65.0,
+                "age": 28,
+                "gender": "female",
+                "activity_level": "moderate"
+            }
+        )
+        data = response.json()
+        
+        if response.status_code == 200:
+            print_result(True, f"状态码: {response.status_code}")
+            print(f"\n    📊 [健康数据]:")
+            print(f"      BMI: {data.get('bmi', 0):.1f}")
+            print(f"      基础代谢(BMR): {data.get('bmr', 0):.0f} kcal")
+            print(f"      每日消耗(TDEE): {data.get('tdee', 0):.0f} kcal")
+            
+            if data.get('recommended_calories'):
+                print(f"\n    🎯 [推荐卡路里]:")
+                for goal, cal in data.get('recommended_calories', {}).items():
+                    print(f"      {goal}: {cal} kcal")
+        else:
+            print_result(False, f"状态码: {response.status_code}", data)
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+def test_today_calories():
+    """测试今日卡路里状态"""
+    print_test("GET /health/calories/today - 今日卡路里")
+    try:
+        response = requests.get(
+            f"{API_BASE}/health/calories/today",
+            headers=get_auth_headers()
+        )
+        data = response.json()
+        print_result(
+            response.status_code == 200,
+            f"状态码: {response.status_code}",
+            {
+                "target_calories": data.get("target_calories"),
+                "consumed_calories": data.get("consumed_calories"),
+                "remaining_calories": data.get("remaining_calories")
+            }
+        )
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+def test_track_calories():
+    """测试卡路里追踪"""
+    print_test("POST /health/calories/track - 追踪卡路里")
+    try:
+        response = requests.post(
+            f"{API_BASE}/health/calories/track",
+            headers=get_auth_headers(),
+            json={
+                "consumed_calories": 450
+            }
+        )
+        data = response.json()
+        
+        if response.status_code == 200:
+            print_result(True, f"状态码: {response.status_code}")
+            print(f"    已消耗: {data.get('consumed_calories')} kcal")
+            print(f"    剩余: {data.get('remaining_calories')} kcal")
+        else:
+            print_result(False, f"状态码: {response.status_code}", data)
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+# ===========================================
 # 4. 智能餐饮模块测试（增强版）
 # ===========================================
 def test_menu_recognition():
@@ -488,6 +619,96 @@ def test_menu_recognition_with_learning():
                 data if response.status_code != 200 else None
             )
             
+    except Exception as e:
+        print_result(False, f"请求失败: {str(e)}")
+
+
+def test_menu_recognition_with_modes():
+    """测试餐饮推荐模式（尝鲜/推荐/平衡）"""
+    print_test("POST /dining/recognize - 测试推荐模式")
+    
+    modes = ["explorer", "normal", "balanced"]
+    for mode in modes:
+        try:
+            response = requests.post(
+                f"{API_BASE}/dining/recognize",
+                headers=get_auth_headers(),
+                json={
+                    "image_base64": load_test_image_base64(),
+                    "recommendation_mode": mode,
+                    "user_tags": ["健康"]
+                }
+            )
+            data = response.json()
+            
+            if response.status_code == 200:
+                print(f"\n    ✅ {mode}模式: 推荐{len(data.get('recommendations', []))}道菜")
+                if data.get('recommendation_reason'):
+                    print(f"       推荐理由: {data['recommendation_reason'][:60]}...")
+            else:
+                print(f"\n    ❌ {mode}模式: 失败")
+        except Exception as e:
+            print(f"\n    ❌ {mode}模式: {str(e)}")
+
+
+def test_menu_with_daily_status():
+    """测试基于日常状态的餐饮推荐"""
+    print_test("POST /dining/recognize - 测试日常状态")
+    
+    statuses = [
+        {"daily_status": ["sick"], "mood": "tired", "energy_level": 3},
+        {"daily_status": ["training"], "mood": "excited", "energy_level": 9},
+        {"daily_status": ["busy"], "mood": "stressed", "energy_level": 6}
+    ]
+    
+    for status_data in statuses:
+        try:
+            response = requests.post(
+                f"{API_BASE}/dining/recognize",
+                headers=get_auth_headers(),
+                json={
+                    "image_base64": load_test_image_base64(),
+                    **status_data,
+                    "user_tags": ["健康"]
+                }
+            )
+            data = response.json()
+            
+            if response.status_code == 200:
+                print(f"\n    ✅ 状态[{status_data['daily_status']}]: 推荐成功")
+                if data.get('recommendation_reason'):
+                    print(f"       {data['recommendation_reason'][:60]}...")
+            else:
+                print(f"\n    ❌ 状态[{status_data['daily_status']}]: 失败")
+        except Exception as e:
+            print(f"\n    ❌ 状态[{status_data['daily_status']}]: {str(e)}")
+
+
+def test_menu_with_budget_calories():
+    """测试预算和卡路里约束"""
+    print_test("POST /dining/recognize - 测试预算和卡路里")
+    try:
+        response = requests.post(
+            f"{API_BASE}/dining/recognize",
+            headers=get_auth_headers(),
+            json={
+                "image_base64": load_test_image_base64(),
+                "meal_budget": 50.0,
+                "target_calories": 600,
+                "user_tags": ["健康"]
+            }
+        )
+        data = response.json()
+        
+        if response.status_code == 200:
+            print_result(True, f"状态码: {response.status_code}")
+            
+            if data.get('budget_summary'):
+                print(f"\n    💰 预算总结: {data['budget_summary']}")
+            if data.get('calorie_summary'):
+                print(f"    🔥 热量总结: {data['calorie_summary']}")
+        else:
+            print_result(False, f"状态码: {response.status_code}", data)
     except Exception as e:
         print_result(False, f"请求失败: {str(e)}")
 
@@ -636,6 +857,37 @@ def test_travel_planning_with_weather():
         print_result(False, f"请求失败: {str(e)}")
 
 
+def test_travel_with_attraction_modes():
+    """测试景点推荐模式（尝鲜/普通/平衡）"""
+    print_test("POST /travel/plan - 测试景点推荐模式")
+    
+    modes = ["explorer", "normal", "balanced"]
+    destinations = ["苏州", "西安", "成都"]
+    
+    for mode, dest in zip(modes, destinations):
+        try:
+            response = requests.post(
+                f"{API_BASE}/travel/plan",
+                headers=get_auth_headers(),
+                json={
+                    "text_input": f"周末去{dest}玩",
+                    "destination": dest,
+                    "attraction_mode": mode,
+                    "preferences": ["美食", "文化"],
+                    "plan_type": "auto"
+                }
+            )
+            data = response.json()
+            
+            if response.status_code == 200:
+                print(f"\n    ✅ {mode}模式 ({dest}): 计划ID {data.get('plan_id')}")
+                print(f"       行程天数: {len(data.get('itinerary', []))}天")
+            else:
+                print(f"\n    ❌ {mode}模式 ({dest}): 失败")
+        except Exception as e:
+            print(f"\n    ❌ {mode}模式 ({dest}): {str(e)}")
+
+
 def test_travel_history():
     """测试获取行程历史"""
     print_test("GET /travel/history - 获取行程历史")
@@ -769,15 +1021,26 @@ def run_all_tests():
         test_token_records()
         test_user_stats()
         
+        # 3.5 健康档案和卡路里追踪模块
+        test_health_profile()
+        test_update_health_profile()
+        test_calorie_calculator()
+        test_today_calories()
+        test_track_calories()
+        
         # 4. 智能餐饮模块（增强版）
         test_menu_recognition()
         test_menu_recognition_with_learning()
+        test_menu_recognition_with_modes()
+        test_menu_with_daily_status()
+        test_menu_with_budget_calories()
         test_dining_history()
         
         # 5. 智能出行模块
         test_travel_planning()
         test_travel_planning_with_learning()
         test_travel_planning_with_weather()
+        test_travel_with_attraction_modes()
         test_travel_history()
         
         # 6. 模板管理模块

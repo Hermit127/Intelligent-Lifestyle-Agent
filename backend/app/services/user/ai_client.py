@@ -12,7 +12,6 @@ from app.core.config import settings
 
 from PIL import Image
 
-
 class QwenVLClient:
     """Qwen-VL-Max 视觉识别客户端"""
 
@@ -169,7 +168,6 @@ class QwenVLClient:
             if isinstance(content, str):
                 return content
             return ""
-
 
 class DeepSeekClient:
     """DeepSeek-V3 推理客户端"""
@@ -341,7 +339,6 @@ class DeepSeekClient:
 
         return {"dishes": []}
 
-
     async def analyze_dishes_map(
         self,
         dish_names: List[str],
@@ -443,7 +440,147 @@ class DeepSeekClient:
                 "tags": _to_str_list(v.get("tags")),
             }
         return out
+    
+    async def analyze_dishes_enhanced(
+        self,
+        dish_names: List[str],
+        allergies: Optional[List[str]] = None,
+        preferences: Optional[List[str]] = None,
+        daily_status: Optional[Dict] = None,
+        include_calories_per_100g: bool = True,
+    ) -> Dict[str, Dict[str, Any]]:
+        """
+        增强版菜品分析（包含每100g卡路里）
+        
+        Args:
+            dish_names: 菜品名称列表
+            allergies: 用户过敏源
+            preferences: 用户偏好
+            daily_status: 当天状态
+            include_calories_per_100g: 是否包含每100g卡路里
+            
+        Returns:
+            菜品分析结果字典
+        """
+        names = [n.strip() for n in (dish_names or []) if isinstance(n, str) and n.strip()]
+        if not names:
+            return {}
 
+        dish_block = "\n".join(f"- {n}" for n in names)
+        allergy_text = ", ".join(allergies) if allergies else "无"
+        pref_text = ", ".join(preferences) if preferences else "无特殊偏好"
+        
+        # 构建状态文本
+        status_text = "无特殊状态"
+        if daily_status and daily_status.get("status_list"):
+            status_text = ", ".join(daily_status["status_list"])
+
+        prompt = (
+            "请分析以下菜品，并严格只输出一个 JSON 对象（不要 Markdown、不要代码块、不要解释文字）。\n\n"
+            f"菜品列表：\n{dish_block}\n\n"
+            f"用户过敏原：{allergy_text}\n"
+            f"用户偏好：{pref_text}\n"
+            f"当天状态：{status_text}\n\n"
+            "输出 JSON 结构要求：\n"
+            "- 顶层必须是对象（dict），每个 key 是菜品名（与输入一致）\n"
+            "- value 必须包含以下字段：\n"
+            "  * ingredients (数组): 主要食材\n"
+            "  * allergens (数组): 可能的过敏原\n"
+            "  * calories (数字): 估算热量（千卡/份）\n"
+            "  * calories_per_100g (数字): 每100克的卡路里\n"
+            "  * macros_g (对象): 营养素，格式 {\"protein\": 数字, \"carbs\": 数字, \"fat\": 数字}\n"
+            "  * tags (数组): 健康标签（如：高蛋白、低脂、清淡、易消化等）\n"
+            "  * score (数字): 0-1之间的推荐分数\n\n"
+            "注意：\n"
+            "- 根据用户的当天状态调整推荐分数和标签\n"
+            "- 如果用户生病，推荐清淡易消化的菜品\n"
+            "- 如果是训练日，推荐高蛋白菜品\n"
+            "- 如果熬夜或工作繁忙，推荐高能量菜品\n\n"
+            "示例：\n"
+            "{\n"
+            "  \"宫保鸡丁\": {\n"
+            "    \"ingredients\": [\"鸡肉\", \"花生\"],\n"
+            "    \"allergens\": [\"花生\"],\n"
+            "    \"calories\": 320,\n"
+            "    \"calories_per_100g\": 160,\n"
+            "    \"macros_g\": {\"protein\": 18, \"carbs\": 12, \"fat\": 22},\n"
+            "    \"tags\": [\"高蛋白\"],\n"
+            "    \"score\": 0.7\n"
+            "  }\n"
+            "}\n"
+        )
+
+        response = await self.chat_completion(
+            [{"role": "user", "content": prompt}],
+            temperature=0.3,
+            response_format={"type": "json_object"},
+        )
+
+        import json
+
+        try:
+            data = json.loads(response)
+        except json.JSONDecodeError:
+            extracted = self._extract_json_object(response)
+            if not extracted:
+                return {}
+            data = json.loads(extracted)
+
+        if not isinstance(data, dict):
+            return {}
+
+        # 清洗和标准化数据
+        def _to_str_list(val: Any) -> List[str]:
+            if isinstance(val, list):
+                return [str(x).strip() for x in val if x]
+            if isinstance(val, str):
+                s = val.strip()
+                if not s:
+                    return []
+                for sep in ["、", "，", ",", ";", "；"]:
+                    s = s.replace(sep, ",")
+                return [p.strip() for p in s.split(",") if p.strip()]
+            return []
+
+        def _to_number(val: Any) -> Optional[float]:
+            if isinstance(val, (int, float)):
+                return float(val)
+            if isinstance(val, str):
+                import re
+                m = re.search(r"(\d+(?:\.\d+)?)", val.strip())
+                if m:
+                    try:
+                        return float(m.group(1))
+                    except Exception:
+                        return None
+            return None
+
+        out: Dict[str, Dict[str, Any]] = {}
+        for k, v in data.items():
+            if not isinstance(k, str) or not isinstance(v, dict):
+                continue
+            
+            macros = {}
+            if isinstance(v.get("macros_g"), dict):
+                macros = {
+                    "protein": _to_number(v["macros_g"].get("protein")) or 0,
+                    "carbs": _to_number(v["macros_g"].get("carbs")) or 0,
+                    "fat": _to_number(v["macros_g"].get("fat")) or 0,
+                }
+            
+            result = {
+                "ingredients": _to_str_list(v.get("ingredients")),
+                "allergens": _to_str_list(v.get("allergens")),
+                "calories": _to_number(v.get("calories")),
+                "calories_per_100g": _to_number(v.get("calories_per_100g")),
+                "tags": _to_str_list(v.get("tags")),
+                "macros_g": macros,
+                "score": _to_number(v.get("score")) or 0.5,
+            }
+            
+            out[k] = result
+
+        return out
 
     async def analyze_menu(
         self,
@@ -577,63 +714,6 @@ class DeepSeekClient:
                     raise ValueError(f"DeepSeek returned invalid JSON (preview): {preview}") from e
 
         return {"dishes": [], "recommendations": []}
-
-
-class TavilyClient:
-    """Tavily AI 搜索客户端"""
-
-    def __init__(self):
-        self.api_key = settings.TAVILY_API_KEY
-        self.api_base = "https://api.tavily.com"
-
-    async def search(
-        self,
-        query: str,
-        max_results: int = 5,
-        search_depth: str = "basic"
-    ) -> List[Dict]:
-        """
-        搜索
-
-        Args:
-            query: 搜索查询
-            max_results: 最大结果数
-            search_depth: 搜索深度 (basic/advanced)
-
-        Returns:
-            搜索结果列表
-        """
-        if not self.api_key:
-            raise ValueError("TAVILY_API_KEY 未配置")
-
-        headers = {
-            "Content-Type": "application/json",
-        }
-
-        payload = {
-            "api_key": self.api_key,
-            "query": query,
-            "max_results": max_results,
-            "search_depth": search_depth,
-            "include_answer": True,
-        }
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(
-                f"{self.api_base}/search",
-                headers=headers,
-                json=payload
-            )
-            response.raise_for_status()
-            result = response.json()
-
-            return result.get("results", [])
-
-    async def search_attractions(self, destination: str) -> List[Dict]:
-        """搜索景点信息"""
-        query = f"{destination} 旅游景点推荐 门票预订"
-        return await self.search(query, max_results=5)
-
 
 class AMapWeatherClient:
     """高德天气API客户端"""

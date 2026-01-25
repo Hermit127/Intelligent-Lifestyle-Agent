@@ -5,7 +5,7 @@ from datetime import datetime, date, timezone
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func, case, Date
+from sqlalchemy import select, desc, func, case
 
 from app.db.session import get_db
 from app.models.user import User, TokenRecord, DailyStatusRecord

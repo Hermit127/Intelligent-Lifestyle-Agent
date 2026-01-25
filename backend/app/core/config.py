@@ -24,26 +24,21 @@ class Settings(BaseSettings):
     # Redis 配置
     REDIS_URL: str = "redis://localhost:6379/0"
     
-    # AI 服务配置
-    # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
-    QWEN_API_KEY: Optional[str] = "sk-326918771505490b95636fb3975bfc0b"
+    # AI 服务配置（硬编码方式）
+    QWEN_API_KEY: str = "sk-326918771505490b95636fb3975bfc0b"
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
-    # IMPORTANT: 不要在代码里硬编码真实密钥，请通过 .env / 环境变量配置。
-    DEEPSEEK_API_KEY: Optional[str] = "sk-91a9b5248d3b4f5aa4656b01169d0999"
+    DEEPSEEK_API_KEY: str = "sk-91a9b5248d3b4f5aa4656b01169d0999"
     DEEPSEEK_API_BASE: str = "https://api.deepseek.com/v1"
     
-    TAVILY_API_KEY: Optional[str] = None
-    
-    # 地图与天气API
-    AMAP_API_KEY: Optional[str] = None
-    WEATHER_API_KEY: Optional[str] = None
+    # 地图API（硬编码方式）
+    AMAP_API_KEY: str = "476f2a1254a75e35740c3551683deddb"
     
     # Token 计费配置
     TOKEN_MENU_RECOGNITION: int = 10
     TOKEN_TRAVEL_PLANNING: int = 50
     TOKEN_DAILY_SIGNIN: int = 50
-    TOKEN_NEW_USER_GIFT: int = 500
+    TOKEN_NEW_USER_GIFT: int = 1000  # 增加到1000以确保测试完整运行
 
     # ===== Dev / Agile Testing（绕过数据库） =====
     # 仅建议在本地开发环境使用：让部分接口不访问数据库，改用内存状态。

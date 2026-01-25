@@ -163,6 +163,12 @@ class ApiService {
     required String imageBase64,
     List<String>? userTags,
     bool learningMode = false,
+    String recommendationMode = "balanced",  // 新增：推荐模式
+    List<String>? dailyStatus,  // 新增：当天状态
+    String? mood,  // 新增：心情
+    int? energyLevel,  // 新增：能量水平
+    int? mealBudget,  // 新增：预算
+    int? targetCalories,  // 新增：目标卡路里
   }) async {
     try {
       final response = await _dio.post(
@@ -170,12 +176,18 @@ class ApiService {
         data: {
           'image_base64': imageBase64,
           if (userTags != null) 'user_tags': userTags,
+          'recommendation_mode': recommendationMode,
+          if (dailyStatus != null && dailyStatus.isNotEmpty) 'daily_status': dailyStatus,
+          if (mood != null) 'mood': mood,
+          if (energyLevel != null) 'energy_level': energyLevel,
+          if (mealBudget != null) 'meal_budget': mealBudget,
+          if (targetCalories != null) 'target_calories': targetCalories,
         },
       );
       return response.data;
     } catch (e) {
       debugPrint('菜单识别失败: $e');
-      return null;
+      rethrow;  // 抛出异常以便前端能正确处理
     }
   }
   
@@ -203,6 +215,7 @@ class ApiService {
     List<String>? preferences,
     bool learningMode = false,
     String planType = "auto",  // auto/sunny/rainy/both
+    String attractionMode = "balanced",  // 新增：explorer/normal/balanced
   }) async {
     try {
       final response = await _dio.post(
@@ -213,14 +226,15 @@ class ApiService {
           if (destination != null) 'destination': destination,
           if (startDate != null) 'start_date': startDate.toIso8601String().split('T')[0],
           if (endDate != null) 'end_date': endDate.toIso8601String().split('T')[0],
-          if (preferences != null) 'preferences': preferences,
+          if (preferences != null && preferences.isNotEmpty) 'preferences': preferences,
           'plan_type': planType,
+          'attraction_mode': attractionMode,  // 新增景点推荐模式
         },
       );
       return response.data;
     } catch (e) {
       debugPrint('创建旅游规划失败: $e');
-      return null;
+      rethrow;  // 抛出异常以便前端能正确处理错误信息
     }
   }
   
@@ -292,6 +306,103 @@ class ApiService {
       return response.data;
     } catch (e) {
       debugPrint('获取旅游历史失败: $e');
+      return null;
+    }
+  }
+  
+  // ===== 健康档案和卡路里追踪 =====
+  
+  Future<Map<String, dynamic>?> getHealthProfile() async {
+    try {
+      final response = await _dio.get(ApiConstants.healthProfile);
+      return response.data;
+    } catch (e) {
+      debugPrint('获取健康档案失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> updateHealthProfile({
+    int? heightCm,
+    int? weightKg,
+    String? gender,
+    String? birthDate,
+    String? activityLevel,
+    int? targetCalories,
+  }) async {
+    try {
+      final response = await _dio.put(
+        ApiConstants.healthProfile,
+        data: {
+          if (heightCm != null) 'height_cm': heightCm,
+          if (weightKg != null) 'weight_kg': weightKg,
+          if (gender != null) 'gender': gender,
+          if (birthDate != null) 'birth_date': birthDate,
+          if (activityLevel != null) 'activity_level': activityLevel,
+          if (targetCalories != null) 'target_calories': targetCalories,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('更新健康档案失败: $e');
+      rethrow;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> calculateCalories({
+    required int heightCm,
+    required int weightKg,
+    required String gender,
+    required int age,
+    required String activityLevel,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.calorieCalculator,
+        data: {
+          'height_cm': heightCm,
+          'weight_kg': weightKg,
+          'gender': gender,
+          'age': age,
+          'activity_level': activityLevel,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('计算卡路里失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> getTodayCalories() async {
+    try {
+      final response = await _dio.get(ApiConstants.caloriesToday);
+      return response.data;
+    } catch (e) {
+      debugPrint('获取今日卡路里失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> trackCalories({
+    required int consumedCalories,
+    double? proteinG,
+    double? carbsG,
+    double? fatG,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.caloriesTrack,
+        data: {
+          'consumed_calories': consumedCalories,
+          if (proteinG != null) 'protein_g': proteinG,
+          if (carbsG != null) 'carbs_g': carbsG,
+          if (fatG != null) 'fat_g': fatG,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('追踪卡路里失败: $e');
       return null;
     }
   }

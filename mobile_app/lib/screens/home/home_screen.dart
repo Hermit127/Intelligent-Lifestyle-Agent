@@ -229,6 +229,41 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 24),
               
+              // 快速工具
+              Text(
+                l10n.quickTools ?? '快速工具',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      context,
+                      title: '卡路里计算器',
+                      icon: Icons.calculate,
+                      color: Colors.green,
+                      onTap: () => context.push('/dining/calculator'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      context,
+                      title: '健康档案',
+                      icon: Icons.favorite,
+                      color: Colors.red,
+                      onTap: () => context.push('/user/health'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              
               // 快捷操作
               Row(
                 children: [
@@ -237,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       title: l10n.userCenter,
                       icon: Icons.person,
+                      color: Colors.blue,
                       onTap: () => context.push('/user'),
                     ),
                   ),
@@ -246,6 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       title: l10n.dailySignin,
                       icon: Icons.calendar_today,
+                      color: Colors.purple,
                       onTap: _handleSignin,
                     ),
                   ),
@@ -332,8 +369,11 @@ class _HomeScreenState extends State<HomeScreen> {
     BuildContext context, {
     required String title,
     required IconData icon,
+    Color? color,
     required VoidCallback onTap,
   }) {
+    final cardColor = color ?? Theme.of(context).primaryColor;
+    
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -342,11 +382,12 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              Icon(icon, size: 32, color: Theme.of(context).primaryColor),
+              Icon(icon, size: 32, color: cardColor),
               const SizedBox(height: 8),
               Text(
                 title,
                 style: const TextStyle(fontWeight: FontWeight.w500),
+                textAlign: TextAlign.center,
               ),
             ],
           ),

@@ -2,10 +2,21 @@
 智能出行服务
 """
 import json
-from datetime import datetime, date, timedelta
+from datetime import date, timedelta
 from typing import Optional, List, Dict
-from app.services.user.ai_client import DeepSeekClient, TavilyClient, AMapWeatherClient
-from app.schemas.travel import DayItinerary, ActivityItem
+from app.services.user.ai_client import DeepSeekClient, AMapWeatherClient
+from app.services.travel.amap_service import AMapService
+from app.schemas.travel import (
+    DayItinerary, 
+    ActivityItem,
+    Attraction,
+    Location,
+    RouteInfo,
+    RealTimeWeather,
+    MapConfig,
+    DayTimeline,
+    TimelineItem
+)
 
 
 class TravelService:
@@ -15,8 +26,8 @@ class TravelService:
 
     def __init__(self):
         self.deepseek_client = DeepSeekClient()
-        self.tavily_client = TavilyClient()
         self.weather_client = AMapWeatherClient()
+        self.amap_service = AMapService()  # 高德地图服务
 
     async def generate_plan(
         self,
@@ -28,6 +39,7 @@ class TravelService:
         preferences: Optional[List[str]] = None,
         learning_mode: bool = False,
         plan_type: str = "auto",
+        attraction_mode: str = "balanced",  # 新增景点推荐模式
     ) -> Dict:
         """
         生成旅游规划
@@ -57,7 +69,18 @@ class TravelService:
             start_date = today + timedelta(days=days_until_saturday)
             end_date = start_date + timedelta(days=1)
 
-        # Step 1: 获取天气预报
+        # Step 1: 获取城市信息和实时天气
+        city_info = None
+        real_time_weather = None
+        try:
+            city_info = await self.amap_service.get_city_info(destination)
+            weather_data = await self.amap_service.get_weather(destination)
+            if weather_data:
+                real_time_weather = RealTimeWeather(**weather_data)
+        except Exception as e:
+            print(f"获取城市信息和实时天气失败: {e}")
+        
+        # Step 2: 获取天气预报
         weather_forecast = None
         try:
             weather_forecast = await self.weather_client.get_weather_forecast(
@@ -66,14 +89,22 @@ class TravelService:
         except Exception as e:
             print(f"天气查询失败: {e}")
         
-        # Step 2: 搜索景点信息
+        # Step 3: 根据景点推荐模式搜索景点信息
+        attractions_raw = []
         try:
-            attractions = await self.tavily_client.search_attractions(destination)
+            # 使用高德地图服务搜索景点（支持模式选择）
+            attractions_raw = await self.amap_service.search_attractions(
+                city=destination,
+                attraction_mode=attraction_mode,
+                user_preferences=preferences,
+                limit=15
+            )
         except Exception as e:
-            print(f"Tavily 搜索失败: {e}")
-            attractions = []
+            print(f"高德地图搜索景点失败: {e}")
+            # 返回空列表，由后续流程处理
+            attractions_raw = []
 
-        # Step 3: 根据天气和用户选择生成行程方案
+        # Step 4: 根据天气和用户选择生成行程方案
         rain_probability = weather_forecast["overall_rain_probability"] if weather_forecast else 20
         
         # 判断生成方案类型
@@ -97,7 +128,7 @@ class TravelService:
                     end_date=end_date,
                     preferences=preferences,
                     user_input=user_input,
-                    attractions=attractions,
+                    attractions=attractions_raw,
                     weather_type="sunny",
                     weather_forecast=weather_forecast,
                 )
@@ -107,7 +138,7 @@ class TravelService:
                     end_date=end_date,
                     preferences=preferences,
                     user_input=user_input,
-                    attractions=attractions,
+                    attractions=attractions_raw,
                     weather_type="rainy",
                     weather_forecast=weather_forecast,
                 )
@@ -122,7 +153,7 @@ class TravelService:
                     end_date=end_date,
                     preferences=preferences,
                     user_input=user_input,
-                    attractions=attractions,
+                    attractions=attractions_raw,
                     weather_type="rainy",
                     weather_forecast=weather_forecast,
                 )
@@ -135,7 +166,7 @@ class TravelService:
                     end_date=end_date,
                     preferences=preferences,
                     user_input=user_input,
-                    attractions=attractions,
+                    attractions=attractions_raw,
                     weather_type="sunny",
                     weather_forecast=weather_forecast,
                 )
@@ -144,10 +175,84 @@ class TravelService:
             print(f"DeepSeek 规划失败: {e}")
             itinerary = self._mock_itinerary(destination, start_date, end_date)
 
-        # Step 4: 生成天气摘要
+        # Step 5: 提取景点信息并规划路线
+        attractions_list = []
+        route_info = None
+        
+        try:
+            # 从行程中提取景点信息
+            attractions_list = self._extract_attractions_from_itinerary(
+                itinerary, 
+                attractions_raw
+            )
+            
+            # 规划景点游览路线（只有当有多个景点时才规划）
+            if len(attractions_list) >= 2:
+                route_data = await self.amap_service.plan_scenic_route(
+                    city=destination,
+                    attractions=[
+                        {
+                            "name": attr.name,
+                            "location": {
+                                "longitude": attr.location.longitude,
+                                "latitude": attr.location.latitude
+                            }
+                        }
+                        for attr in attractions_list
+                        if attr.location.longitude != 0 and attr.location.latitude != 0  # 过滤无效坐标
+                    ]
+                )
+                
+                if route_data:
+                    route_info = RouteInfo(**route_data)
+        except Exception as e:
+            print(f"路线规划失败: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        # Step 6: 生成地图配置
+        map_config = None
+        try:
+            # 只有当有城市信息或有效景点时才生成地图配置
+            if city_info or attractions_list:
+                center = None
+                if city_info:
+                    center = Location(
+                        longitude=city_info["center"]["longitude"],
+                        latitude=city_info["center"]["latitude"]
+                    )
+                elif attractions_list:
+                    # 使用第一个有效景点作为中心
+                    valid_attractions = [a for a in attractions_list if a.location.longitude != 0]
+                    if valid_attractions:
+                        center = valid_attractions[0].location
+                
+                if center:
+                    map_config = MapConfig(
+                        center=center,
+                        zoom=12,
+                        markers=attractions_list,
+                        route=route_info,
+                        weather=real_time_weather
+                    )
+        except Exception as e:
+            print(f"生成地图配置失败: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        # Step 7: 生成时间轴数据
+        timeline = None
+        try:
+            timeline = self._generate_timeline(itinerary, attractions_list)
+        except Exception as e:
+            print(f"生成时间轴失败: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        # Step 8: 生成天气摘要
         weather_summary = weather_forecast["recommendation"] if weather_forecast else f"{destination}周末天气：晴转多云，气温15-25℃，适合出游"
 
-        # Step 5: 生成学习模式洞察（如果启用）
+        # Step 9: 生成学习模式洞察（如果启用）
         learning_insights = None
         if learning_mode:
             learning_insights = await self._generate_learning_insights(
@@ -164,8 +269,12 @@ class TravelService:
             "itinerary_json": json.dumps([day.model_dump() for day in itinerary], ensure_ascii=False),
             "weather_summary": weather_summary,
             "weather_json": json.dumps({"summary": weather_summary}, ensure_ascii=False),
-            "route_summary": f"从当前位置到{destination}，预计行程2小时",
-            "route_json": json.dumps({"summary": "预计2小时"}, ensure_ascii=False),
+            "route_summary": (
+                f"总行程约{route_info.total_distance / 1000:.1f}公里，预计{route_info.total_duration / 3600:.1f}小时"
+                if route_info and route_info.total_distance > 0
+                else f"从当前位置到{destination}，预计行程2小时"
+            ),
+            "route_json": json.dumps(route_info.model_dump() if route_info else {"summary": "预计2小时"}, ensure_ascii=False),
             "cost_estimate": "预计花费：500-800元/人",
             "tips": [
                 "建议提前预订景点门票",
@@ -178,6 +287,15 @@ class TravelService:
             "weather_forecast": weather_forecast,
             "has_dual_plan": should_generate_dual,
             "current_plan_type": current_plan_type,
+            
+            # 新增地图相关
+            "map_config": map_config,
+            "attractions": attractions_list,
+            "route": route_info,
+            "real_time_weather": real_time_weather,
+            
+            # 新增时间轴
+            "timeline": timeline,
         }
         
         if should_generate_dual:
@@ -203,7 +321,7 @@ class TravelService:
         try:
             result = await self.deepseek_client.chat_completion(messages, temperature=0.3, max_tokens=50)
             return result.strip()
-        except:
+        except Exception:
             return "苏州"  # 默认值
 
     async def _generate_itinerary(
@@ -300,7 +418,7 @@ class TravelService:
                             ]
                             itinerary.append(DayItinerary(
                                 date=day_data.get("date", str(start_date)),
-                                day_title=day_data.get("day_title", f"第{len(itinerary)+1}天"),
+                                day_title=day_data.get("day_title", f"第{len(itinerary) + 1}天"),
                                 activities=activities,
                                 weather="晴"
                             ))
@@ -802,3 +920,158 @@ class TravelService:
         alternatives.append(f"出发前确认{destination}景点开放情况")
         
         return alternatives[:3]
+    
+    def _extract_attractions_from_itinerary(
+        self,
+        itinerary: List[DayItinerary],
+        attractions_raw: List[Dict]
+    ) -> List[Attraction]:
+        """
+        从行程中提取景点信息并匹配坐标
+        
+        Args:
+            itinerary: 生成的行程列表
+            attractions_raw: 原始景点数据
+            
+        Returns:
+            景点列表（包含坐标信息）
+        """
+        attractions_map = {}
+        
+        # 建立景点名称到详细信息的映射
+        for attr_raw in attractions_raw:
+            if isinstance(attr_raw, dict) and "name" in attr_raw:
+                attractions_map[attr_raw["name"]] = attr_raw
+        
+        attractions_list = []
+        visit_order = 1
+        
+        # 遍历行程提取景点
+        for day in itinerary:
+            for activity in day.activities:
+                # 判断是否为景点活动（排除用餐、交通等）
+                if self._is_attraction_activity(activity.title):
+                    # 尝试匹配已知景点
+                    matched_attr = None
+                    
+                    for attr_name, attr_data in attractions_map.items():
+                        if attr_name in activity.title or activity.title in attr_name:
+                            matched_attr = attr_data
+                            break
+                    
+                    if matched_attr:
+                        # 使用已知景点数据
+                        location = matched_attr.get("location", {})
+                        
+                        # 确保字段类型正确（避免空列表等非字符串类型）
+                        def safe_str(value, default=""):
+                            """安全地将值转换为字符串"""
+                            if value is None or value == [] or value == {}:
+                                return default
+                            return str(value) if not isinstance(value, str) else value
+                        
+                        attractions_list.append(Attraction(
+                            id=matched_attr.get("id"),
+                            name=activity.title,
+                            location=Location(
+                                longitude=location.get("longitude", 0),
+                                latitude=location.get("latitude", 0)
+                            ),
+                            address=safe_str(matched_attr.get("address")),
+                            type=safe_str(matched_attr.get("type")),
+                            rating=safe_str(matched_attr.get("rating")),
+                            cost=safe_str(matched_attr.get("cost")),
+                            tel=safe_str(matched_attr.get("tel")),
+                            visit_order=visit_order,
+                            visit_time=activity.time,
+                            duration=activity.duration
+                        ))
+                        visit_order += 1
+        
+        return attractions_list
+    
+    def _is_attraction_activity(self, title: str) -> bool:
+        """判断活动是否为景点活动"""
+        # 排除用餐、交通、休息等非景点活动
+        exclude_keywords = [
+            "午餐", "晚餐", "早餐", "用餐", "美食",
+            "返程", "出发", "前往", "交通",
+            "休息", "入住", "退房", "酒店"
+        ]
+        
+        for keyword in exclude_keywords:
+            if keyword in title:
+                return False
+        
+        return True
+    
+    def _generate_timeline(
+        self,
+        itinerary: List[DayItinerary],
+        attractions: List[Attraction]
+    ) -> List[DayTimeline]:
+        """
+        生成可视化时间轴数据
+        
+        Args:
+            itinerary: 行程列表
+            attractions: 景点列表
+            
+        Returns:
+            时间轴数据列表
+        """
+        timeline_list = []
+        
+        # 建立景点名称到ID的映射
+        attraction_map = {attr.name: attr.id for attr in attractions}
+        
+        for day in itinerary:
+            timeline_items = []
+            
+            for activity in day.activities:
+                # 判断活动类型
+                icon_type = self._get_activity_icon_type(activity.title)
+                
+                # 查找关联的景点ID
+                attraction_id = None
+                for attr_name, attr_id in attraction_map.items():
+                    if attr_name in activity.title or activity.title in attr_name:
+                        attraction_id = attr_id
+                        break
+                
+                timeline_items.append(TimelineItem(
+                    time=activity.time,
+                    title=activity.title,
+                    description=activity.description,
+                    location=activity.location,
+                    duration=activity.duration,
+                    icon_type=icon_type,
+                    attraction_id=attraction_id
+                ))
+            
+            timeline_list.append(DayTimeline(
+                date=day.date,
+                day_title=day.day_title,
+                items=timeline_items
+            ))
+        
+        return timeline_list
+    
+    def _get_activity_icon_type(self, title: str) -> str:
+        """
+        根据活动标题判断图标类型
+        
+        Args:
+            title: 活动标题
+            
+        Returns:
+            图标类型：activity/meal/transport/rest
+        """
+        if any(keyword in title for keyword in ["午餐", "晚餐", "早餐", "用餐", "美食", "小吃"]):
+            return "meal"
+        elif any(keyword in title for keyword in ["返程", "出发", "前往", "交通", "乘车", "步行"]):
+            return "transport"
+        elif any(keyword in title for keyword in ["休息", "入住", "退房", "酒店", "民宿"]):
+            return "rest"
+        else:
+            return "activity"

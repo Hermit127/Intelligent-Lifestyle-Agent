@@ -18,6 +18,7 @@ class TravelScreen extends StatefulWidget {
 
 class _TravelScreenState extends State<TravelScreen> {
   final _textController = TextEditingController();
+  final _preferencesController = TextEditingController();
   bool _isPlanning = false;
   Map<String, dynamic>? _planResult;
   LearningInsights? _learningInsights;
@@ -27,9 +28,14 @@ class _TravelScreenState extends State<TravelScreen> {
   String _selectedPlanType = 'auto';
   bool _showPlanTypeDialog = false;
   
+  // 新增：景点推荐模式
+  String _attractionMode = 'balanced'; // explorer/normal/balanced
+  List<String> _userPreferences = [];
+  
   @override
   void dispose() {
     _textController.dispose();
+    _preferencesController.dispose();
     super.dispose();
   }
   
@@ -40,6 +46,17 @@ class _TravelScreenState extends State<TravelScreen> {
         SnackBar(content: Text(l10n.enterTravelNeeds)),
       );
       return;
+    }
+    
+    // 解析用户偏好（如果有输入）
+    List<String> preferences = [];
+    if (_preferencesController.text.trim().isNotEmpty) {
+      preferences = _preferencesController.text
+          .trim()
+          .split(RegExp(r'[,，、]'))  // 支持多种分隔符
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
     }
     
     setState(() {
@@ -54,6 +71,8 @@ class _TravelScreenState extends State<TravelScreen> {
         textInput: _textController.text.trim(),
         learningMode: learningMode,
         planType: _selectedPlanType,
+        attractionMode: _attractionMode,  // 新增景点推荐模式
+        preferences: preferences.isNotEmpty ? preferences : null,  // 用户偏好
       );
       
       if (result != null && result['success'] == true) {
@@ -247,6 +266,76 @@ class _TravelScreenState extends State<TravelScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            
+            // 用户偏好输入（手动输入）
+            TextField(
+              controller: _preferencesController,
+              decoration: const InputDecoration(
+                labelText: '个人偏好（选填）',
+                hintText: '例如：历史，文化，美食，自然（用逗号分隔）',
+                helperText: '输入您的旅游偏好，如：历史、文化、美食、亲子等',
+                prefixIcon: Icon(Icons.favorite_border),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            // 景点推荐模式选择
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.explore, size: 20),
+                        const SizedBox(width: 8),
+                        const Text(
+                          '景点推荐模式',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildAttractionModeChip(
+                            icon: '🔍',
+                            label: '尝鲜模式',
+                            subtitle: '小众景点',
+                            value: 'explorer',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildAttractionModeChip(
+                            icon: '👤',
+                            label: '普通模式',
+                            subtitle: '基于偏好',
+                            value: 'normal',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildAttractionModeChip(
+                            icon: '⚖️',
+                            label: '平衡模式',
+                            subtitle: '推荐',
+                            value: 'balanced',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             
             // 方案选择按钮
             OutlinedButton.icon(
@@ -856,6 +945,81 @@ class _TravelScreenState extends State<TravelScreen> {
       default:
         return '方案：智能推荐';
     }
+  }
+  
+  Widget _buildAttractionModeChip({
+    required String icon,
+    required String label,
+    required String subtitle,
+    required String value,
+  }) {
+    final isSelected = _attractionMode == value;
+    
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _attractionMode = value;
+        });
+        
+        String message = '';
+        switch (value) {
+          case 'explorer':
+            message = '已选择尝鲜模式：将推荐小众景点';
+            break;
+          case 'normal':
+            message = '已选择普通模式：将根据您的偏好推荐';
+            break;
+          case 'balanced':
+            message = '已选择平衡模式：兼顾热门和小众';
+            break;
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.grey.withOpacity(0.05),
+          border: Border.all(
+            color: isSelected ? Colors.blue : Colors.grey.withOpacity(0.3),
+            width: isSelected ? 2 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Text(
+              icon,
+              style: const TextStyle(fontSize: 24),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected ? Colors.blue : Colors.black87,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                color: isSelected ? Colors.blue : Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
   }
   
   Widget _buildWeatherInfo() {

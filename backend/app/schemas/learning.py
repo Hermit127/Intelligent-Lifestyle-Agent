@@ -3,6 +3,7 @@ from enum import Enum
 from typing import List, Dict
 from pydantic import BaseModel
 
+
 class DecisionTag(str, Enum):
     """决策标签枚举"""
     # 旅游标签
@@ -25,7 +26,8 @@ class DecisionTag(str, Enum):
     PROTEIN_RICH = "protein_rich"            # 🥩 富含蛋白
     VEGETARIAN_FRIENDLY = "vegetarian_friendly"  # 🌱 素食友好
     NUTRITION_BALANCED = "nutrition_balanced"    # ⚖️ 营养均衡
-    
+
+
 class TagExplanation(BaseModel):
     """标签解释（本地预置）"""
     tag: DecisionTag
@@ -34,7 +36,8 @@ class TagExplanation(BaseModel):
     name_en: str
     description_zh: str
     description_en: str
-    
+
+
 # 预定义标签库（存储在前端本地）
 TAG_LIBRARY: Dict[DecisionTag, TagExplanation] = {
     DecisionTag.FAMILY_FRIENDLY: TagExplanation(

@@ -13,7 +13,6 @@ from app.models.template import PlanTemplate
 from app.models.travel import TravelPlan
 from app.core.security import get_current_user_id
 from app.services.travel.travel_service import TravelService
-import json
 
 router = APIRouter()
 

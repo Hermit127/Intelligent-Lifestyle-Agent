@@ -1,7 +1,7 @@
 """
 智能餐饮助手 API
 """
-from datetime import datetime, date
+from datetime import date
 from typing import List
 import json
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -13,7 +13,7 @@ from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
 from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
 from app.core.security import get_current_user_id
-from app.services.dining.service import DiningService
+from app.services.dining.dining_service import DiningService
 from app.core.config import settings
 from app.core.dev_bypass import get_dev_user, set_balance
 
@@ -31,6 +31,9 @@ async def recognize_menu(
     菜单识别与分析
     - 扣除 10 Tokens
     - 支持学习模式 (learning_mode=true)
+    - 支持推荐模式选择 (recommendation_mode: explorer/recommended/balanced)
+    - 支持当天状态输入 (daily_status, mood, energy_level)
+    - 支持预算和热量管理 (meal_budget, target_calories)
     """
     # ===== Dev bypass: no DB reads/writes =====
     if settings.DEV_BYPASS_DB:
@@ -44,14 +47,25 @@ async def recognize_menu(
 
         dining_service = DiningService()
         try:
-            # 即使在开发模式，如果需要也可以模拟一个每日状态
+            # 处理开发模式的每日状态
+            daily_status = None
+            if request.daily_status or request.mood or request.energy_level:
+                daily_status = {
+                    "status_list": request.daily_status or [],
+                    "mood": request.mood,
+                    "energy_level": request.energy_level,
+                }
+            
             recognition_result = await dining_service.recognize_and_analyze(
                 image_base64=request.image_base64,
                 user_allergies=dev_user.allergies_json,
                 user_tags=request.user_tags,
                 dietary_preferences=dev_user.dietary_preferences_json,
                 learning_mode=learning_mode,
-                daily_status=None,  # 开发模式暂时不传递每日状态
+                daily_status=daily_status,
+                recommendation_mode=request.recommendation_mode or "balanced",
+                meal_budget=request.meal_budget,
+                target_calories=request.target_calories,
             )
         except Exception as e:
             raise HTTPException(
@@ -67,6 +81,9 @@ async def recognize_menu(
             dishes=recognition_result["dishes"],
             recommendations=recognition_result["recommendations"],
             allergy_warnings=recognition_result["warnings"],
+            recommendation_reason=recognition_result.get("recommendation_reason"),
+            budget_summary=recognition_result.get("budget_summary"),
+            calorie_summary=recognition_result.get("calorie_summary"),
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
             remaining_balance=new_balance,
             learning_insights=recognition_result.get("learning_insights"),
@@ -90,23 +107,32 @@ async def recognize_menu(
             detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens。请先去签到获取 Tokens。",
         )
     
-    # 获取用户今日状态
-    today = date.today()
-    status_query = await db.execute(
-        select(DailyStatusRecord)
-        .where(DailyStatusRecord.user_id == user_id)
-        .where(DailyStatusRecord.date == today)
-    )
-    status_record = status_query.scalar_one_or_none()
-    
+    # 获取或使用用户今日状态
     daily_status = None
-    if status_record:
+    if request.daily_status or request.mood or request.energy_level:
+        # 使用请求中的状态
         daily_status = {
-            "status_list": json.loads(status_record.status_list) if status_record.status_list else [],
-            "mood": status_record.mood,
-            "energy_level": status_record.energy_level,
-            "special_needs": status_record.special_needs
+            "status_list": request.daily_status or [],
+            "mood": request.mood,
+            "energy_level": request.energy_level,
         }
+    else:
+        # 从数据库获取今日状态
+        today = date.today()
+        status_query = await db.execute(
+            select(DailyStatusRecord)
+            .where(DailyStatusRecord.user_id == user_id)
+            .where(DailyStatusRecord.date == today)
+        )
+        status_record = status_query.scalar_one_or_none()
+        
+        if status_record:
+            daily_status = {
+                "status_list": json.loads(status_record.status_list) if status_record.status_list else [],
+                "mood": status_record.mood,
+                "energy_level": status_record.energy_level,
+                "special_needs": status_record.special_needs
+            }
 
     # 调用 AI 服务进行识别
     dining_service = DiningService()
@@ -118,6 +144,9 @@ async def recognize_menu(
             dietary_preferences=user.dietary_preferences,
             learning_mode=learning_mode,
             daily_status=daily_status,
+            recommendation_mode=request.recommendation_mode or "balanced",
+            meal_budget=request.meal_budget,
+            target_calories=request.target_calories,
         )
     except Exception as e:
         raise HTTPException(
@@ -156,6 +185,9 @@ async def recognize_menu(
             dishes=recognition_result["dishes"],
             recommendations=recognition_result["recommendations"],
             allergy_warnings=recognition_result["warnings"],
+            recommendation_reason=recognition_result.get("recommendation_reason"),
+            budget_summary=recognition_result.get("budget_summary"),
+            calorie_summary=recognition_result.get("calorie_summary"),
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
             remaining_balance=user.token_balance,
             learning_insights=recognition_result.get("learning_insights"),

@@ -29,6 +29,12 @@ class ApiConstants {
   static const String travelPlan = '/travel/plan';
   static const String travelHistory = '/travel/history';
   
+  // 健康档案和卡路里追踪
+  static const String healthProfile = '/health/profile';
+  static const String calorieCalculator = '/health/calculator';
+  static const String caloriesToday = '/health/calories/today';
+  static const String caloriesTrack = '/health/calories/track';
+  
   // Token 计费
   static const int tokenMenuRecognition = 10;
   static const int tokenTravelPlanning = 50;

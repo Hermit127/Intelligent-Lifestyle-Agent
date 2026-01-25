@@ -27,6 +27,14 @@ class User(Base):
     allergies = Column(Text, nullable=True)  # JSON 格式存储过敏源列表
     dietary_preferences = Column(Text, nullable=True)  # JSON 格式存储饮食偏好
     
+    # 身体数据（用于卡路里计算）
+    height_cm = Column(Integer, nullable=True)  # 身高（厘米）
+    weight_kg = Column(Integer, nullable=True)  # 体重（公斤）
+    gender = Column(String(10), nullable=True)  # male/female/other
+    birth_date = Column(Date, nullable=True)  # 出生日期
+    activity_level = Column(String(20), nullable=True)  # sedentary/light/moderate/active/very_active
+    target_calories = Column(Integer, nullable=True)  # 目标每日卡路里（如果用户自定义）
+    
     # 签到相关
     last_signin_date = Column(DateTime, nullable=True)
     signin_streak = Column(Integer, default=0)
@@ -41,6 +49,7 @@ class User(Base):
     menu_analyses = relationship("MenuAnalysis", back_populates="user")
     travel_plans = relationship("TravelPlan", back_populates="user")
     daily_status_records = relationship("DailyStatusRecord", back_populates="user")
+    calorie_records = relationship("DailyCalorieRecord", back_populates="user")
 
 
 class TokenRecord(Base):

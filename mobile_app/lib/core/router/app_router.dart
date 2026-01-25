@@ -6,9 +6,11 @@ import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/register_screen.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/dining/dining_screen.dart';
+import '../../screens/dining/calorie_calculator_screen.dart';
 import '../../screens/travel/travel_screen.dart';
 import '../../screens/user/user_center_screen.dart';
 import '../../screens/user/profile_edit_screen.dart';
+import '../../screens/user/health_profile_screen.dart';
 /// 应用路由配置
 class AppRouter {
   static GoRouter router(AuthProvider authProvider) {
@@ -59,6 +61,12 @@ class AppRouter {
           builder: (context, state) => const DiningScreen(),
         ),
         
+        // 卡路里计算器
+        GoRoute(
+          path: '/dining/calculator',
+          builder: (context, state) => const CalorieCalculatorScreen(),
+        ),
+        
         // 智能出行
         GoRoute(
           path: '/travel',
@@ -75,6 +83,12 @@ class AppRouter {
         GoRoute(
           path: '/user/edit',
           builder: (context, state) => const ProfileEditScreen(),
+        ),
+        
+        // 健康档案
+        GoRoute(
+          path: '/user/health',
+          builder: (context, state) => const HealthProfileScreen(),
         ),
       ],
     );

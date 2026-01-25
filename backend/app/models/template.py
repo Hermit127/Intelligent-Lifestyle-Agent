@@ -3,6 +3,7 @@ from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, JSON
 from app.db.base import Base
 from datetime import datetime, timezone
 
+
 class PlanTemplate(Base):
     """方案模板表"""
     __tablename__ = "plan_templates"

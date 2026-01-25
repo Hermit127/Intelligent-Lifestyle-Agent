@@ -29,6 +29,10 @@ async def create_travel_plan(
     - 扣除 50 Tokens（双方案扣除 100 Tokens）
     - 支持学习模式 (learning_mode=true)
     - 支持方案选择 (plan_type: auto/sunny/rainy/both)
+    - 支持景点推荐模式 (attraction_mode: explorer/normal/balanced)
+        * explorer: 尝鲜模式（新景点、小众景点）
+        * normal: 普通模式（根据用户偏好推荐）
+        * balanced: 平衡模式（一部分新景点一部分偏好景点）
     """
     # 获取用户信息
     result = await db.execute(select(User).where(User.id == user_id))
@@ -59,6 +63,7 @@ async def create_travel_plan(
             preferences=request.preferences,
             learning_mode=learning_mode,
             plan_type=request.plan_type or "auto",
+            attraction_mode=request.attraction_mode or "balanced",  # 新增景点推荐模式
         )
     except Exception as e:
         raise HTTPException(
@@ -130,6 +135,15 @@ async def create_travel_plan(
             # 学习模式相关
             learning_insights=plan_result.get("learning_insights"),
             is_learning_mode=plan_result.get("is_learning_mode", False),
+            
+            # 新增地图相关
+            map_config=plan_result.get("map_config"),
+            attractions=plan_result.get("attractions"),
+            route=plan_result.get("route"),
+            real_time_weather=plan_result.get("real_time_weather"),
+            
+            # 新增时间轴
+            timeline=plan_result.get("timeline"),
         )
     except Exception as e:
         await db.rollback()

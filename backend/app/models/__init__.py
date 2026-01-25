@@ -1,14 +1,18 @@
 """数据库模型"""
-from app.models.user import User, TokenRecord
+from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis, Dish
 from app.models.travel import TravelPlan
 from app.models.template import PlanTemplate
+from app.models.calorie_tracking import DailyCalorieRecord, MealRecord
 
 __all__ = [
     "User",
     "TokenRecord",
+    "DailyStatusRecord",
     "MenuAnalysis",
     "Dish",
     "TravelPlan",
     "PlanTemplate",
+    "DailyCalorieRecord",
+    "MealRecord",
 ]

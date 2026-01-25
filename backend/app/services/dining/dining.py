@@ -3,10 +3,11 @@ import json
 import base64
 import dashscope
 from http import HTTPStatus
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 # 配置 API KEY (建议在环境变量中设置，这里为了演示直接赋值)
-#dashscope.api_key = "sk-326918771505490b95636fb3975bfc0b"  # <--- 请替换这里
+# dashscope.api_key = "sk-326918771505490b95636fb3975bfc0b"  # <--- 请替换这里
+
 
 class MockUserAccount:
     """
@@ -24,6 +25,7 @@ class MockUserAccount:
             self.token_balance -= cost
             return True
         return False
+
 
 class SmartDiningAssistant:
     """
@@ -151,6 +153,7 @@ class SmartDiningAssistant:
                 "message": f"系统错误: {str(e)}",
                 "current_balance": user.token_balance
             }
+
 
 # --- 测试代码 ---
 if __name__ == "__main__":
