@@ -450,8 +450,9 @@ class DeepSeekClient:
         user_allergies: Optional[List[str]] = None,
         user_tags: Optional[List[str]] = None,
         dietary_preferences: Optional[List[str]] = None,
+        daily_status: Optional[Dict[str, Any]] = None,
     ) -> Dict:
-        """结合用户档案对菜单做营养/过敏原/推荐分析。
+        """结合用户档案和每日状态对菜单做营养/过敏原/推荐分析。
 
         返回严格 JSON（无 markdown），用于后端合并到结构化响应。
         """
@@ -459,6 +460,42 @@ class DeepSeekClient:
         allergy_text = ", ".join(user_allergies) if user_allergies else "无"
         tag_text = ", ".join(user_tags) if user_tags else "无"
         pref_text = ", ".join(dietary_preferences) if dietary_preferences else "无"
+
+        # 处理每日状态信息
+        status_context = ""
+        if daily_status:
+            status_list = daily_status.get("status_list", [])
+            mood = daily_status.get("mood")
+            energy = daily_status.get("energy_level")
+            special = daily_status.get("special_needs")
+            
+            parts = []
+            if status_list:
+                parts.append(f"当前状态标签: {', '.join(status_list)}")
+            if mood:
+                parts.append(f"心情: {mood}")
+            if energy:
+                parts.append(f"能量水平: {energy}/10")
+            if special:
+                parts.append(f"特殊需求: {special}")
+            
+            if parts:
+                status_context = "【用户今日实时状态（极重要，请据此调整推荐逻辑）】\n- " + "\n- ".join(parts) + "\n"
+                
+                # 针对特定状态的引导
+                guidance = []
+                status_str = " ".join(status_list).lower()
+                if "生病" in status_str or "感冒" in status_str or "胃痛" in status_str:
+                    guidance.append("用户身体不适，请严格优先推荐清淡、易消化、温热的食物，避开辛辣、油腻、生冷、刺激性菜品。")
+                if "训练日" in status_str or "运动" in status_str:
+                    guidance.append("今天是训练日，请优先推荐高蛋白、含适量优质碳水的食物以补充能量和修复肌肉。")
+                if "熬夜" in status_str or "加班" in status_str:
+                    guidance.append("用户熬夜或加班，请优先推荐清爽、富含维生素、能缓解疲劳的食物，避免重油重盐增加负担。")
+                if "聚餐" in status_str:
+                    guidance.append("用户晚上有聚餐，建议当前这餐选择低热量、高纤维的轻食以平衡全天摄入。")
+                
+                if guidance:
+                    status_context += "\n提示引导：\n" + "\n".join(guidance) + "\n"
 
         # Provide menu context (name/category/price/description) to improve reasoning.
         dish_lines: List[str] = []
@@ -481,12 +518,14 @@ class DeepSeekClient:
             f"- 用户过敏原: {allergy_text}\n"
             f"- 健康标签偏好: {tag_text}\n"
             f"- 饮食偏好/忌口: {pref_text}\n\n"
+            f"{status_context}\n"
             "【菜单菜品】\n"
             f"{dish_block}\n\n"
             "【你需要产出】\n"
             "1) 对每道菜推断：主要食材/配料（ingredients，尽量具体）、可能过敏原（allergens）\n"
             "2) 营养估算：热量区间 calories_kcal_range=[min,max]（整数），以及可选 macros_g={protein_g,fat_g,carbs_g}、sodium_mg_range、sugar_g_range\n"
-            "3) 结合用户过敏原与健康标签，给出推荐分数 recommendation_score (0-1) 与推荐理由 recommendation_reason（1-2 句）\n"
+            "3) 结合用户过敏原、健康标签及今日实时状态，给出推荐分数 recommendation_score (0-1) 与推荐理由 recommendation_reason（1-2 句）。"
+            "推荐理由应体现对用户今日状态的关怀（如：'考虑到您今天身体不适，这道菜清淡易消化...'）。\n"
             "4) 过敏风险：如果命中用户过敏原，必须给出 warning_severity=high 且 highlight=red，并写 warning_message（简短明确）\n"
             "5) 在 recommendations 输出 3-5 道最适合的菜（按 score 降序），每项给 name、reason、calories_kcal_range\n\n"
             "【输出 JSON 结构（必须完全一致，不可增删顶层字段）】\n"

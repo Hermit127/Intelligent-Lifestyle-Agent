@@ -5,10 +5,10 @@ from datetime import datetime, date
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func, case
+from sqlalchemy import select, desc, func, case, Date
 
 from app.db.session import get_db
-from app.models.user import User, TokenRecord
+from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
 from app.models.travel import TravelPlan
 from app.schemas.user import (
@@ -28,6 +28,9 @@ from app.schemas.user import (
     UserSettingsResponse,
     UserSettingsUpdate,
     AvatarUploadResponse,
+    DailyStatusUpdate,
+    DailyStatusResponse,
+    DailyStatusHistoryResponse,
 )
 from app.core.security import get_current_user_id, verify_password, get_password_hash
 from app.core.config import settings
@@ -534,4 +537,127 @@ async def upload_avatar(
         success=True,
         message="头像上传成功",
         avatar_url=avatar_url
+    )
+
+
+# ===== 每日状态 API =====
+@router.post("/daily-status", response_model=DailyStatusResponse)
+async def update_daily_status(
+    status_data: DailyStatusUpdate,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """更新或创建用户每日状态"""
+    today = date.today()
+    
+    # 查找今天的记录
+    result = await db.execute(
+        select(DailyStatusRecord)
+        .where(DailyStatusRecord.user_id == user_id)
+        .where(DailyStatusRecord.date == today)
+    )
+    status_record = result.scalar_one_or_none()
+    
+    if status_record:
+        # 更新现有记录
+        if status_data.status_list is not None:
+            status_record.status_list = json.dumps(status_data.status_list, ensure_ascii=False)
+        if status_data.mood is not None:
+            status_record.mood = status_data.mood
+        if status_data.energy_level is not None:
+            status_record.energy_level = status_data.energy_level
+        if status_data.special_needs is not None:
+            status_record.special_needs = status_data.special_needs
+    else:
+        # 创建新记录
+        status_record = DailyStatusRecord(
+            user_id=user_id,
+            date=today,
+            status_list=json.dumps(status_data.status_list or [], ensure_ascii=False),
+            mood=status_data.mood,
+            energy_level=status_data.energy_level,
+            special_needs=status_data.special_needs
+        )
+        db.add(status_record)
+    
+    await db.commit()
+    await db.refresh(status_record)
+    
+    return DailyStatusResponse(
+        id=status_record.id,
+        user_id=status_record.user_id,
+        date=status_record.date.isoformat(),
+        status_list=json.loads(status_record.status_list) if status_record.status_list else [],
+        mood=status_record.mood,
+        energy_level=status_record.energy_level,
+        special_needs=status_record.special_needs,
+        created_at=status_record.created_at
+    )
+
+
+@router.get("/daily-status", response_model=DailyStatusResponse)
+async def get_daily_status(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取用户今日状态"""
+    today = date.today()
+    
+    result = await db.execute(
+        select(DailyStatusRecord)
+        .where(DailyStatusRecord.user_id == user_id)
+        .where(DailyStatusRecord.date == today)
+    )
+    status_record = result.scalar_one_or_none()
+    
+    if not status_record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="今日状态尚未设置"
+        )
+    
+    return DailyStatusResponse(
+        id=status_record.id,
+        user_id=status_record.user_id,
+        date=status_record.date.isoformat(),
+        status_list=json.loads(status_record.status_list) if status_record.status_list else [],
+        mood=status_record.mood,
+        energy_level=status_record.energy_level,
+        special_needs=status_record.special_needs,
+        created_at=status_record.created_at
+    )
+
+
+@router.get("/daily-status/history", response_model=DailyStatusHistoryResponse)
+async def get_daily_status_history(
+    limit: int = 10,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """获取最近的状态历史记录"""
+    result = await db.execute(
+        select(DailyStatusRecord)
+        .where(DailyStatusRecord.user_id == user_id)
+        .order_by(desc(DailyStatusRecord.date))
+        .limit(limit)
+    )
+    records = result.scalars().all()
+    
+    formatted_records = [
+        DailyStatusResponse(
+            id=r.id,
+            user_id=r.user_id,
+            date=r.date.isoformat(),
+            status_list=json.loads(r.status_list) if r.status_list else [],
+            mood=r.mood,
+            energy_level=r.energy_level,
+            special_needs=r.special_needs,
+            created_at=r.created_at
+        )
+        for r in records
+    ]
+    
+    return DailyStatusHistoryResponse(
+        total=len(formatted_records),
+        records=formatted_records
     )
