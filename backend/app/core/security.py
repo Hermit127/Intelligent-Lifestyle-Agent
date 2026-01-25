@@ -1,7 +1,7 @@
 """
 安全认证模块
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -11,7 +11,16 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.config import settings
 
 # 密码哈希上下文
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+#
+# NOTE:
+# - 在部分 Windows / Python 3.13 环境下，bcrypt 可能因缺少可用的二进制后端导致运行时报错，
+#   进而触发 /auth/register 500。
+# - 使用 pbkdf2_sha256 作为默认方案可避免原生依赖；同时保留 bcrypt 以兼容已有密码校验（若可用）。
+pwd_context = CryptContext(
+    schemes=["pbkdf2_sha256", "bcrypt"],
+    default="pbkdf2_sha256",
+    deprecated="auto",
+)
 
 # OAuth2 密码流
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -31,9 +40,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     """创建 JWT Token"""
     to_encode = data.copy()
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(
+        expire = datetime.now(timezone.utc) + timedelta(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     to_encode.update({"exp": expire})

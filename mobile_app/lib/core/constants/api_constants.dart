@@ -1,0 +1,38 @@
+/// API 常量配置
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+class ApiConstants {
+  // 基础URL（根据实际情况修改）
+  static String get baseUrl {
+    final value = dotenv.env['API_BASE_URL']?.trim();
+    if (value != null && value.isNotEmpty) {
+      return value;
+    }
+    return 'http://10.0.2.2:8000/api/v1';
+  }
+  
+  // 认证相关
+  static const String register = '/auth/register';
+  static const String login = '/auth/login';
+  
+  // 用户相关
+  static const String userProfile = '/user/profile';
+  static const String userSignin = '/user/signin';
+  static const String tokenBalance = '/user/token/balance';
+  static const String tokenRecords = '/user/token/records';
+  
+  // 餐饮相关
+  static const String menuRecognize = '/dining/recognize';
+  static const String diningHistory = '/dining/history';
+  
+  // 旅游相关
+  static const String travelPlan = '/travel/plan';
+  static const String travelHistory = '/travel/history';
+  
+  // Token 计费
+  static const int tokenMenuRecognition = 10;
+  static const int tokenTravelPlanning = 50;
+  static const int tokenDailySignin = 50;
+  static const int tokenNewUserGift = 500;
+}
+

@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   
   # UI组件
   cupertino_icons: ^1.0.6
@@ -41,7 +43,7 @@ dependencies:
   permission_handler: ^11.2.0
   
   # 日期时间
-  intl: ^0.19.0
+  intl: ^0.20.2
   
   # 工具库
   flutter_dotenv: ^5.1.0
@@ -58,6 +60,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
   
   # 资源文件
   assets:

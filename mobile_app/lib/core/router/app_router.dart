@@ -1,0 +1,83 @@
+import 'package:go_router/go_router.dart';
+
+import '../../providers/auth_provider.dart';
+import '../../screens/splash_screen.dart';
+import '../../screens/auth/login_screen.dart';
+import '../../screens/auth/register_screen.dart';
+import '../../screens/home/home_screen.dart';
+import '../../screens/dining/dining_screen.dart';
+import '../../screens/travel/travel_screen.dart';
+import '../../screens/user/user_center_screen.dart';
+import '../../screens/user/profile_edit_screen.dart';
+/// 应用路由配置
+class AppRouter {
+  static GoRouter router(AuthProvider authProvider) {
+    return GoRouter(
+      initialLocation: '/splash',
+      refreshListenable: authProvider,
+      redirect: (context, state) {
+        final isLoggedIn = authProvider.isAuthenticated;
+        final isLoggingIn = state.matchedLocation == '/login' || 
+                            state.matchedLocation == '/register';
+        
+        if (!isLoggedIn && !isLoggingIn && state.matchedLocation != '/splash') {
+          return '/login';
+        }
+        
+        if (isLoggedIn && isLoggingIn) {
+          return '/home';
+        }
+        
+        return null;
+      },
+      routes: [
+        // 启动页
+        GoRoute(
+          path: '/splash',
+          builder: (context, state) => const SplashScreen(),
+        ),
+        
+        // 认证页面
+        GoRoute(
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          path: '/register',
+          builder: (context, state) => const RegisterScreen(),
+        ),
+        
+        // 主页
+        GoRoute(
+          path: '/home',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        
+        // 智能餐饮
+        GoRoute(
+          path: '/dining',
+          builder: (context, state) => const DiningScreen(),
+        ),
+        
+        // 智能出行
+        GoRoute(
+          path: '/travel',
+          builder: (context, state) => const TravelScreen(),
+        ),
+        
+        // 用户中心
+        GoRoute(
+          path: '/user',
+          builder: (context, state) => const UserCenterScreen(),
+        ),
+        
+        // 编辑档案
+        GoRoute(
+          path: '/user/edit',
+          builder: (context, state) => const ProfileEditScreen(),
+        ),
+      ],
+    );
+  }
+}
+

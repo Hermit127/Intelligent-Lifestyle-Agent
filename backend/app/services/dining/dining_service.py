@@ -3,7 +3,7 @@
 """
 import json
 from typing import Optional, List, Dict
-from app.services.ai_client import QwenVLClient, DeepSeekClient
+from app.services.user.ai_client import QwenVLClient, DeepSeekClient
 from app.schemas.dining import DishInfo, AllergyWarning
 
 
@@ -51,12 +51,17 @@ class DiningService:
             ocr_result = "宫保鸡丁 | 38元\n麻婆豆腐 | 28元\n清蒸鲈鱼 | 68元\n蒜蓉西兰花 | 18元"
 
         # 解析识别结果
-        dish_names = []
+        dish_names: List[str] = []
+        dish_prices: Dict[str, str] = {}
         for line in ocr_result.split('\n'):
             if '|' in line:
-                name = line.split('|')[0].strip()
+                parts = [p.strip() for p in line.split('|', 1)]
+                name = parts[0] if parts else ""
+                price = parts[1] if len(parts) > 1 else ""
                 if name:
                     dish_names.append(name)
+                    if price:
+                        dish_prices[name] = price
 
         # Step 2: 使用 DeepSeek 分析菜品
         allergies_list = None
@@ -67,7 +72,7 @@ class DiningService:
                 allergies_list = None
 
         try:
-            analysis = await self.deepseek_client.analyze_dishes(dish_names, allergies_list)
+            analysis = await self.deepseek_client.analyze_dishes_map(dish_names, allergies_list)
         except Exception as e:
             print(f"DeepSeek 调用失败: {e}")
             # 模拟返回
@@ -78,9 +83,16 @@ class DiningService:
         recommendations = []
         warnings = []
 
-        for dish_data in analysis.get("dishes", []):
+        def _norm(n: str) -> str:
+            return "".join((n or "").split())
+
+        norm_map = {_norm(k): v for k, v in (analysis or {}).items() if isinstance(k, str) and isinstance(v, dict)}
+
+        for name in dish_names:
+            dish_data = norm_map.get(_norm(name), {})
             dish = DishInfo(
-                name=dish_data["name"],
+                name=name,
+                price=dish_prices.get(name),
                 ingredients=dish_data.get("ingredients", []),
                 allergens=dish_data.get("allergens", []),
                 estimated_calories=dish_data.get("calories"),
@@ -123,8 +135,6 @@ class DiningService:
         """
 模拟分析结果（用于开发测试）
 """
-        dishes = []
-
         mock_data = {
             "宫保鸡丁": {
                 "ingredients": ["鸡肉", "花生", "干辣椒", "葱姜蒜"],
@@ -152,19 +162,16 @@ class DiningService:
             }
         }
 
+        out: Dict[str, Dict] = {}
         for name in dish_names:
             if name in mock_data:
-                dishes.append({
-                    "name": name,
-                    **mock_data[name]
-                })
+                out[name] = mock_data[name]
             else:
-                dishes.append({
-                    "name": name,
+                out[name] = {
                     "ingredients": ["待分析"],
                     "allergens": [],
                     "calories": 250,
-                    "tags": []
-                })
+                    "tags": [],
+                }
 
-        return {"dishes": dishes}
+        return out

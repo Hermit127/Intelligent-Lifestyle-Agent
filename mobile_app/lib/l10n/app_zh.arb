@@ -1,0 +1,228 @@
+{
+  "@@locale": "zh",
+  "appTitle": "智能生活服务助手",
+  "@appTitle": {
+    "description": "应用标题"
+  },
+  "intelligentLifestyleAssistant": "智能生活助手",
+  "@intelligentLifestyleAssistant": {
+    "description": "智能生活助手标题"
+  },
+  "hello": "你好，{name}！",
+  "@hello": {
+    "description": "问候语",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "张三"
+      }
+    }
+  },
+  "user": "用户",
+  "@user": {
+    "description": "默认用户名"
+  },
+  "greetingLateNight": "夜深了，早点休息",
+  "greetingMorning": "早上好，开启美好一天",
+  "greetingNoon": "中午好，记得吃午饭",
+  "greetingAfternoon": "下午好，继续加油",
+  "greetingEvening": "晚上好，放松一下",
+  "coreFunctions": "核心功能",
+  "intelligentDining": "智能餐饮助手",
+  "intelligentDiningDesc": "拍照识别菜单，获取健康建议",
+  "intelligentTravel": "智能出行助手",
+  "intelligentTravelDesc": "语音规划行程，轻松出游",
+  "tokensPerUse": "{tokens} Tokens/次",
+  "@tokensPerUse": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "userCenter": "个人中心",
+  "dailySignin": "每日签到",
+  "signinSuccess": "签到成功！获得 {tokens} Tokens，连续签到 {streak} 天",
+  "@signinSuccess": {
+    "placeholders": {
+      "tokens": {
+        "type": "int"
+      },
+      "streak": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadySignedIn": "今天已经签到过了",
+  "login": "登录",
+  "register": "注册",
+  "username": "用户名",
+  "password": "密码",
+  "confirmPassword": "确认密码",
+  "email": "邮箱",
+  "loginButton": "登录",
+  "registerButton": "注册",
+  "noAccount": "还没有账号？",
+  "hasAccount": "已有账号？",
+  "goToRegister": "去注册",
+  "goToLogin": "去登录",
+  "loginSuccess": "登录成功",
+  "registerSuccess": "注册成功",
+  "pleaseEnterUsername": "请输入用户名",
+  "pleaseEnterPassword": "请输入密码",
+  "pleaseEnterEmail": "请输入邮箱",
+  "passwordsNotMatch": "两次密码不一致",
+  "profile": "个人资料",
+  "nickname": "昵称",
+  "pleaseEnterNickname": "请输入昵称",
+  "height": "身高 (cm)",
+  "weight": "体重 (kg)",
+  "allergies": "过敏源",
+  "allergiesHint": "多个过敏源用逗号分隔",
+  "healthConditions": "健康状况",
+  "healthConditionsHint": "多个健康状况用逗号分隔",
+  "preferences": "饮食偏好",
+  "preferencesHint": "多个偏好用逗号分隔",
+  "save": "保存",
+  "saveSuccess": "保存成功",
+  "editProfile": "编辑资料",
+  "tokenBalance": "Token余额",
+  "signout": "退出登录",
+  "confirmSignout": "确定要退出登录吗？",
+  "cancel": "取消",
+  "confirm": "确定",
+  "uploadPhoto": "上传照片",
+  "takePhoto": "拍照",
+  "chooseFromGallery": "从相册选择",
+  "analyzing": "分析中...",
+  "analyzeMenu": "分析菜单",
+  "analyzeResult": "分析结果",
+  "voiceInput": "语音输入",
+  "planTravel": "规划行程",
+  "travelResult": "行程结果",
+  "listening": "正在聆听...",
+  "startRecording": "开始录音",
+  "stopRecording": "停止录音",
+  "processing": "处理中...",
+  "error": "错误",
+  "retry": "重试",
+  "networkError": "网络错误，请稍后重试",
+  "language": "语言",
+  "languageSettings": "语言设置",
+  "chinese": "简体中文",
+  "english": "English",
+  "switchLanguage": "切换语言",
+  "tokenRecords": "Token 使用记录",
+  "noRecords": "暂无记录",
+  "tokenBalanceLabel": "Token 余额",
+  "dailySigninReward": "每日签到 +50 Tokens",
+  "consecutiveSignin": "已连续签到 {days} 天",
+  "@consecutiveSignin": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "balance": "余额: {balance}",
+  "@balance": {
+    "placeholders": {
+      "balance": {
+        "type": "int"
+      }
+    }
+  },
+  "basicInfo": "基础信息",
+  "nicknameLabel": "昵称",
+  "nicknameHint": "给自己起个好听的昵称吧",
+  "allergiesLabel": "过敏源",
+  "allergiesDesc": "选择您的过敏源，AI 将在菜单识别时自动提醒",
+  "preferencesLabel": "饮食偏好",
+  "preferencesDesc": "选择您的饮食偏好，获得更精准的推荐",
+  "saveSettings": "保存设置",
+  "saving": "保存中...",
+  "alreadySignedInToday": "今天已经签到过了",
+  "scanMenu": "拍摄或上传菜单图片",
+  "scanMenuDesc": "AI 将为您识别菜品、分析营养、检测过敏原",
+  "selectHealthPreferences": "选择健康偏好（可选）",
+  "captureMenu": "拍摄菜单",
+  "chooseFromGalleryMenu": "从相册选择",
+  "imageSelectionFailed": "选择图片失败: {error}",
+  "@imageSelectionFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "selectMenuImage": "请先选择菜单图片",
+  "analysisFailed": "分析失败: {error}",
+  "@analysisFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisComplete": "分析完成！",
+  "startAnalysis": "开始分析（10 Tokens）",
+  "allergyWarnings": "过敏警告",
+  "recommendedForYou": "为您推荐",
+  "identifiedDishes": "识别到的菜品",
+  "recommended": "推荐",
+  "calories": "热量: {cal} kcal/份",
+  "@calories": {
+    "placeholders": {
+      "cal": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownDish": "未知菜品",
+  "describeTravelNeeds": "描述您的旅游需求",
+  "describeTravelNeedsDesc": "AI 将为您规划详细行程、查询天气、推荐景点",
+  "yourNeeds": "您的需求",
+  "needsPlaceholder": "例如：帮我规划周末去苏州的亲子游，不要太累...",
+  "generateItinerary": "生成行程（50 Tokens）",
+  "generating": "正在生成中...",
+  "planningFailed": "规划失败: {error}",
+  "@planningFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planningComplete": "行程规划完成！",
+  "enterTravelNeeds": "请输入您的旅游需求",
+  "trySaying": "试试这样说",
+  "itinerarySchedule": "行程安排",
+  "travelTips": "旅游小贴士",
+  "aiPoweredLife": "AI 驱动的智能生活",
+  "tokenTypeDailySignin": "每日签到",
+  "tokenTypeMenuRecognition": "菜单识别",
+  "tokenTypeTravelPlanning": "旅游规划",
+  "tokenTypeGift": "系统赠送",
+  "tokenTypeOther": "其他",
+  "allergySeafood": "海鲜",
+  "allergyPeanuts": "花生",
+  "allergyGluten": "麸质",
+  "allergyEggs": "蛋类",
+  "allergyDairy": "奶制品",
+  "allergyNuts": "坚果",
+  "allergySoy": "大豆",
+  "prefVegetarian": "素食",
+  "prefLowSugar": "低糖",
+  "prefLowFat": "低脂",
+  "prefLowSalt": "低盐",
+  "prefHighProtein": "高蛋白",
+  "prefNoSpicy": "无辣",
+  "healthTagLowOilSalt": "少油少盐",
+  "healthTagSugarControl": "控糖",
+  "healthTagLowFat": "低脂",
+  "healthTagHighProtein": "高蛋白",
+  "healthTagVegetarian": "素食",
+  "travelExample1": "• 帮我规划一个杭州三日游，喜欢自然风光",
+  "travelExample2": "• 周末带孩子去上海迪士尼，需要详细攻略",
+  "travelExample3": "• 下周去成都，想吃美食、看熊猫"
+}

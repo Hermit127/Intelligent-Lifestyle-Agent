@@ -1,8 +1,8 @@
 """
 用户模型
 """
-from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean
+from datetime import datetime, timezone
+from sqlalchemy import Column, Integer, String, DateTime, Text, Boolean, ForeignKey, Date
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -33,13 +33,14 @@ class User(Base):
     
     # 状态
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     token_records = relationship("TokenRecord", back_populates="user")
     menu_analyses = relationship("MenuAnalysis", back_populates="user")
     travel_plans = relationship("TravelPlan", back_populates="user")
+    daily_status_records = relationship("DailyStatusRecord", back_populates="user")
 
 
 class TokenRecord(Base):
@@ -47,7 +48,7 @@ class TokenRecord(Base):
     __tablename__ = "token_records"
     
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
     
     # 交易信息
     amount = Column(Integer, nullable=False)  # 正数为获得，负数为消费
@@ -55,7 +56,26 @@ class TokenRecord(Base):
     transaction_type = Column(String(50), nullable=False)  # signin, menu_recognition, travel_planning, gift
     description = Column(String(255), nullable=True)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     user = relationship("User", back_populates="token_records")
+
+
+class DailyStatusRecord(Base):
+    """每日状态记录表"""
+    __tablename__ = "daily_status_records"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    
+    date = Column(Date, nullable=False, index=True)  # 记录日期
+    status_list = Column(Text, nullable=True)  # 存储状态列表（JSON）
+    mood = Column(String(50), nullable=True)
+    energy_level = Column(Integer, nullable=True)  # 1-10
+    special_needs = Column(Text, nullable=True)
+    
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    # 关系
+    user = relationship("User", back_populates="daily_status_records")

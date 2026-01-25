@@ -1,8 +1,8 @@
 """
 餐饮相关模型
 """
-from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, Text, Float
+from datetime import datetime, timezone
+from sqlalchemy import Column, Integer, String, DateTime, Text, Float, ForeignKey
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -12,7 +12,7 @@ class MenuAnalysis(Base):
     __tablename__ = "menu_analyses"
     
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
     
     # 图片信息
     image_url = Column(String(500), nullable=True)  # 菜单图片URL或路径
@@ -29,7 +29,7 @@ class MenuAnalysis(Base):
     # Token 消耗
     tokens_used = Column(Integer, default=10)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     
     # 关系
     user = relationship("User", back_populates="menu_analyses")
@@ -56,5 +56,5 @@ class Dish(Base):
     # 标签
     tags = Column(Text, nullable=True)  # JSON 格式：低糖、低脂、高蛋白等
     
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), onupdate=lambda: datetime.now(timezone.utc).replace(tzinfo=None))

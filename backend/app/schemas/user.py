@@ -81,3 +81,118 @@ class SignInResponse(BaseModel):
     tokens_gained: int
     new_balance: int
     streak: int
+
+
+# ===== 密码管理 =====
+class PasswordChangeRequest(BaseModel):
+    """修改密码请求"""
+    old_password: str = Field(..., min_length=6, max_length=50)
+    new_password: str = Field(..., min_length=6, max_length=50)
+
+
+class PasswordResetRequest(BaseModel):
+    """重置密码请求"""
+    username: str = Field(..., min_length=3, max_length=50)
+    email: Optional[EmailStr] = None
+
+
+class MessageResponse(BaseModel):
+    """通用消息响应"""
+    success: bool
+    message: str
+
+
+# ===== 统计数据 =====
+class TokenStats(BaseModel):
+    """Token 统计"""
+    total_earned: int = 0
+    total_spent: int = 0
+    current_balance: int = 0
+    transaction_count: int = 0
+
+
+class SignInStats(BaseModel):
+    """签到统计"""
+    streak_days: int = 0
+    total_signins: int = 0
+
+
+class UsageStats(BaseModel):
+    """使用统计"""
+    menu_recognition_count: int = 0
+    travel_planning_count: int = 0
+
+
+class UserStatsResponse(BaseModel):
+    """用户统计数据响应"""
+    user_id: int
+    username: str
+    token_stats: TokenStats
+    signin_stats: SignInStats
+    usage_stats: UsageStats
+
+
+# ===== 用户偏好 =====
+class UserPreferencesResponse(BaseModel):
+    """用户偏好响应"""
+    allergies: Optional[List[str]] = None
+    dietary_preferences: Optional[List[str]] = None
+
+
+class UserPreferencesUpdate(BaseModel):
+    """更新用户偏好"""
+    allergies: Optional[List[str]] = None
+    dietary_preferences: Optional[List[str]] = None
+
+
+# ===== 用户设置 =====
+class UserSettingsResponse(BaseModel):
+    """用户设置响应"""
+    email: Optional[str] = None
+    nickname: Optional[str] = None
+    avatar_url: Optional[str] = None
+    is_active: bool = True
+
+
+class UserSettingsUpdate(BaseModel):
+    """更新用户设置"""
+    email: Optional[EmailStr] = None
+    nickname: Optional[str] = None
+
+
+# ===== 头像上传 =====
+class AvatarUploadResponse(BaseModel):
+    """头像上传响应"""
+    success: bool
+    message: str
+    avatar_url: str
+
+
+# ===== 每日状态 =====
+class DailyStatusUpdate(BaseModel):
+    """更新每日状态"""
+    status_list: Optional[List[str]] = Field(default_factory=list, description="状态列表：生病、训练日、聚餐、熬夜、考试、工作繁忙等")
+    mood: Optional[str] = Field(None, description="心情")
+    energy_level: Optional[int] = Field(None, ge=1, le=10, description="能量水平：1-10")
+    special_needs: Optional[str] = Field(None, description="特殊需求")
+
+
+class DailyStatusResponse(BaseModel):
+    """每日状态响应"""
+    id: int
+    user_id: int
+    date: str  # ISO 格式日期
+    status_list: List[str]
+    mood: Optional[str] = None
+    energy_level: Optional[int] = None
+    special_needs: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class DailyStatusHistoryResponse(BaseModel):
+    """每日状态历史记录"""
+    total: int
+    records: List[DailyStatusResponse]
