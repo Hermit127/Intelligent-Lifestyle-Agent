@@ -9,10 +9,12 @@
 Smart-Mobility/
 ├── api/                # api
 │   ├── __init__.py
+│   ├── itinerary.py
 │   ├── search.py
 ├── services/               # 操作服务
 │   ├── __init__.py
 │   ├── ali_ai_service.py
+│   ├── itinerary.py
 │   ├── search.py
 ├── __init__.py
 ├── .env                    # 环境变量

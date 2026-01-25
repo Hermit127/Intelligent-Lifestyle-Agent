@@ -1,5 +1,5 @@
 # models.py
-from sqlalchemy import String, Integer, Float, DateTime
+from sqlalchemy import String, Integer, Float, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 
@@ -13,7 +13,7 @@ class Search_Input(Base):
     search_input: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
     search_time: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     search_type: Mapped[str] = mapped_column(String(50), nullable=True, default="general")
-    ai_response: Mapped[str] = mapped_column(String(1000), nullable=True)
+    ai_response: Mapped[str] = mapped_column(Text, nullable=True)  # 改为Text类型
 
     # user_id
     user_id: Mapped[int] = mapped_column(Integer, nullable=True, index=True)

@@ -1,5 +1,5 @@
 # db.py
-# 数据库配置 - 只使用 MySQL
+# 数据库配置 - 使用 PostgreSQL
 import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker, scoped_session, declarative_base
@@ -16,23 +16,24 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# 数据库配置 - 只使用 MySQL
-MYSQL_HOST = os.getenv("MYSQL_HOST", "localhost")
-MYSQL_PORT = os.getenv("MYSQL_PORT", "3306")
-MYSQL_USER = os.getenv("MYSQL_USER", "root")
-MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "")
-MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "smart_mobility")
+# PostgreSQL 数据库配置
+POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
+POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
+POSTGRES_USER = os.getenv("POSTGRES_USER", "postgres")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "")
+POSTGRES_DATABASE = os.getenv("POSTGRES_DATABASE", "smart_mobility")
 
-# 构建 MySQL 连接URL
-DB_URL = f"mysql+pymysql://{MYSQL_USER}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DATABASE}?charset=utf8mb4"
+# 构建 PostgreSQL 连接URL
+# 使用 psycopg2 驱动
+DB_URL = f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DATABASE}"
 
-# 连接池配置
+# 连接池配置（保持原样）
 POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
 MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "10"))
 POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "30"))
 POOL_RECYCLE = int(os.getenv("DB_POOL_RECYCLE", "3600"))
 
-# 创建数据库引擎 - 只使用 MySQL
+# 创建数据库引擎 - PostgreSQL
 engine = None
 SessionFactory = None
 ScopedSession = None
@@ -43,9 +44,10 @@ def create_engine_with_db(db_name=None):
     
     # 如果没有指定数据库名，使用配置的数据库名
     if db_name is None:
-        db_name = MYSQL_DATABASE
+        db_name = POSTGRES_DATABASE
     
-    db_url = f"mysql+pymysql://{MYSQL_USER}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/{db_name}?charset=utf8mb4"
+    # PostgreSQL 连接字符串
+    db_url = f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{db_name}"
     
     try:
         engine = create_engine(
@@ -60,7 +62,7 @@ def create_engine_with_db(db_name=None):
             future=True,
         )
         
-        logger.info(f"MySQL数据库引擎创建成功: {MYSQL_HOST}:{MYSQL_PORT}/{db_name}")
+        logger.info(f"PostgreSQL数据库引擎创建成功: {POSTGRES_HOST}:{POSTGRES_PORT}/{db_name}")
         
         # 创建会话工厂
         SessionFactory = sessionmaker(
@@ -77,7 +79,7 @@ def create_engine_with_db(db_name=None):
         return engine
         
     except Exception as e:
-        logger.error(f"创建MySQL数据库引擎失败: {e}")
+        logger.error(f"创建PostgreSQL数据库引擎失败: {e}")
         raise
 
 # 初始化创建引擎
@@ -90,18 +92,26 @@ def init_db():
     """初始化数据库，创建所有表"""
     try:
         # 首先创建数据库（如果不存在）
-        admin_url = f"mysql+pymysql://{MYSQL_USER}:{MYSQL_PASSWORD}@{MYSQL_HOST}:{MYSQL_PORT}/?charset=utf8mb4"
+        # PostgreSQL 需要不同的方法
+        admin_url = f"postgresql+psycopg2://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/postgres"
         admin_engine = create_engine(admin_url)
         
         with admin_engine.connect() as conn:
-            # 创建数据库
-            conn.execute(text(f"CREATE DATABASE IF NOT EXISTS {MYSQL_DATABASE} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"))
-            logger.info(f"数据库 '{MYSQL_DATABASE}' 创建成功或已存在")
+            # 检查数据库是否存在
+            result = conn.execute(text(f"SELECT 1 FROM pg_database WHERE datname = '{POSTGRES_DATABASE}'"))
+            exists = result.fetchone()
+            
+            if not exists:
+                # 创建数据库
+                conn.execute(text(f"CREATE DATABASE {POSTGRES_DATABASE}"))
+                logger.info(f"数据库 '{POSTGRES_DATABASE}' 创建成功")
+            else:
+                logger.info(f"数据库 '{POSTGRES_DATABASE}' 已存在")
         
         admin_engine.dispose()
         
         # 重新创建引擎指向具体数据库
-        create_engine_with_db(MYSQL_DATABASE)
+        create_engine_with_db(POSTGRES_DATABASE)
         
         # 导入所有模型，确保它们被注册到Base.metadata
         from models import Search_Input, Weather, Route, Ticket
@@ -128,14 +138,14 @@ def test_connection():
             result = conn.execute(text("SELECT 1"))
             value = result.scalar()
             if value == 1:
-                logger.info("MySQL数据库连接测试成功")
+                logger.info("PostgreSQL数据库连接测试成功")
                 return True
             else:
                 logger.error(f"数据库连接测试返回异常值: {value}")
                 return False
     except Exception as e:
-        logger.error(f"MySQL数据库连接测试失败: {e}")
-        logger.error(f"请检查MySQL服务是否运行，以及配置是否正确: {MYSQL_HOST}:{MYSQL_PORT}")
+        logger.error(f"PostgreSQL数据库连接测试失败: {e}")
+        logger.error(f"请检查PostgreSQL服务是否运行，以及配置是否正确: {POSTGRES_HOST}:{POSTGRES_PORT}")
         return False
 
 def get_db() -> Generator[Session, None, None]:
@@ -143,6 +153,9 @@ def get_db() -> Generator[Session, None, None]:
     获取数据库会话（依赖注入）
     在FastAPI中使用：db: Session = Depends(get_db)
     """
+    if ScopedSession is None:
+        raise RuntimeError("数据库会话未初始化")
+    
     db = ScopedSession()
     try:
         yield db
@@ -152,13 +165,16 @@ def get_db() -> Generator[Session, None, None]:
         logger.error(f"数据库操作失败，已回滚: {e}")
         raise
     finally:
-        db.close()
+        ScopedSession.remove()
 
 @contextmanager
 def db_session() -> Generator[Session, None, None]:
     """
     数据库会话上下文管理器
     """
+    if ScopedSession is None:
+        raise RuntimeError("数据库会话未初始化")
+    
     session = ScopedSession()
     try:
         yield session
@@ -178,25 +194,25 @@ def get_db_engine():
 if __name__ != "__main__":
     # 只有在被导入时测试连接
     if test_connection():
-        logger.info("MySQL数据库服务已就绪")
+        logger.info("PostgreSQL数据库服务已就绪")
     else:
-        logger.warning("MySQL数据库连接失败，某些功能可能不可用")
+        logger.warning("PostgreSQL数据库连接失败，某些功能可能不可用")
 
 if __name__ == "__main__":
     # 直接运行此文件时，执行数据库测试和初始化
     print("=" * 50)
-    print("MySQL数据库配置测试")
+    print("PostgreSQL数据库配置测试")
     print("=" * 50)
     
     # 首先尝试初始化数据库（这会创建数据库）
     print("正在初始化数据库...")
     if init_db():
-        print("✓ MySQL数据库初始化成功")
+        print("✓ PostgreSQL数据库初始化成功")
     else:
-        print("✗ MySQL数据库初始化失败")
+        print("✗ PostgreSQL数据库初始化失败")
     
     # 然后测试连接
     if test_connection():
-        print("✓ MySQL数据库连接成功")
+        print("✓ PostgreSQL数据库连接成功")
     else:
-        print("✗ MySQL数据库连接失败")
+        print("✗ PostgreSQL数据库连接失败")
