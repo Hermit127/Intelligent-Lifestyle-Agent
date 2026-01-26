@@ -53,6 +53,16 @@ async def lifespan(app: FastAPI):
     # 启动时初始化
     print("🚀 启动智能出行助手...")
     
+    # 检查AI服务配置
+    ALIYUN_API_KEY = os.getenv("ALIYUN_API_KEY")
+    if ALIYUN_API_KEY:
+        masked_key = ALIYUN_API_KEY[:4] + "****" + ALIYUN_API_KEY[-4:] if len(ALIYUN_API_KEY) > 8 else "****"
+        print(f"✓ ALIYUN_API_KEY: {masked_key} (长度: {len(ALIYUN_API_KEY)})")
+        HAS_AI_SERVICE = True
+    else:
+        print("✗ ALIYUN_API_KEY: 未设置")
+        HAS_AI_SERVICE = False
+
     if HAS_DB:
         # 初始化数据库
         print("🔧 初始化数据库...")
