@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../core/constants/api_constants.dart';
 import '../../providers/user_provider.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -55,6 +58,98 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     super.dispose();
   }
   
+  ImageProvider? _avatarImageProvider(dynamic profile) {
+    final url = profile?.avatarUrl as String?;
+    if (url == null || url.isEmpty) return null;
+    return CachedNetworkImageProvider(ApiConstants.staticBaseUrl + url);
+  }
+
+  void _showAvatarOptions(
+    BuildContext context,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+  ) {
+    final url = userProvider.profile?.avatarUrl as String?;
+    final hasAvatar = url != null && url.isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(l10n.takePhoto),
+              onTap: () async {
+                await _pickAndUpload(context, ctx, userProvider, l10n, ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(l10n.chooseFromGallery),
+              onTap: () async {
+                await _pickAndUpload(context, ctx, userProvider, l10n, ImageSource.gallery);
+              },
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
+                title: Text(l10n.removeAvatar, style: TextStyle(color: Colors.red.shade700)),
+                onTap: () async {
+                  await _removeAvatar(context, ctx, userProvider, l10n);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: Text(l10n.cancel),
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndUpload(
+    BuildContext screenContext,
+    BuildContext sheetContext,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+    ImageSource source,
+  ) async {
+    final picker = ImagePicker();
+    final x = await picker.pickImage(source: source, maxWidth: 800, imageQuality: 85);
+    if (x == null) return;
+    if (sheetContext.mounted) Navigator.pop(sheetContext);
+    final ok = await userProvider.uploadAvatar(x);
+    if (!screenContext.mounted) return;
+    ScaffoldMessenger.of(screenContext).showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.avatarUpdated : l10n.error),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (ok) setState(() {});
+  }
+
+  Future<void> _removeAvatar(
+    BuildContext screenContext,
+    BuildContext sheetContext,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+  ) async {
+    if (sheetContext.mounted) Navigator.pop(sheetContext);
+    final ok = await userProvider.deleteAvatar();
+    if (!screenContext.mounted) return;
+    ScaffoldMessenger.of(screenContext).showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.avatarRemoved : l10n.error),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (ok) setState(() {});
+  }
+
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
     
@@ -104,6 +199,40 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 头像
+              Center(
+                child: GestureDetector(
+                  onTap: () => _showAvatarOptions(context, userProvider, l10n),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Theme.of(context).primaryColor.withOpacity(0.4),
+                        width: 2,
+                      ),
+                    ),
+                    child: CircleAvatar(
+                      radius: 48,
+                      backgroundColor: Colors.grey.shade200,
+                      backgroundImage: _avatarImageProvider(userProvider.profile),
+                      child: _avatarImageProvider(userProvider.profile) == null
+                          ? Text(
+                              userProvider.profile?.nickname?.substring(0, 1).toUpperCase() ??
+                                  userProvider.profile?.username.substring(0, 1).toUpperCase() ??
+                                  'U',
+                              style: TextStyle(
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.grey.shade600,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
               // 基础信息
               Row(
                 children: [

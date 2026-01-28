@@ -479,4 +479,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get travelExample3 =>
       '• Going to Chengdu next week, want to taste food and see pandas';
+
+  @override
+  String get changeAvatar => 'Change Avatar';
+
+  @override
+  String get removeAvatar => 'Remove Avatar';
+
+  @override
+  String get avatarUpdated => 'Avatar updated';
+
+  @override
+  String get avatarRemoved => 'Avatar removed';
 }

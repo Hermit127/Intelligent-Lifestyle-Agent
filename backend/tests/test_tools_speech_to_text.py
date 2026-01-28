@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 from typing import Any
 from io import BytesIO
 
@@ -11,6 +12,7 @@ def _setup_xf_env(monkeypatch) -> None:
     """为讯飞配置注入测试用环境变量."""
     monkeypatch.setenv("XF_APP_ID", "test_app_id")
     monkeypatch.setenv("XF_API_KEY", "test_api_key")
+    monkeypatch.setenv("XF_API_SECRET", "test_api_secret_32charsxxxxxxxxxx")
 
 
 def test_xunfei_stt_client_success(monkeypatch):
@@ -24,24 +26,30 @@ def test_xunfei_stt_client_success(monkeypatch):
     from Tools.speech_to_text import xf_provider as xf
     importlib.reload(xf)
     
-    # mock requests.post，避免真实网络请求
-    def fake_post(url: str, headers: dict[str, str] | None = None, data: Any | None = None, timeout: int = 30):
-        class _Resp:
-            def raise_for_status(self) -> None:
-                return None
-            
-            def json(self) -> dict[str, Any]:
-                # 模拟讯飞常见返回结构：data.result 为 json 字符串，内部是 ws/cw/w
-                return {
-                    "code": "0",
-                    "data": {
-                        "result": '{"ws":[{"cw":[{"w":"你好"}]},{"cw":[{"w":"世界"}]}]}',
-                    },
-                }
-        
-        return _Resp()
+    # 模拟讯飞 WebSocket 返回：code=0, data.status=2, data.result 为 ws/cw/w 结构
+    mock_server_message = {
+        "code": 0,
+        "data": {
+            "status": 2,
+            "result": {"ws": [{"cw": [{"w": "你好"}]}, {"cw": [{"w": "世界"}]}]},
+        },
+    }
+    mock_message_json = json.dumps(mock_server_message)
     
-    monkeypatch.setattr(xf, "requests", type("R", (), {"post": fake_post}))  # type: ignore[arg-type]
+    def fake_websocket_app(url, on_open=None, on_message=None, on_error=None, on_close=None, **kwargs):
+        def run_forever(**kw):
+            if on_open:
+                on_open(fake_ws)
+            if on_message:
+                on_message(fake_ws, mock_message_json)
+            if on_close:
+                on_close(fake_ws, None, None)
+        
+        fake_ws = type("FakeWS", (), {"close": lambda self: None, "send": lambda self, *a, **k: None})()
+        fake_ws.run_forever = lambda **kw: run_forever(**kw)
+        return fake_ws
+    
+    monkeypatch.setattr(xf.websocket, "WebSocketApp", fake_websocket_app)
     
     client = xf.XunFeiSttClient()
     result = client.transcribe(b"fake-audio-bytes")

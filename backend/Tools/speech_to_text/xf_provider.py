@@ -74,6 +74,7 @@ class XunFeiSttClient(SpeechToTextClient):
         
         # 生成鉴权 URL
         auth_url = self._generate_auth_url()
+        app_id = self._app_id
         
         # 用于存储结果的队列
         result_queue = queue.Queue()

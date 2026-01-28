@@ -41,6 +41,20 @@ from pathlib import Path
 router = APIRouter()
 
 
+def _delete_avatar_file_if_local(avatar_url: str | None) -> None:
+    """若头像为本地上传（/static/avatars/...），删除对应文件。"""
+    if not avatar_url or not avatar_url.startswith("/static/avatars/"):
+        return
+    # 去掉 leading slash，相对项目根
+    rel = avatar_url.lstrip("/")
+    path = Path(rel)
+    if path.exists() and path.is_file():
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
 @router.get("/profile", response_model=UserProfile)
 async def get_profile(
     user_id: int = Depends(get_current_user_id),
@@ -508,6 +522,9 @@ async def upload_avatar(
             detail="文件大小超过 5MB 限制"
         )
     
+    # 删除旧头像文件（若为本地上传的 /static/avatars/ 路径）
+    _delete_avatar_file_if_local(user.avatar_url)
+    
     # 创建头像目录
     avatar_dir = Path("static/avatars")
     avatar_dir.mkdir(parents=True, exist_ok=True)
@@ -538,6 +555,30 @@ async def upload_avatar(
         message="头像上传成功",
         avatar_url=avatar_url
     )
+
+
+@router.delete("/avatar", response_model=MessageResponse)
+async def delete_avatar(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """移除用户头像（清空 avatar_url，并删除本地上传的文件）"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="用户不存在"
+        )
+    
+    old_url = user.avatar_url
+    _delete_avatar_file_if_local(old_url)
+    user.avatar_url = None
+    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    await db.commit()
+    
+    return MessageResponse(success=True, message="头像已移除")
 
 
 # ===== 每日状态 API =====

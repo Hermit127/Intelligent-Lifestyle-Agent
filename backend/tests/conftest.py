@@ -3,12 +3,23 @@ pytest 配置和 fixtures
 """
 import asyncio
 import os
+from pathlib import Path
 from typing import AsyncGenerator, Generator
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
+
+# 加载 backend/.env，供测试使用（含 XF_* 讯飞 API 等）
+_env_path = Path(__file__).resolve().parent.parent / ".env"
+if _env_path.exists():
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(dotenv_path=_env_path, override=True)
+    except ImportError:
+        pass
 
 from app.main import app
 from app.db.base import Base

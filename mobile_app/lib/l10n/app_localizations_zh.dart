@@ -472,4 +472,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get travelExample3 => '• 下周去成都，想吃美食、看熊猫';
+
+  @override
+  String get changeAvatar => '更换头像';
+
+  @override
+  String get removeAvatar => '移除头像';
+
+  @override
+  String get avatarUpdated => '头像已更新';
+
+  @override
+  String get avatarRemoved => '头像已移除';
 }

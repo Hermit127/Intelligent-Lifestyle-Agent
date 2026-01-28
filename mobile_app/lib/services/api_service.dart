@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/constants/api_constants.dart';
 
@@ -118,6 +119,39 @@ class ApiService {
       return response.data;
     } catch (e) {
       debugPrint('更新用户档案失败: $e');
+      return null;
+    }
+  }
+  
+  /// 上传用户头像。使用 [ImagePicker] 获取的 [XFile]。
+  Future<Map<String, dynamic>?> uploadAvatar(XFile imageFile) async {
+    try {
+      final bytes = await imageFile.readAsBytes();
+      final name = imageFile.name;
+      final ext = name.contains('.') ? name.split('.').last : 'jpg';
+      final formData = FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: 'avatar.$ext',
+        ),
+      });
+      final response = await _dio.post(
+        ApiConstants.userAvatar,
+        data: formData,
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('上传头像失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> deleteAvatar() async {
+    try {
+      final response = await _dio.delete(ApiConstants.userAvatar);
+      return response.data;
+    } catch (e) {
+      debugPrint('删除头像失败: $e');
       return null;
     }
   }

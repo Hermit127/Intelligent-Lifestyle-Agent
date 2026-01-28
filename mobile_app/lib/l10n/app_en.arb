@@ -214,5 +214,9 @@
   "healthTagVegetarian": "Vegetarian",
   "travelExample1": "• Plan a 3-day trip to Hangzhou, love nature",
   "travelExample2": "• Weekend trip with kids to Shanghai Disneyland, need detailed guide",
-  "travelExample3": "• Going to Chengdu next week, want to taste food and see pandas"
+  "travelExample3": "• Going to Chengdu next week, want to taste food and see pandas",
+  "changeAvatar": "Change Avatar",
+  "removeAvatar": "Remove Avatar",
+  "avatarUpdated": "Avatar updated",
+  "avatarRemoved": "Avatar removed"
 }

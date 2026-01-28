@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # 地图API（硬编码方式）
     AMAP_API_KEY: str = "476f2a1254a75e35740c3551683deddb"
     
+    # 讯飞语音听写（Tools 语音转文字）
+    XF_APP_ID: Optional[str] = None
+    XF_API_KEY: Optional[str] = None
+    XF_API_SECRET: Optional[str] = None
+    
     # Token 计费配置
     TOKEN_MENU_RECOGNITION: int = 10
     TOKEN_TRAVEL_PLANNING: int = 50

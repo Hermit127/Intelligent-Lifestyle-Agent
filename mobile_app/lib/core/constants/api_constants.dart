@@ -11,6 +11,13 @@ class ApiConstants {
     return 'http://10.0.2.2:8000/api/v1';
   }
   
+  /// 静态资源根 URL（头像等），用于拼接 /static/... 路径
+  static String get staticBaseUrl {
+    final u = baseUrl;
+    if (u.endsWith('/api/v1')) return u.replaceFirst(RegExp(r'/api/v1$'), '');
+    return u;
+  }
+  
   // 认证相关
   static const String register = '/auth/register';
   static const String login = '/auth/login';
@@ -20,6 +27,7 @@ class ApiConstants {
   static const String userSignin = '/user/signin';
   static const String tokenBalance = '/user/token/balance';
   static const String tokenRecords = '/user/token/records';
+  static const String userAvatar = '/user/avatar';
   
   // 餐饮相关
   static const String menuRecognize = '/dining/recognize';

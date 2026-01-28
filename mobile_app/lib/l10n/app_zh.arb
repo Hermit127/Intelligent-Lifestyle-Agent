@@ -225,5 +225,9 @@
   "healthTagVegetarian": "素食",
   "travelExample1": "• 帮我规划一个杭州三日游，喜欢自然风光",
   "travelExample2": "• 周末带孩子去上海迪士尼，需要详细攻略",
-  "travelExample3": "• 下周去成都，想吃美食、看熊猫"
+  "travelExample3": "• 下周去成都，想吃美食、看熊猫",
+  "changeAvatar": "更换头像",
+  "removeAvatar": "移除头像",
+  "avatarUpdated": "头像已更新",
+  "avatarRemoved": "头像已移除"
 }

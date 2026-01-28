@@ -991,6 +991,11 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'• 下周去成都，想吃美食、看熊猫'**
   String get travelExample3;
+
+  String get changeAvatar;
+  String get removeAvatar;
+  String get avatarUpdated;
+  String get avatarRemoved;
 }
 
 class _AppLocalizationsDelegate

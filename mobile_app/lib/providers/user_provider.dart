@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/api_service.dart';
 import '../models/user_profile.dart';
@@ -64,6 +65,46 @@ class UserProvider extends ChangeNotifier {
     return false;
   }
   
+  /// 上传头像。成功则刷新 [profile] 并返回 true。
+  Future<bool> uploadAvatar(XFile imageFile) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final data = await _apiService.uploadAvatar(imageFile);
+      if (data != null && data['success'] == true) {
+        await loadProfile();
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('上传头像失败: $e');
+    }
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
+  /// 删除头像。成功则刷新 [profile] 并返回 true。
+  Future<bool> deleteAvatar() async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final data = await _apiService.deleteAvatar();
+      if (data != null && data['success'] == true) {
+        await loadProfile();
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      }
+    } catch (e) {
+      debugPrint('删除头像失败: $e');
+    }
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
   /// 每日签到
   Future<Map<String, dynamic>?> dailySignin() async {
     try {

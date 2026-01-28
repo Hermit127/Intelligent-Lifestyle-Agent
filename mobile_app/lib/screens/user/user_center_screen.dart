@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../core/constants/api_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
@@ -77,38 +80,32 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Theme.of(context).primaryColor,
-                            Theme.of(context).primaryColor.withOpacity(0.8),
+                    GestureDetector(
+                      onTap: () => _showAvatarOptions(context, userProvider, l10n),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Theme.of(context).primaryColor,
+                              Theme.of(context).primaryColor.withOpacity(0.8),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Theme.of(context).primaryColor.withOpacity(0.4),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
                           ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Theme.of(context).primaryColor.withOpacity(0.4),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: CircleAvatar(
-                        radius: 44,
-                        backgroundColor: Colors.transparent,
-                        child: Text(
-                          profile?.nickname?.substring(0, 1).toUpperCase() ??
-                          profile?.username.substring(0, 1).toUpperCase() ??
-                          'U',
-                          style: const TextStyle(
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundColor: Colors.white,
+                          child: _buildAvatarContent(context, profile),
                         ),
                       ),
                     ),
@@ -409,6 +406,116 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
     );
   }
   
+  Widget _buildAvatarContent(BuildContext context, dynamic profile) {
+    final url = profile?.avatarUrl as String?;
+    final hasUrl = url != null && url.isNotEmpty;
+    return CircleAvatar(
+      radius: 44,
+      backgroundColor: hasUrl ? Colors.grey.shade200 : Colors.transparent,
+      backgroundImage: hasUrl
+          ? CachedNetworkImageProvider(ApiConstants.staticBaseUrl + url!)
+          : null,
+      child: hasUrl
+          ? null
+          : Text(
+              profile?.nickname?.substring(0, 1).toUpperCase() ??
+                  profile?.username.substring(0, 1).toUpperCase() ??
+                  'U',
+              style: const TextStyle(
+                fontSize: 36,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+    );
+  }
+
+  void _showAvatarOptions(
+    BuildContext context,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+  ) {
+    final url = userProvider.profile?.avatarUrl as String?;
+    final hasAvatar = url != null && url.isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(l10n.takePhoto),
+              onTap: () async {
+                await _pickAndUpload(context, ctx, userProvider, l10n, ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(l10n.chooseFromGallery),
+              onTap: () async {
+                await _pickAndUpload(context, ctx, userProvider, l10n, ImageSource.gallery);
+              },
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Colors.red.shade700),
+                title: Text(l10n.removeAvatar, style: TextStyle(color: Colors.red.shade700)),
+                onTap: () async {
+                  await _removeAvatar(context, ctx, userProvider, l10n);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: Text(l10n.cancel),
+              onTap: () => Navigator.pop(ctx),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndUpload(
+    BuildContext screenContext,
+    BuildContext sheetContext,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+    ImageSource source,
+  ) async {
+    final picker = ImagePicker();
+    final x = await picker.pickImage(source: source, maxWidth: 800, imageQuality: 85);
+    if (x == null) return;
+    if (sheetContext.mounted) Navigator.pop(sheetContext);
+    final ok = await userProvider.uploadAvatar(x);
+    if (!screenContext.mounted) return;
+    ScaffoldMessenger.of(screenContext).showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.avatarUpdated : l10n.error),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (ok) _loadData();
+  }
+
+  Future<void> _removeAvatar(
+    BuildContext screenContext,
+    BuildContext sheetContext,
+    UserProvider userProvider,
+    AppLocalizations l10n,
+  ) async {
+    if (sheetContext.mounted) Navigator.pop(sheetContext);
+    final ok = await userProvider.deleteAvatar();
+    if (!screenContext.mounted) return;
+    ScaffoldMessenger.of(screenContext).showSnackBar(
+      SnackBar(
+        content: Text(ok ? l10n.avatarRemoved : l10n.error),
+        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (ok) _loadData();
+  }
+
   Future<void> _handleSignin() async {
     final l10n = AppLocalizations.of(context)!;
     final userProvider = context.read<UserProvider>();
