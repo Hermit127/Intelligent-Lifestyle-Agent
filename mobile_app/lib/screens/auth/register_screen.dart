@@ -117,7 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     l10n.appTitle,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
+                      color: Colors.grey.shade600,
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -325,7 +325,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     children: [
                       Text(
                         l10n.hasAccount,
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(color: Colors.grey.shade600),
                       ),
                       TextButton(
                         onPressed: () => context.go('/login'),

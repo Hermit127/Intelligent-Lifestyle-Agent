@@ -11,6 +11,9 @@ import '../../screens/travel/travel_screen.dart';
 import '../../screens/user/user_center_screen.dart';
 import '../../screens/user/profile_edit_screen.dart';
 import '../../screens/user/health_profile_screen.dart';
+import '../../screens/travel/travel_history_screen.dart';
+import '../../screens/travel/travel_history_detail_screen.dart';
+
 /// 应用路由配置
 class AppRouter {
   static GoRouter router(AuthProvider authProvider) {
@@ -71,6 +74,22 @@ class AppRouter {
         GoRoute(
           path: '/travel',
           builder: (context, state) => const TravelScreen(),
+        ),
+        
+        // 旅游规划历史
+        GoRoute(
+          path: '/travel/history',
+          builder: (context, state) => const TravelHistoryScreen(),
+        ),
+        
+        // 旅游规划详情
+        GoRoute(
+          path: '/travel/history/:id',
+          builder: (context, state) {
+            final id = int.parse(state.pathParameters['id']!);
+            final title = state.uri.queryParameters['title'] ?? '旅游规划详情';
+            return TravelHistoryDetailScreen(planId: id, title: title);
+          },
         ),
         
         // 用户中心

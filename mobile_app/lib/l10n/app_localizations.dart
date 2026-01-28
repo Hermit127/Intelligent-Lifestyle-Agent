@@ -158,6 +158,12 @@ abstract class AppLocalizations {
   /// **'核心功能'**
   String get coreFunctions;
 
+  /// No description provided for @quickTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速工具'**
+  String get quickTools;
+
   /// No description provided for @intelligentDining.
   ///
   /// In zh, this message translates to:

@@ -146,7 +146,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               // 过敏源
               Row(
                 children: [
-                  Icon(Icons.warning_amber_outlined, color: Colors.red[700], size: 24),
+                  Icon(Icons.warning_amber_outlined, color: Colors.red.shade700, size: 24),
                   const SizedBox(width: 8),
                   Text(
                     l10n.allergiesLabel,
@@ -161,7 +161,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               Text(
                 l10n.allergiesDesc,
                 style: TextStyle(
-                  color: Colors.grey[600],
+                  color: Colors.grey.shade600,
                   fontSize: 14,
                 ),
               ),
@@ -169,10 +169,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.red[50],
+                  color: Colors.red.shade50,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: Colors.red[200]!,
+                    color: Colors.red.shade200!,
                     width: 1.5,
                   ),
                 ),
@@ -184,11 +184,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     return FilterChip(
                       label: Text(_getAllergyLabel(l10n, key)),
                       selected: isSelected,
-                      selectedColor: Colors.red[300],
+                      selectedColor: Colors.red.shade300,
                       checkmarkColor: Colors.white,
                       backgroundColor: Colors.white,
                       side: BorderSide(
-                        color: isSelected ? Colors.red[300]! : Colors.red[200]!,
+                        color: isSelected ? Colors.red.shade300! : Colors.red.shade200!,
                         width: 1.5,
                       ),
                       onSelected: (selected) {
@@ -209,7 +209,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               // 饮食偏好
               Row(
                 children: [
-                  Icon(Icons.restaurant_outlined, color: Colors.green[700], size: 24),
+                  Icon(Icons.restaurant_outlined, color: Colors.green.shade700, size: 24),
                   const SizedBox(width: 8),
                   Text(
                     l10n.preferencesLabel,
@@ -224,7 +224,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               Text(
                 l10n.preferencesDesc,
                 style: TextStyle(
-                  color: Colors.grey[600],
+                  color: Colors.grey.shade600,
                   fontSize: 14,
                 ),
               ),
@@ -232,10 +232,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.green[50],
+                  color: Colors.green.shade50,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: Colors.green[200]!,
+                    color: Colors.green.shade200!,
                     width: 1.5,
                   ),
                 ),
@@ -247,11 +247,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     return FilterChip(
                       label: Text(_getPreferenceLabel(l10n, key)),
                       selected: isSelected,
-                      selectedColor: Colors.green[300],
+                      selectedColor: Colors.green.shade300,
                       checkmarkColor: Colors.white,
                       backgroundColor: Colors.white,
                       side: BorderSide(
-                        color: isSelected ? Colors.green[300]! : Colors.green[200]!,
+                        color: isSelected ? Colors.green.shade300! : Colors.green.shade200!,
                         width: 1.5,
                       ),
                       onSelected: (selected) {

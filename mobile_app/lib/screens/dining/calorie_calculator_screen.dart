@@ -451,7 +451,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           label,
           style: TextStyle(
             fontSize: 14,
-            color: Colors.grey[600],
+            color: Colors.grey.shade600,
           ),
         ),
         const SizedBox(height: 4),
@@ -468,7 +468,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             description,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey[500],
+              color: Colors.grey.shade500,
             ),
           ),
         ],

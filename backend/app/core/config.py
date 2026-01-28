@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     TOKEN_MENU_RECOGNITION: int = 10
     TOKEN_TRAVEL_PLANNING: int = 50
     TOKEN_DAILY_SIGNIN: int = 50
-    TOKEN_NEW_USER_GIFT: int = 1000  # 增加到1000以确保测试完整运行
+    TOKEN_NEW_USER_GIFT: int = 500
 
     # ===== Dev / Agile Testing（绕过数据库） =====
     # 仅建议在本地开发环境使用：让部分接口不访问数据库，改用内存状态。

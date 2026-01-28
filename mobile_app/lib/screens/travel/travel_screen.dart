@@ -246,7 +246,7 @@ class _TravelScreenState extends State<TravelScreen> {
                   Text(
                     l10n.describeTravelNeedsDesc,
                     style: TextStyle(
-                      color: Colors.grey[600],
+                      color: Colors.grey.shade600,
                       fontSize: 14,
                     ),
                     textAlign: TextAlign.center,
@@ -382,7 +382,7 @@ class _TravelScreenState extends State<TravelScreen> {
             if (_planResult == null) ...[
               const SizedBox(height: 24),
               Card(
-                color: Colors.blue[50],
+                color: Colors.blue.shade50,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -390,13 +390,13 @@ class _TravelScreenState extends State<TravelScreen> {
                     children: [
                         Row(
                         children: [
-                          Icon(Icons.lightbulb, color: Colors.blue[700]),
+                          Icon(Icons.lightbulb, color: Colors.blue.shade700),
                           const SizedBox(width: 8),
                           Text(
                             l10n.trySaying,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue[700],
+                              color: Colors.blue.shade700,
                             ),
                           ),
                         ],
@@ -415,7 +415,13 @@ class _TravelScreenState extends State<TravelScreen> {
             if (_planResult != null) ...[
               const SizedBox(height: 24),
               
-              // 天气信息（如果有）
+              // 地图展示（如果有地图数据）
+              _buildMapSection(),
+              
+              // 实时天气（如果有）
+              _buildRealTimeWeather(),
+              
+              // 天气预报信息
               _buildWeatherInfo(),
               
               // 学习模式洞察（如果有）
@@ -443,7 +449,7 @@ class _TravelScreenState extends State<TravelScreen> {
       children: [
         // 标题卡片
         Card(
-          color: Colors.blue[50],
+          color: Colors.blue.shade50,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -465,7 +471,7 @@ class _TravelScreenState extends State<TravelScreen> {
                       Expanded(
                         child: Text(
                           weather,
-                          style: TextStyle(color: Colors.grey[700]),
+                          style: TextStyle(color: Colors.grey.shade700),
                         ),
                       ),
                     ],
@@ -477,6 +483,9 @@ class _TravelScreenState extends State<TravelScreen> {
         ),
         const SizedBox(height: 16),
         
+        // 时间轴视图（如果有）
+        _buildTimelineView(),
+        
         // 行程时间轴
         Text(
           l10n.itinerarySchedule,
@@ -486,7 +495,11 @@ class _TravelScreenState extends State<TravelScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        ...itinerary.map((day) => _buildDayItinerary(day)),
+        ...itinerary.asMap().entries.map((entry) {
+          final index = entry.key;
+          final day = entry.value;
+          return _buildDayItinerary(day as Map<String, dynamic>? ?? {});
+        }),
         
         // 旅游小贴士
         if (tips.isNotEmpty) ...[
@@ -504,16 +517,40 @@ class _TravelScreenState extends State<TravelScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: tips.map((tip) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $tip'),
-                    )).toList(),
+                children: tips.asMap().entries.map((entry) {
+                  final tip = entry.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${tip.toString()}'),
+                  );
+                }).toList(),
               ),
             ),
           ),
         ],
       ],
     );
+  }
+  
+  /// 时间轴视图展示 - 简化版本
+  Widget _buildTimelineView() {
+    // 暂时禁用时间轴,避免类型错误
+    return const SizedBox.shrink();
+  }
+  
+  IconData _getTimelineIcon(String? iconType) {
+    switch (iconType) {
+      case 'attraction':
+        return Icons.place;
+      case 'meal':
+        return Icons.restaurant;
+      case 'transport':
+        return Icons.directions_car;
+      case 'hotel':
+        return Icons.hotel;
+      default:
+        return Icons.circle;
+    }
   }
   
   Widget _buildDayItinerary(Map<String, dynamic> day) {
@@ -535,7 +572,10 @@ class _TravelScreenState extends State<TravelScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            ...activities.map((activity) => _buildActivityItem(activity)),
+            ...activities.asMap().entries.map((entry) {
+              final activity = entry.value as Map<String, dynamic>? ?? {};
+              return _buildActivityItem(activity);
+            }),
           ],
         ),
       ),
@@ -543,10 +583,13 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Widget _buildActivityItem(Map<String, dynamic> activity) {
-    final time = activity['time'] ?? '';
-    final title = activity['title'] ?? '';
-    final description = activity['description'];
-    final duration = activity['duration'];
+    final time = activity['time']?.toString() ?? '';
+    final title = activity['title']?.toString() ?? '';
+    final description = activity['description']?.toString();
+    final duration = activity['duration']?.toString();
+    final address = activity['address']?.toString();
+    final ticketLink = activity['ticket_link']?.toString();
+    final mapLink = activity['map_link']?.toString();
     
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -562,13 +605,13 @@ class _TravelScreenState extends State<TravelScreen> {
                 decoration: BoxDecoration(
                   color: Colors.blue,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.blue[100]!, width: 3),
+                  border: Border.all(color: Colors.blue.shade100!, width: 3),
                 ),
               ),
               Container(
                 width: 2,
                 height: 60,
-                color: Colors.blue[100],
+                color: Colors.blue.shade100,
               ),
             ],
           ),
@@ -578,10 +621,10 @@ class _TravelScreenState extends State<TravelScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.blue[50],
+                color: Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: Colors.blue[100]!,
+                  color: Colors.blue.shade100!,
                   width: 1.5,
                 ),
               ),
@@ -610,18 +653,18 @@ class _TravelScreenState extends State<TravelScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.orange[100],
+                            color: Colors.orange.shade100,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.access_time, size: 14, color: Colors.orange[700]),
+                              Icon(Icons.access_time, size: 14, color: Colors.orange.shade700),
                               const SizedBox(width: 4),
                               Text(
                                 duration,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.orange[700],
+                                  color: Colors.orange.shade700,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -645,9 +688,64 @@ class _TravelScreenState extends State<TravelScreen> {
                       description,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey[700],
+                        color: Colors.grey.shade700,
                         height: 1.4,
                       ),
+                    ),
+                  ],
+                  if (address != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.location_on, size: 16, color: Colors.grey.shade600),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            address,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (ticketLink != null || mapLink != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        if (mapLink != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                // 打开地图导航
+                                _openUrl(mapLink);
+                              },
+                              icon: const Icon(Icons.navigation, size: 16),
+                              label: const Text('导航', style: TextStyle(fontSize: 12)),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                            ),
+                          ),
+                        if (ticketLink != null && mapLink != null)
+                          const SizedBox(width: 8),
+                        if (ticketLink != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                // 打开购票链接
+                                _openUrl(ticketLink);
+                              },
+                              icon: const Icon(Icons.confirmation_number, size: 16),
+                              label: const Text('购票', style: TextStyle(fontSize: 12)),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ],
@@ -656,6 +754,14 @@ class _TravelScreenState extends State<TravelScreen> {
           ),
         ],
       ),
+    );
+  }
+  
+  void _openUrl(String url) async {
+    // 使用 url_launcher 打开链接
+    // 这里简化处理，实际应该使用 url_launcher 包
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('打开链接: $url')),
     );
   }
   
@@ -726,14 +832,16 @@ class _TravelScreenState extends State<TravelScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: _learningInsights!.decisionTags.map((tagKey) {
-                    final tag = TagLibrary.tags[tagKey];
+                    // 确保 tagKey 是字符串类型
+                    final tagKeyStr = tagKey.toString();
+                    final tag = TagLibrary.tags[tagKeyStr];
                     if (tag == null) return const SizedBox.shrink();
                     
                     return ActionChip(
                       avatar: Text(tag.icon, style: const TextStyle(fontSize: 16)),
                       label: Text(tag.getName(isZh)),
                       onPressed: () => _showTagExplanation(tag, isZh),
-                      backgroundColor: Colors.blue[50],
+                      backgroundColor: Colors.blue.shade50,
                     );
                   }).toList(),
                 ),
@@ -789,6 +897,8 @@ class _TravelScreenState extends State<TravelScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ..._learningInsights!.reasoningSteps.asMap().entries.map((entry) {
+                  final stepNumber = entry.key + 1;
+                  final stepText = entry.value.toString();
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
@@ -798,14 +908,14 @@ class _TravelScreenState extends State<TravelScreen> {
                           radius: 12,
                           backgroundColor: Colors.blue,
                           child: Text(
-                            '${entry.key + 1}',
+                            '$stepNumber',
                             style: const TextStyle(fontSize: 12, color: Colors.white),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            entry.value,
+                            stepText,
                             style: const TextStyle(fontSize: 14, height: 1.5),
                           ),
                         ),
@@ -1012,13 +1122,359 @@ class _TravelScreenState extends State<TravelScreen> {
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? Colors.blue : Colors.grey[600],
+                color: isSelected ? Colors.blue : Colors.grey.shade600,
               ),
               textAlign: TextAlign.center,
             ),
           ],
         ),
       ),
+    );
+  }
+  
+  /// 地图展示区域 - 使用静态地图图片
+  Widget _buildMapSection() {
+    final attractions = _planResult?['attractions'] as List?;
+    final mapConfig = _planResult?['map_config'];
+    
+    // 调试日志
+    print('=== 地图调试信息 ===');
+    print('mapConfig: $mapConfig');
+    print('attractions: $attractions');
+    print('attractions length: ${attractions?.length}');
+    
+    if (attractions == null || attractions.isEmpty) {
+      print('⚠️ 景点列表为空，不显示地图');
+      return const SizedBox.shrink();
+    }
+    
+    // 获取地图中心点
+    double? centerLat;
+    double? centerLng;
+    if (mapConfig != null && mapConfig is Map) {
+      final center = mapConfig['center'];
+      if (center != null && center is Map) {
+        centerLat = _toDouble(center['latitude']);
+        centerLng = _toDouble(center['longitude']);
+      }
+    }
+    
+    // 如果没有中心点，尝试从第一个景点获取
+    if (centerLat == null || centerLng == null) {
+      print('⚠️ 地图配置中心点为空，尝试从景点列表获取');
+      if (attractions.isNotEmpty) {
+        final firstAttr = attractions[0] as Map<String, dynamic>?;
+        if (firstAttr != null) {
+          final location = firstAttr['location'];
+          if (location != null && location is Map) {
+            centerLat = _toDouble(location['latitude']);
+            centerLng = _toDouble(location['longitude']);
+            print('✅ 从第一个景点获取中心点: $centerLat, $centerLng');
+          }
+        }
+      }
+    }
+    
+    print('中心点坐标: lat=$centerLat, lng=$centerLng');
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.place, color: Colors.blue),
+            const SizedBox(width: 8),
+            const Text(
+              '景点地图',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const Spacer(),
+            Text(
+              '共 ${attractions.length} 个景点',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        
+        // 使用高德地图静态图片API
+        if (centerLat != null && centerLng != null) ...[
+          Container(
+            height: 200,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Image.network(
+              _buildStaticMapUrl(centerLat, centerLng, attractions),
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  color: Colors.grey.shade100,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.map, size: 48, color: Colors.grey.shade400),
+                      const SizedBox(height: 8),
+                      Text(
+                        '地图加载失败',
+                        style: TextStyle(color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) return child;
+                return Container(
+                  color: Colors.grey.shade100,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      value: loadingProgress.expectedTotalBytes != null
+                          ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
+                          : null,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        
+        // 景点列表
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: attractions.length,
+            separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade200),
+            itemBuilder: (context, index) {
+              final attrMap = attractions[index] as Map<String, dynamic>? ?? {};
+              final name = attrMap['name']?.toString() ?? '未知景点';
+              final address = attrMap['address']?.toString();
+              final visitTime = attrMap['visit_time']?.toString();
+              
+              // 安全转换 visit_order
+              int displayOrder = index + 1;
+              final visitOrder = attrMap['visit_order'];
+              if (visitOrder is int) {
+                displayOrder = visitOrder;
+              } else if (visitOrder is String) {
+                displayOrder = int.tryParse(visitOrder) ?? (index + 1);
+              }
+              
+              return ListTile(
+                leading: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.blue,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$displayOrder',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                ),
+                title: Text(
+                  name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (address != null && address.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Icons.location_on, size: 14, color: Colors.grey.shade600),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              address,
+                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (visitTime != null && visitTime.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Icons.access_time, size: 14, color: Colors.grey.shade600),
+                          const SizedBox(width: 4),
+                          Text(
+                            visitTime,
+                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+  
+  /// 生成高德地图静态图片URL
+  String _buildStaticMapUrl(double lat, double lng, List attractions) {
+    // 使用高德地图静态图API
+    // 文档: https://lbs.amap.com/api/webservice/guide/api/staticmaps
+    final apiKey = '476f2a1254a75e35740c3551683deddb';
+    
+    // 构建标记点参数 - 每个标记都需要单独的标签
+    List<String> markerList = [];
+    for (int i = 0; i < attractions.length && i < 10; i++) {
+      final attr = attractions[i] as Map<String, dynamic>? ?? {};
+      final location = attr['location'];
+      if (location != null && location is Map) {
+        final attrLng = _toDouble(location['longitude']);
+        final attrLat = _toDouble(location['latitude']);
+        if (attrLng != null && attrLat != null) {
+          // 使用序号作为标记标签: -1 表示小标记, 0xFF0000 是红色
+          markerList.add('mid,0xFF0000,${i + 1}:$attrLng,$attrLat');
+        }
+      }
+    }
+    
+    // 如果没有标记点，就不添加 markers 参数
+    final markersParam = markerList.isNotEmpty ? '&markers=${markerList.join('|')}' : '';
+    
+    // 构建URL
+    final url = 'https://restapi.amap.com/v3/staticmap?'
+        'location=$lng,$lat&'
+        'zoom=13&'
+        'size=600*300&'
+        'scale=2'  // 使用2倍图，更清晰
+        '$markersParam&'
+        'key=$apiKey';
+    
+    print('📍 地图URL: $url');
+    return url;
+  }
+  
+  /// 安全地转换为double
+  double? _toDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+  
+  /// 实时天气展示
+  Widget _buildRealTimeWeather() {
+    final weather = _planResult?['real_time_weather'];
+    if (weather == null) return const SizedBox.shrink();
+    
+    final weatherType = weather['weather_type']?.toString() ?? '';
+    final temperature = weather['temperature']?.toString() ?? '';
+    final humidity = weather['humidity']?.toString() ?? '';
+    final windPower = weather['wind_power']?.toString() ?? '';
+    final reportTime = weather['report_time']?.toString() ?? '';
+    
+    IconData weatherIcon = Icons.wb_sunny;
+    Color weatherColor = Colors.orange;
+    
+    if (weatherType.contains('雨')) {
+      weatherIcon = Icons.umbrella;
+      weatherColor = Colors.blue;
+    } else if (weatherType.contains('云') || weatherType.contains('阴')) {
+      weatherIcon = Icons.cloud;
+      weatherColor = Colors.grey;
+    }
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(weatherIcon, color: weatherColor),
+                const SizedBox(width: 8),
+                const Text(
+                  '实时天气',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                if (reportTime.isNotEmpty)
+                  Text(
+                    reportTime,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildWeatherItem(
+                  Icons.wb_sunny,
+                  weatherType,
+                  weatherColor,
+                ),
+                if (temperature.isNotEmpty)
+                  _buildWeatherItem(
+                    Icons.thermostat,
+                    '${temperature}°C',
+                    Colors.red,
+                  ),
+                if (humidity.isNotEmpty)
+                  _buildWeatherItem(
+                    Icons.water_drop,
+                    '${humidity}%',
+                    Colors.blue,
+                  ),
+                if (windPower.isNotEmpty)
+                  _buildWeatherItem(
+                    Icons.air,
+                    '$windPower级',
+                    Colors.green,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildWeatherItem(IconData icon, String text, Color color) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 28),
+        const SizedBox(height: 4),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: Colors.grey.shade800,
+          ),
+        ),
+      ],
     );
   }
   
@@ -1067,7 +1523,7 @@ class _TravelScreenState extends State<TravelScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue[50],
+                color: Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(recommendation),
@@ -1076,19 +1532,28 @@ class _TravelScreenState extends State<TravelScreen> {
               const SizedBox(height: 12),
               const Divider(),
               const SizedBox(height: 8),
-              ...forecastDays.map((day) {
+              ...forecastDays.asMap().entries.map((entry) {
+                final day = entry.value as Map<String, dynamic>? ?? {};
+                final rainProb = day['rain_probability'];
+                int rainProbInt = 0;
+                if (rainProb is int) {
+                  rainProbInt = rainProb;
+                } else if (rainProb is String) {
+                  rainProbInt = int.tryParse(rainProb) ?? 0;
+                }
+                
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(day['date'] ?? ''),
-                      Text(day['weather_type'] ?? ''),
-                      Text(day['temperature_range'] ?? ''),
+                      Text(day['date']?.toString() ?? ''),
+                      Text(day['weather_type']?.toString() ?? ''),
+                      Text(day['temperature_range']?.toString() ?? ''),
                       Text(
-                        '${day['rain_probability']}%',
+                        '$rainProbInt%',
                         style: TextStyle(
-                          color: (day['rain_probability'] ?? 0) > 50 ? Colors.blue : Colors.grey,
+                          color: rainProbInt > 50 ? Colors.blue : Colors.grey,
                         ),
                       ),
                     ],

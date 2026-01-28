@@ -263,7 +263,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   Text(
                     l10n.scanMenuDesc,
                     style: TextStyle(
-                      color: Colors.grey[600],
+                      color: Colors.grey.shade600,
                       fontSize: 14,
                     ),
                     textAlign: TextAlign.center,
@@ -595,7 +595,7 @@ class _DiningScreenState extends State<DiningScreen> {
         // 过敏警告
         if (warnings.isNotEmpty) ...[
           Card(
-            color: Colors.red[50],
+            color: Colors.red.shade50,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -603,26 +603,30 @@ class _DiningScreenState extends State<DiningScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.warning, color: Colors.red[700]),
+                      Icon(Icons.warning, color: Colors.red.shade700),
                       const SizedBox(width: 8),
                       Text(
                         l10n.allergyWarnings,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.red[700],
+                          color: Colors.red.shade700,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ...warnings.map((warning) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '• ${warning['dish_name']}: 含 ${warning['allergens'].join('、')}',
-                          style: TextStyle(color: Colors.red[700]),
-                        ),
-                      )),
+                  ...warnings.map((warning) {
+                        final warningMap = warning as Map<String, dynamic>? ?? {};
+                        final allergensList = (warningMap['allergens'] as List?)?.map((e) => e.toString()).toList() ?? [];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '• ${warningMap['dish_name']}: 含 ${allergensList.join('、')}',
+                            style: TextStyle(color: Colors.red.shade700),
+                          ),
+                        );
+                      }),
                 ],
               ),
             ),
@@ -699,17 +703,17 @@ class _DiningScreenState extends State<DiningScreen> {
               const SizedBox(height: 4),
               Text(
                 l10n.calories(dish['estimated_calories'].toString()),
-                style: TextStyle(color: Colors.grey[600]),
+                style: TextStyle(color: Colors.grey.shade600),
               ),
             ],
-            if (dish['tags'] != null && (dish['tags'] as List).isNotEmpty) ...[
+            if (dish['tags'] != null && dish['tags'] is List && (dish['tags'] as List).isNotEmpty) ...[
               const SizedBox(height: 8),
               Wrap(
                 spacing: 4,
                 runSpacing: 4,
                 children: (dish['tags'] as List).map((tag) => Chip(
                       label: Text(
-                        tag,
+                        tag.toString(),
                         style: const TextStyle(fontSize: 12),
                       ),
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -788,7 +792,7 @@ class _DiningScreenState extends State<DiningScreen> {
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? Colors.orange : Colors.grey[600],
+                color: isSelected ? Colors.orange : Colors.grey.shade600,
               ),
               textAlign: TextAlign.center,
             ),
@@ -885,14 +889,16 @@ class _DiningScreenState extends State<DiningScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: _learningInsights!.decisionTags.map((tagKey) {
-                      final tag = TagLibrary.tags[tagKey];
+                      // 确保 tagKey 是字符串类型
+                      final tagKeyStr = tagKey.toString();
+                      final tag = TagLibrary.tags[tagKeyStr];
                       if (tag == null) return const SizedBox.shrink();
                       
                       return ActionChip(
                         avatar: Text(tag.icon, style: const TextStyle(fontSize: 16)),
                         label: Text(tag.getName(isZh)),
                         onPressed: () => _showTagExplanation(tag, isZh),
-                        backgroundColor: Colors.orange[50],
+                        backgroundColor: Colors.orange.shade50,
                       );
                     }).toList(),
                   ),
@@ -950,6 +956,8 @@ class _DiningScreenState extends State<DiningScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ..._learningInsights!.reasoningSteps.asMap().entries.map((entry) {
+                  final stepNumber = entry.key + 1;
+                  final stepText = entry.value.toString();
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
@@ -959,14 +967,14 @@ class _DiningScreenState extends State<DiningScreen> {
                           radius: 12,
                           backgroundColor: Colors.orange,
                           child: Text(
-                            '${entry.key + 1}',
+                            '$stepNumber',
                             style: const TextStyle(fontSize: 12, color: Colors.white),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            entry.value,
+                            stepText,
                             style: const TextStyle(fontSize: 14, height: 1.5),
                           ),
                         ),
@@ -1095,7 +1103,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Container(
                   height: 40,
                   width: 1,
-                  color: Colors.grey[300],
+                  color: Colors.grey.shade300,
                 ),
                 _buildCalorieMetric(
                   label: '已摄入',
@@ -1106,7 +1114,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Container(
                   height: 40,
                   width: 1,
-                  color: Colors.grey[300],
+                  color: Colors.grey.shade300,
                 ),
                 _buildCalorieMetric(
                   label: '剩余',
@@ -1121,7 +1129,7 @@ class _DiningScreenState extends State<DiningScreen> {
             const SizedBox(height: 16),
             LinearProgressIndicator(
               value: percentage / 100,
-              backgroundColor: Colors.grey[300],
+              backgroundColor: Colors.grey.shade300,
               color: isOverTarget ? Colors.red : Colors.blue,
               minHeight: 8,
             ),
@@ -1132,7 +1140,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   : '已完成 $percentage%',
               style: TextStyle(
                 fontSize: 12,
-                color: isOverTarget ? Colors.red : Colors.grey[600],
+                color: isOverTarget ? Colors.red : Colors.grey.shade600,
               ),
             ),
           ],
@@ -1154,7 +1162,7 @@ class _DiningScreenState extends State<DiningScreen> {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey[600],
+            color: Colors.grey.shade600,
           ),
         ),
         const SizedBox(height: 4),
@@ -1187,7 +1195,7 @@ class _DiningScreenState extends State<DiningScreen> {
               unit,
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.grey[600],
+                color: Colors.grey.shade600,
               ),
             ),
           ],
@@ -1225,7 +1233,7 @@ class _DiningScreenState extends State<DiningScreen> {
               reason,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[700],
+                color: Colors.grey.shade700,
                 height: 1.5,
               ),
             ),
@@ -1276,7 +1284,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预算', style: TextStyle(color: Colors.grey[600])),
+                    Text('预算', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '¥$budget',
                       style: const TextStyle(
@@ -1289,7 +1297,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预计花费', style: TextStyle(color: Colors.grey[600])),
+                    Text('预计花费', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '¥$estimatedCost',
                       style: TextStyle(
@@ -1303,7 +1311,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('剩余/超出', style: TextStyle(color: Colors.grey[600])),
+                    Text('剩余/超出', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       remaining != null && remaining >= 0 ? '¥$remaining' : '¥${remaining?.abs()}',
                       style: TextStyle(
@@ -1350,7 +1358,10 @@ class _DiningScreenState extends State<DiningScreen> {
     final remaining = summary['remaining'] as int?;
     final withinTarget = summary['within_target'] as bool? ?? true;
     final percentage = summary['percentage'] as int? ?? 0;
-    final items = summary['items'] as List<dynamic>? ?? [];
+    // 安全地转换 items 为 List
+    final List<dynamic> items = (summary['items'] is List) 
+        ? summary['items'] as List 
+        : [];
     
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1383,7 +1394,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('目标', style: TextStyle(color: Colors.grey[600])),
+                    Text('目标', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '$target kcal',
                       style: const TextStyle(
@@ -1396,7 +1407,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预计摄入', style: TextStyle(color: Colors.grey[600])),
+                    Text('预计摄入', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '$estimatedTotal kcal',
                       style: TextStyle(
@@ -1410,7 +1421,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('剩余', style: TextStyle(color: Colors.grey[600])),
+                    Text('剩余', style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       remaining != null && remaining >= 0 ? '$remaining kcal' : '${remaining?.abs()} kcal',
                       style: TextStyle(
@@ -1426,7 +1437,7 @@ class _DiningScreenState extends State<DiningScreen> {
             const SizedBox(height: 12),
             LinearProgressIndicator(
               value: percentage / 100,
-              backgroundColor: Colors.grey[200],
+              backgroundColor: Colors.grey.shade200,
               color: withinTarget ? Colors.blue : Colors.orange,
               minHeight: 8,
             ),
@@ -1435,7 +1446,7 @@ class _DiningScreenState extends State<DiningScreen> {
               '已达目标的 $percentage%',
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey[600],
+                color: Colors.grey.shade600,
               ),
             ),
             if (items.isNotEmpty) ...[
@@ -1451,29 +1462,50 @@ class _DiningScreenState extends State<DiningScreen> {
               ),
               const SizedBox(height: 8),
               ...items.map((item) {
-                final name = item['name'] as String?;
-                final calories = item['calories'] as int?;
-                final caloriesPer100g = item['calories_per_100g'] as int?;
+                final itemMap = item as Map<String, dynamic>? ?? {};
+                final name = itemMap['name']?.toString() ?? '';
+                
+                // 安全地转换 calories 为 int
+                int? calories;
+                final caloriesValue = itemMap['calories'];
+                if (caloriesValue is int) {
+                  calories = caloriesValue;
+                } else if (caloriesValue is double) {
+                  calories = caloriesValue.toInt();
+                } else if (caloriesValue is String) {
+                  calories = int.tryParse(caloriesValue);
+                }
+                
+                // 安全地转换 calories_per_100g 为 int
+                int? caloriesPer100g;
+                final caloricsPer100gValue = itemMap['calories_per_100g'];
+                if (caloricsPer100gValue is int) {
+                  caloriesPer100g = caloricsPer100gValue;
+                } else if (caloricsPer100gValue is double) {
+                  caloriesPer100g = caloricsPer100gValue.toInt();
+                } else if (caloricsPer100gValue is String) {
+                  caloriesPer100g = int.tryParse(caloricsPer100gValue);
+                }
                 
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(child: Text(name ?? '')),
+                      Expanded(child: Text(name)),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '$calories kcal',
+                            '${calories ?? 0} kcal',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           if (caloriesPer100g != null)
                             Text(
-                              '${caloriesPer100g} kcal/100g',
+                              '$caloriesPer100g kcal/100g',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey[600],
+                                color: Colors.grey.shade600,
                               ),
                             ),
                         ],

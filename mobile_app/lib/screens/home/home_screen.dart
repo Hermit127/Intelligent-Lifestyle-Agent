@@ -336,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.grey[600],
+                        color: Colors.grey.shade600,
                         fontSize: 14,
                       ),
                     ),

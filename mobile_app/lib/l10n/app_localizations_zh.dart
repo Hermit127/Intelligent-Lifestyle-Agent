@@ -41,6 +41,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coreFunctions => '核心功能';
 
   @override
+  String get quickTools => '快速工具';
+
+  @override
   String get intelligentDining => '智能餐饮助手';
 
   @override

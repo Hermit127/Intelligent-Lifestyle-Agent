@@ -190,11 +190,11 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                         ),
                         Text(
                           '基础代谢: ${_profileData!['bmr']} kcal/天',
-                          style: TextStyle(color: Colors.grey[700]),
+                          style: TextStyle(color: Colors.grey.shade700),
                         ),
                         Text(
                           '总日消耗: ${_profileData!['tdee']} kcal/天',
-                          style: TextStyle(color: Colors.grey[700]),
+                          style: TextStyle(color: Colors.grey.shade700),
                         ),
                       ],
                     ),

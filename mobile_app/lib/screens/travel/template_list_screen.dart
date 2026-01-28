@@ -63,16 +63,16 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.bookmark_border, size: 80, color: Colors.grey[400]),
+          Icon(Icons.bookmark_border, size: 80, color: Colors.grey.shade400),
           const SizedBox(height: 16),
           Text(
             isZh ? '暂无保存的模板' : 'No templates saved',
-            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+            style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 8),
           Text(
             isZh ? '在旅游规划结果页面点击"收藏为模板"' : 'Save templates from travel plans',
-            style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+            style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
           ),
         ],
       ),
@@ -127,21 +127,23 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
               const SizedBox(height: 8),
               Text(
                 template.planSummary,
-                style: TextStyle(color: Colors.grey[700]),
+                style: TextStyle(color: Colors.grey.shade700),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.access_time, size: 14, color: Colors.grey[600]),
+                  Icon(Icons.access_time, size: 14, color: Colors.grey.shade600),
                   const SizedBox(width: 4),
                   Text(
                     isZh ? '使用 ${template.useCount} 次' : 'Used ${template.useCount} times',
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                   const Spacer(),
                   if (template.decisionTags.isNotEmpty) ...[
                     ...template.decisionTags.take(3).map((tagKey) {
-                      final tag = TagLibrary.tags[tagKey];
+                      // 确保 tagKey 是字符串类型
+                      final tagKeyStr = tagKey.toString();
+                      final tag = TagLibrary.tags[tagKeyStr];
                       if (tag == null) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(left: 4),

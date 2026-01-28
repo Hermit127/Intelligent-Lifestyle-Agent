@@ -125,11 +125,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.email_outlined, size: 16, color: Colors.grey[600]),
+                          Icon(Icons.email_outlined, size: 16, color: Colors.grey.shade600),
                           const SizedBox(width: 4),
                           Text(
                             profile!.email!,
-                            style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                            style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
                           ),
                         ],
                       ),
@@ -155,6 +155,24 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
               Card(
                 child: Column(
                   children: [
+                    ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.history, color: Colors.blue),
+                      ),
+                      title: const Text(
+                        '旅游规划历史',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      subtitle: const Text('查看以往的旅游规划记录'),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () => context.push('/travel/history'),
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
@@ -322,7 +340,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                     child: Center(
                       child: Text(
                         l10n.noRecords,
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(color: Colors.grey.shade600),
                       ),
                     ),
                   ),
@@ -360,7 +378,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                               AppLocalizations.of(context)!.balance(record.balanceAfter),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey[600],
+                                color: Colors.grey.shade600,
                               ),
                             ),
                           ],

@@ -14,8 +14,8 @@ class ApiService {
   ApiService._internal() {
     _dio = Dio(BaseOptions(
       baseUrl: ApiConstants.baseUrl,
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 30),
+      connectTimeout: const Duration(seconds: 300),  // 增加到300秒（5分钟）
+      receiveTimeout: const Duration(seconds: 300),  // 增加到300秒（5分钟）
       headers: {
         'Content-Type': 'application/json',
       },
@@ -306,6 +306,16 @@ class ApiService {
       return response.data;
     } catch (e) {
       debugPrint('获取旅游历史失败: $e');
+      return null;
+    }
+  }
+  
+  Future<Map<String, dynamic>?> getTravelPlanDetail({required int planId}) async {
+    try {
+      final response = await _dio.get('/api/v1/travel/$planId');
+      return response.data;
+    } catch (e) {
+      debugPrint('获取旅游规划详情失败: $e');
       return null;
     }
   }

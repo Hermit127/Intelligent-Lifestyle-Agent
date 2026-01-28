@@ -41,6 +41,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coreFunctions => 'Core Features';
 
   @override
+  String get quickTools => 'Quick Tools';
+
+  @override
   String get intelligentDining => 'Intelligent Dining';
 
   @override
