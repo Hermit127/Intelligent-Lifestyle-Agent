@@ -4,8 +4,13 @@ import base64
 import hashlib
 import json
 import time
+import hmac
+import datetime
 from typing import Any
+import threading
+import queue
 
+import websocket
 import requests
 
 from .base import SpeechToTextClient, SttResult
@@ -14,94 +19,240 @@ from .config import xf_settings
 
 class XunFeiSttClient(SpeechToTextClient):
     """
-    科大讯飞 WebAPI 语音听写（短语音）客户端。
-
-    注意：
-      - 这里按官方 WebAPI v1 /iat 的典型用法实现，具体字段以你控制台文档为准。
-      - 建议音频使用 16k 采样、16bit、单声道 PCM（raw）或 wav。
+    科大讯飞 WebSocket 语音听写（流式版）客户端。
+    使用官方 WebSocket API：wss://iat.cn-huabei-1.xf-yun.com/v1
     """
-
-    IAT_URL = "http://api.xfyun.cn/v1/service/v1/iat"
-
+    
+    # WebSocket URL
+    WS_URL = "wss://iat.cn-huabei-1.xf-yun.com/v1"
+    
     def __init__(self) -> None:
         self._app_id = xf_settings.app_id
         self._api_key = xf_settings.api_key
-        self._engine_type = xf_settings.engine_type
-        self._aue = xf_settings.aue
+        
+        # 注意：根据文档，这里需要 API Secret，但我们只有 API Key
+        # 假设 xf_settings 提供了 api_secret
+        self._api_secret = getattr(xf_settings, 'api_secret', self._api_key)
+        
+        print(f"初始化讯飞 WebSocket 客户端: app_id={self._app_id[:8]}...")
 
-    def _build_headers(self) -> dict[str, str]:
-        # 按照讯飞 WebAPI 协议构造 X-CurTime / X-Param / X-CheckSum 等头
-        cur_time = str(int(time.time()))
-        param_obj = {
-            "engine_type": self._engine_type,
-            "aue": self._aue,
-        }
-        param_json = json.dumps(param_obj, separators=(",", ":"))
-        param_base64 = base64.b64encode(param_json.encode("utf-8")).decode("utf-8")
-
-        m = hashlib.md5()
-        m.update((self._api_key + cur_time + param_base64).encode("utf-8"))
-        checksum = m.hexdigest()
-
-        return {
-            "X-Appid": self._app_id,
-            "X-CurTime": cur_time,
-            "X-Param": param_base64,
-            "X-CheckSum": checksum,
-            "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-        }
+    def _generate_auth_url(self) -> str:
+        """生成带鉴权参数的 WebSocket URL"""
+        # 获取当前时间（RFC1123格式，GMT时区）
+        date = datetime.datetime.now(datetime.timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
+        
+        # 主机名
+        host = "iat.cn-huabei-1.xf-yun.com"
+        
+        # 构建签名原始字符串
+        signature_origin = f"host: {host}\ndate: {date}\nGET /v1 HTTP/1.1"
+        
+        # 使用 HMAC-SHA256 计算签名
+        signature_sha = hmac.new(
+            self._api_secret.encode('utf-8'),
+            signature_origin.encode('utf-8'),
+            digestmod=hashlib.sha256
+        ).digest()
+        
+        signature = base64.b64encode(signature_sha).decode('utf-8')
+        
+        # 构建 authorization 原始字符串
+        authorization_origin = f'api_key="{self._api_key}", algorithm="hmac-sha256", headers="host date request-line", signature="{signature}"'
+        
+        # Base64 编码 authorization
+        authorization = base64.b64encode(authorization_origin.encode('utf-8')).decode('utf-8')
+        
+        # URL 编码参数
+        import urllib.parse
+        auth_url = f"wss://iat.cn-huabei-1.xf-yun.com/v1?authorization={urllib.parse.quote(authorization)}&date={urllib.parse.quote(date)}&host={host}"
+        
+        print(f"生成鉴权URL: {auth_url[:100]}...")
+        return auth_url
 
     def transcribe(self, audio_bytes: bytes) -> SttResult:
-        # 音频按 WebAPI 要求 base64 后放入 audio 字段
-        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
-        data = {"audio": audio_b64}
+        """使用 WebSocket 进行语音转文字"""
+        
+        # 生成鉴权 URL
+        auth_url = self._generate_auth_url()
+        
+        # 用于存储结果的队列
+        result_queue = queue.Queue()
+        full_text = []
+        is_final = False
+        
+        def on_message(ws, message):
+            """收到消息时的回调函数"""
+            nonlocal full_text, is_final
+            
+            try:
+                data = json.loads(message)
+                print(f"收到消息: {json.dumps(data, indent=2, ensure_ascii=False)}")
+                
+                # 检查状态码
+                code = data.get("code")
+                if code != 0:
+                    error_msg = data.get("message", "未知错误")
+                    result_queue.put(("error", f"讯飞错误: code={code}, message={error_msg}"))
+                    ws.close()
+                    return
+                
+                # 解析结果
+                data_field = data.get("data", {})
+                status = data_field.get("status", 0)
+                
+                if "result" in data_field:
+                    result_data = data_field["result"]
+                    
+                    if isinstance(result_data, dict):
+                        # 解析结构化结果
+                        words = []
+                        for ws_item in result_data.get("ws", []):
+                            for cw in ws_item.get("cw", []):
+                                w = cw.get("w", "")
+                                if w:
+                                    words.append(w)
+                        text = "".join(words)
+                        
+                        if text:
+                            full_text.append(text)
+                            print(f"识别到文本: {text}")
+                    
+                    elif isinstance(result_data, str):
+                        text = result_data
+                        if text:
+                            full_text.append(text)
+                            print(f"识别到文本: {text}")
+                
+                # 检查是否结束
+                if status == 2:
+                    is_final = True
+                    result_queue.put(("success", "".join(full_text)))
+                    ws.close()
+                    
+            except Exception as e:
+                result_queue.put(("error", f"解析消息失败: {e}"))
+                ws.close()
 
-        headers = self._build_headers()
-        resp = requests.post(self.IAT_URL, headers=headers, data=data, timeout=30)
-        resp.raise_for_status()
+        def on_error(ws, error):
+            """发生错误时的回调函数"""
+            print(f"WebSocket 错误: {error}")
+            result_queue.put(("error", f"WebSocket 错误: {error}"))
 
-        payload: dict[str, Any] = resp.json()
-        code = str(payload.get("code"))
-        if code != "0":
-            # 讯飞一般 code != 0 表示失败，desc 为错误说明
-            raise RuntimeError(f"XunFei STT error: code={code}, desc={payload.get('desc')}")
+        def on_close(ws, close_status_code, close_msg):
+            """连接关闭时的回调函数"""
+            print(f"WebSocket 连接关闭: code={close_status_code}, msg={close_msg}")
+            if not is_final and not result_queue.empty():
+                result_queue.put(("error", "连接意外关闭"))
 
-        # 不同套餐/版本 data 结构可能不同，这里做一个保守的提取：
-        data_field = payload.get("data")
-        text = ""
-        if isinstance(data_field, dict) and "result" in data_field:
-            # 有的版本会返回 json 字符串，需要再解析一次
-            result = data_field["result"]
-            if isinstance(result, str):
-                try:
-                    result_obj = json.loads(result)
-                except json.JSONDecodeError:
-                    text = result
-                else:
-                    # 典型结构：ws -> cw -> w
-                    words: list[str] = []
-                    for ws in result_obj.get("ws", []):
-                        for cw in ws.get("cw", []):
-                            w = cw.get("w")
-                            if w:
-                                words.append(w)
-                    text = "".join(words)
-            elif isinstance(result, dict):
-                words = []
-                for ws in result.get("ws", []):
-                    for cw in ws.get("cw", []):
-                        w = cw.get("w")
-                        if w:
-                            words.append(w)
-                text = "".join(words)
-        elif isinstance(data_field, str):
-            text = data_field
+        def on_open(ws):
+            """连接打开时的回调函数"""
+            print("WebSocket 连接已打开，准备发送音频数据...")
+    
+            # 发送开始帧 - 使用官方推荐的格式
+            start_frame = {
+                "common": {
+                    "app_id": app_id
+                },
+                "business": {
+                    "language": "zh_cn",
+                    "domain": "iat",
+                    "accent": "mandarin",
+                    "sample_rate": 16000,
+                    "vad_eos": 2000,
+                    "dwa": "wpgs",  # 动态修正
+                    "ptt": 1,  # 标点符号
+                    "rlang": "zh-cn"  # 结果语言
+                },
+                "data": {
+                    "status": 0,  # 0:开始
+                    "format": "audio/L16;rate=16000",
+                    "encoding": "raw",
+                    "audio": ""
+                }
+            }
+    
+            ws.send(json.dumps(start_frame))
+            print("已发送开始帧")
+            
+            # 分片发送音频数据（每1280字节一个分片）
+            chunk_size = 1280  # 40ms的数据（16000*2*0.04=1280）
+            
+            # 将音频数据分片
+            for i in range(0, len(audio_bytes), chunk_size):
+                chunk = audio_bytes[i:i + chunk_size]
+                audio_b64 = base64.b64encode(chunk).decode('utf-8')
+                
+                data_frame = {
+                    "data": {
+                        "status": 1,  # 1:继续
+                        "format": "audio/L16;rate=16000",
+                        "encoding": "raw",
+                        "audio": audio_b64
+                    }
+                }
+                
+                ws.send(json.dumps(data_frame))
+                print(f"已发送音频分片 {i//chunk_size + 1}, 大小: {len(chunk)} 字节")
+                
+                # 稍微延迟一下，避免发送过快
+                time.sleep(0.02)
+            
+            # 发送结束帧
+            end_frame = {
+                "data": {
+                    "status": 2,  # 2:结束
+                    "format": "audio/L16;rate=16000",
+                    "encoding": "raw",
+                    "audio": ""
+                }
+            }
+            
+            ws.send(json.dumps(end_frame))
+            print("已发送结束帧")
 
-        return SttResult(text=text, provider="xunfei", raw=payload)
-
+        # 创建 WebSocket 连接
+        print(f"正在连接 WebSocket: {auth_url}")
+        
+        # 设置 WebSocket
+        ws = websocket.WebSocketApp(
+            auth_url,
+            on_open=on_open,
+            on_message=on_message,
+            on_error=on_error,
+            on_close=on_close
+        )
+        
+        # 在后台线程中运行 WebSocket
+        wst = threading.Thread(target=ws.run_forever)
+        wst.daemon = True
+        wst.start()
+        
+        print("等待识别结果...")
+        
+        # 等待结果（最多30秒）
+        try:
+            result_type, result_data = result_queue.get(timeout=30)
+            
+            if result_type == "success":
+                print(f"识别完成，总文本: {result_data}")
+                return SttResult(
+                    text=result_data,
+                    provider="xunfei",
+                    raw={"text": result_data}
+                )
+            else:
+                raise RuntimeError(result_data)
+                
+        except queue.Empty:
+            ws.close()
+            raise RuntimeError("识别超时（30秒）")
+            
+        finally:
+            # 确保 WebSocket 关闭
+            try:
+                ws.close()
+            except:
+                pass
 
 def get_default_client() -> SpeechToTextClient:
-    """对外暴露的默认客户端工厂，方便在业务层统一调用。"""
-
     return XunFeiSttClient()
-

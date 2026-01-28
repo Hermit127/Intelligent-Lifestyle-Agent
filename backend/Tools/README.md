@@ -20,4 +20,5 @@ Tools/
 ├── .env
 ├── .gitignore
 ├── README.md
+├── test_STT.py
 ```
