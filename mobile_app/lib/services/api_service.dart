@@ -212,6 +212,7 @@ class ApiService {
     String? destination,
     DateTime? startDate,
     DateTime? endDate,
+    int? days,  // 新增：旅游天数
     List<String>? preferences,
     bool learningMode = false,
     String planType = "auto",  // auto/sunny/rainy/both
@@ -226,6 +227,7 @@ class ApiService {
           if (destination != null) 'destination': destination,
           if (startDate != null) 'start_date': startDate.toIso8601String().split('T')[0],
           if (endDate != null) 'end_date': endDate.toIso8601String().split('T')[0],
+          if (days != null) 'days': days,  // 新增旅游天数
           if (preferences != null && preferences.isNotEmpty) 'preferences': preferences,
           'plan_type': planType,
           'attraction_mode': attractionMode,  // 新增景点推荐模式

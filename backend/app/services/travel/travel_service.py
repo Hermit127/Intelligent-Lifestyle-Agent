@@ -36,6 +36,7 @@ class TravelService:
         destination: Optional[str] = None,
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
+        days: Optional[int] = None,  # 新增:旅游天数参数
         preferences: Optional[List[str]] = None,
         learning_mode: bool = False,
         plan_type: str = "auto",
@@ -50,6 +51,7 @@ class TravelService:
             destination: 目的地
             start_date: 开始日期
             end_date: 结束日期
+            days: 旅游天数(优先级最高)
             preferences: 偏好标签
 
         Returns:
@@ -62,12 +64,29 @@ class TravelService:
         if not destination and user_input:
             destination = await self._extract_destination(user_input)
 
-        # 如果没有日期，默认周末
+        # 智能提取旅游天数
+        if not days and user_input:
+            days = self._extract_days_from_input(user_input)
+            print(f"📅 从输入中提取天数: {days}天")
+        
+        # 如果还是没有天数，默认2天
+        if not days:
+            days = 2
+            
+        # 计算开始和结束日期
         if not start_date:
             today = date.today()
+            # 默认从下周六开始
             days_until_saturday = (5 - today.weekday()) % 7
+            if days_until_saturday == 0:
+                days_until_saturday = 7  # 如果今天是周六,则从下周六开始
             start_date = today + timedelta(days=days_until_saturday)
-            end_date = start_date + timedelta(days=1)
+            end_date = start_date + timedelta(days=days - 1)
+        elif not end_date:
+            # 如果只提供了开始日期,根据天数计算结束日期
+            end_date = start_date + timedelta(days=days - 1)
+        
+        print(f"📅 规划日期: {start_date} 至 {end_date} (共{days}天)")
 
         # Step 1: 获取城市信息和实时天气
         city_info = None
@@ -311,6 +330,57 @@ class TravelService:
         
         return result
 
+    def _extract_days_from_input(self, user_input: str) -> int:
+        """
+        从用户输入中智能提取旅游天数
+        
+        Examples:
+            "去北京玩3天" -> 3
+            "五日游" -> 5
+            "周末两天" -> 2
+            "一周" -> 7
+        """
+        import re
+        
+        # 移除空格
+        text = user_input.replace(" ", "")
+        
+        # 匹配模式: 数字+天
+        patterns = [
+            r'(\d+)[天日]',  # 3天, 5日
+            r'([一二三四五六七八九十]+)[天日]',  # 三天, 五日
+            r'(\d+)day',  # 3day
+        ]
+        
+        for pattern in patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                day_str = match.group(1)
+                # 转换中文数字
+                chinese_nums = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, 
+                              '六': 6, '七': 7, '八': 8, '九': 9, '十': 10}
+                if day_str in chinese_nums:
+                    return chinese_nums[day_str]
+                try:
+                    return int(day_str)
+                except ValueError:
+                    pass
+        
+        # 特殊关键词匹配
+        if '周末' in text or '两天' in text:
+            return 2
+        if '三日游' in text or '3日游' in text:
+            return 3
+        if '四日游' in text or '4日游' in text:
+            return 4
+        if '五日游' in text or '5日游' in text:
+            return 5
+        if '一周' in text or '七天' in text:
+            return 7
+        
+        # 默认返回2天
+        return 2
+    
     async def _extract_destination(self, user_input: str) -> str:
         """
 从用户输入中提取目的地

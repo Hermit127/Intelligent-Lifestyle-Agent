@@ -60,6 +60,7 @@ async def create_travel_plan(
             destination=request.destination,
             start_date=request.start_date,
             end_date=request.end_date,
+            days=request.days,  # 新增:旅游天数
             preferences=request.preferences,
             learning_mode=learning_mode,
             plan_type=request.plan_type or "auto",

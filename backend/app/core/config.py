@@ -42,8 +42,8 @@ class Settings(BaseSettings):
 
     # ===== Dev / Agile Testing（绕过数据库） =====
     # 仅建议在本地开发环境使用：让部分接口不访问数据库，改用内存状态。
-    DEV_BYPASS_DB: bool = False
-    DEV_TOKEN_BALANCE: int = 500
+    DEV_BYPASS_DB: bool = False  # 关闭开发模式,连接数据库
+    DEV_TOKEN_BALANCE: int = 10000  # 增加token余额
     # JSON 字符串：例如 ["花生","牛奶"]
     DEV_USER_ALLERGIES_JSON: str = "[]"
     # JSON 字符串：例如 ["少油","少盐","控糖"]

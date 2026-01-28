@@ -140,6 +140,7 @@ class TravelPlanRequest(BaseModel):
     destination: Optional[str] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
+    days: Optional[int] = None  # 旅游天数(优先级高于日期计算)
     preferences: Optional[List[str]] = None  # 亲子游、美食、文化等
     plan_type: Optional[str] = "auto"  # auto/sunny/rainy/both
     # 新增景点推荐模式

@@ -443,6 +443,9 @@ class AMapService:
             )
             
             if route:
+                # 智能推荐交通方式
+                transport_mode = self._recommend_transport(route["distance"], route["duration"])
+                
                 routes.append({
                     "from_index": i,
                     "to_index": i + 1,
@@ -450,7 +453,8 @@ class AMapService:
                     "to_name": attraction["name"],
                     "distance": route["distance"],
                     "duration": route["duration"],
-                    "polyline": route["polyline"]
+                    "polyline": route["polyline"],
+                    "transport_mode": transport_mode  # 新增:推荐交通方式
                 })
                 
                 total_distance += route["distance"]
@@ -464,3 +468,59 @@ class AMapService:
             "total_duration": total_duration,
             "attraction_order": [attr["name"] for attr in attractions]
         }
+    
+    def _recommend_transport(self, distance: int, duration: int) -> Dict[str, str]:
+        """
+        根据距离和时间智能推荐交通方式
+        
+        Args:
+            distance: 距离(米)
+            duration: 时间(秒)
+            
+        Returns:
+            交通方式信息字典
+        """
+        km = distance / 1000.0
+        
+        # 根据距离智能推荐
+        if km <= 0.5:
+            # 500米以内:步行
+            return {
+                "mode": "walk",
+                "icon": "🚶",
+                "name": "步行",
+                "description": f"约{int(duration/60)}分钟"
+            }
+        elif km <= 1.5:
+            # 0.5-1.5公里:步行或共享单车
+            return {
+                "mode": "bike",
+                "icon": "🚴",
+                "name": "骑行",
+                "description": f"建议骑行或步行,约{int(duration/60)}分钟"
+            }
+        elif km <= 3.0:
+            # 1.5-3公里:地铁或公交优先
+            return {
+                "mode": "transit",
+                "icon": "🚇",
+                "name": "地铁/公交",
+                "description": f"约{int(duration/60)}分钟"
+            }
+        elif km <= 8.0:
+            # 3-8公里:地铁或打车
+            return {
+                "mode": "taxi",
+                "icon": "🚕",
+                "name": "打车",
+                "description": f"约{int(duration/60)}分钟,预计{int(km * 2.5)}元"
+            }
+        else:
+            # 8公里以上:打车或地铁
+            return {
+                "mode": "taxi",
+                "icon": "🚕",
+                "name": "打车/地铁",
+                "description": f"约{int(duration/60)}分钟,打车预计{int(km * 2.5)}元"
+            }
+

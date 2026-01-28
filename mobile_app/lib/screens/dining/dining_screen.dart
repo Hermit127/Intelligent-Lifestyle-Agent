@@ -23,10 +23,20 @@ class _DiningScreenState extends State<DiningScreen> {
   final ImagePicker _picker = ImagePicker();
   final _budgetController = TextEditingController();
   final _caloriesController = TextEditingController();
+  final _healthPreferenceController = TextEditingController(); // 新增:健康偏好输入
+  final _dailyStatusController = TextEditingController(); // 新增:当天状态输入
+  final _manualDishesController = TextEditingController(); // 新增:手动输入菜品
   File? _imageFile;
   bool _isAnalyzing = false;
   Map<String, dynamic>? _result;
   LearningInsights? _learningInsights;
+  
+  // 新增:选中的菜品(用于计算卡路里)
+  final Set<String> _selectedDishes = {};
+  bool _isAddingToCalories = false;
+  
+  // 输入模式: 'image' 或 'manual'
+  String _inputMode = 'image';
   
   // 使用英文作为内部值，这样不受语言切换影响
   final List<String> _tagKeys = [
@@ -86,6 +96,9 @@ class _DiningScreenState extends State<DiningScreen> {
   void dispose() {
     _budgetController.dispose();
     _caloriesController.dispose();
+    _healthPreferenceController.dispose();
+    _dailyStatusController.dispose();
+    _manualDishesController.dispose();
     super.dispose();
   }
   
@@ -116,9 +129,18 @@ class _DiningScreenState extends State<DiningScreen> {
   
   Future<void> _analyzeMenu() async {
     final l10n = AppLocalizations.of(context)!;
-    if (_imageFile == null) {
+    
+    // 检查输入
+    if (_inputMode == 'image' && _imageFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.selectMenuImage)),
+      );
+      return;
+    }
+    
+    if (_inputMode == 'manual' && _manualDishesController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请输入菜品名称')),
       );
       return;
     }
@@ -128,9 +150,18 @@ class _DiningScreenState extends State<DiningScreen> {
     });
     
     try {
-      // 读取图片并转换为 Base64
-      final bytes = await _imageFile!.readAsBytes();
-      final base64Image = base64Encode(bytes);
+      String base64Image = '';
+      
+      // 如果是图片模式,读取图片
+      if (_inputMode == 'image' && _imageFile != null) {
+        final bytes = await _imageFile!.readAsBytes();
+        base64Image = base64Encode(bytes);
+      } else if (_inputMode == 'manual') {
+        // 手动输入模式:构造一个文本"图片"
+        // 将菜品列表转换为模拟的菜单文本
+        final dishes = _manualDishesController.text.trim();
+        base64Image = base64Encode(utf8.encode('手动输入菜品:\n$dishes'));
+      }
       
       // 解析预算和卡路里
       int? budget;
@@ -144,16 +175,38 @@ class _DiningScreenState extends State<DiningScreen> {
         targetCals = int.tryParse(_caloriesController.text.trim());
       }
       
+      // 解析健康偏好和当天状态
+      List<String>? healthPreferences;
+      List<String>? dailyStatusList;
+      
+      if (_healthPreferenceController.text.trim().isNotEmpty) {
+        healthPreferences = _healthPreferenceController.text
+            .trim()
+            .split(RegExp(r'[,，、]'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      
+      if (_dailyStatusController.text.trim().isNotEmpty) {
+        dailyStatusList = _dailyStatusController.text
+            .trim()
+            .split(RegExp(r'[,，、]'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      
       // 调用 API
       final apiService = ApiService();
       final learningMode = context.read<LearningModeProvider>().isLearningMode;
       
       final result = await apiService.recognizeMenu(
         imageBase64: base64Image,
-        userTags: _selectedTags.isNotEmpty ? _selectedTags.toList() : null,
+        userTags: healthPreferences,  // 使用输入框的数据
         learningMode: learningMode,
         recommendationMode: _recommendationMode,
-        dailyStatus: _dailyStatus.isNotEmpty ? _dailyStatus.toList() : null,
+        dailyStatus: dailyStatusList,  // 使用输入框的数据
         mealBudget: budget,
         targetCalories: targetCals,
       );
@@ -273,36 +326,170 @@ class _DiningScreenState extends State<DiningScreen> {
             ),
             const SizedBox(height: 16),
             
-            // 健康标签选择
-            Text(
-              l10n.selectHealthPreferences,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+            // 输入模式选择
+            Card(
+              color: Colors.blue.shade50,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.input, size: 20, color: Colors.blue),
+                        SizedBox(width: 8),
+                        Text(
+                          '输入方式',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.camera_alt, size: 18),
+                                SizedBox(width: 4),
+                                Text('拍照识别'),
+                              ],
+                            ),
+                            selected: _inputMode == 'image',
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() {
+                                  _inputMode = 'image';
+                                  _result = null;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.edit, size: 18),
+                                SizedBox(width: 4),
+                                Text('手动输入'),
+                              ],
+                            ),
+                            selected: _inputMode == 'manual',
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() {
+                                  _inputMode = 'manual';
+                                  _imageFile = null;
+                                  _result = null;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _tagKeys.map((key) {
-                final isSelected = _selectedTags.contains(key);
-                return FilterChip(
-                  label: Text(_getHealthTagLabel(l10n, key)),
-                  selected: isSelected,
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        _selectedTags.add(key);
-                      } else {
-                        _selectedTags.remove(key);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
+            const SizedBox(height: 12),
+            
+            // 手动输入菜品 (仅在manual模式显示)
+            if (_inputMode == 'manual') ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.restaurant, size: 20),
+                          SizedBox(width: 8),
+                          Text(
+                            '输入菜品',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _manualDishesController,
+                        maxLines: 4,
+                        decoration: InputDecoration(
+                          hintText: '例如：\n宫保鸡丁\n清蒸鲈鱼\n西红柿炒蛋\n米饭',
+                          hintStyle: TextStyle(color: Colors.grey.shade500),
+                          border: const OutlineInputBorder(),
+                          contentPadding: const EdgeInsets.all(12),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '💡 提示：每行输入一个菜品名称',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            
+            // 健康偏好输入 (替换原来的选择)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.selectHealthPreferences + ' (可选)',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _healthPreferenceController,
+                      decoration: InputDecoration(
+                        hintText: '例如：少油少盐、控糖、高蛋白、素食',
+                        hintStyle: TextStyle(color: Colors.grey.shade500),
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.all(12),
+                        prefixIcon: const Icon(Icons.favorite),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _buildExampleChip('少油少盐', _healthPreferenceController),
+                        _buildExampleChip('控糖', _healthPreferenceController),
+                        _buildExampleChip('低脂', _healthPreferenceController),
+                        _buildExampleChip('高蛋白', _healthPreferenceController),
+                        _buildExampleChip('素食', _healthPreferenceController),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             
             // 推荐模式选择
             Card(
@@ -382,26 +569,27 @@ class _DiningScreenState extends State<DiningScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    TextField(
+                      controller: _dailyStatusController,
+                      decoration: InputDecoration(
+                        hintText: '例如：训练日、熬夜、工作繁忙',
+                        hintStyle: TextStyle(color: Colors.grey.shade500),
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.all(12),
+                        prefixIcon: const Icon(Icons.mood),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
-                      children: _availableStatus.map((status) {
-                        final isSelected = _dailyStatus.contains(status);
-                        return FilterChip(
-                          label: Text(status),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _dailyStatus.add(status);
-                              } else {
-                                _dailyStatus.remove(status);
-                              }
-                            });
-                          },
-                          selectedColor: Colors.blue.withOpacity(0.2),
-                        );
-                      }).toList(),
+                      children: [
+                        _buildExampleChip('生病', _dailyStatusController),
+                        _buildExampleChip('训练日', _dailyStatusController),
+                        _buildExampleChip('聚餐', _dailyStatusController),
+                        _buildExampleChip('熬夜', _dailyStatusController),
+                        _buildExampleChip('考试', _dailyStatusController),
+                        _buildExampleChip('工作繁忙', _dailyStatusController),
+                      ],
                     ),
                   ],
                 ),
@@ -658,72 +846,327 @@ class _DiningScreenState extends State<DiningScreen> {
         ),
         const SizedBox(height: 8),
         ...dishes.map((dish) => _buildDishCard(dish)),
+        
+        // 添加到今日卡路里按钮
+        if (_selectedDishes.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _buildAddToCaloriesButton(),
+        ],
       ],
     );
   }
   
-  Widget _buildDishCard(Map<String, dynamic> dish, {bool isRecommended = false}) {
-    final l10n = AppLocalizations.of(context)!;
+  /// 构建"添加到今日卡路里"按钮
+  Widget _buildAddToCaloriesButton() {
+    final totalCalories = _calculateSelectedCalories();
+    
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      color: Colors.orange.shade50,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    dish['name'] ?? l10n.unknownDish,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                if (isRecommended)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      l10n.recommended,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '已选择菜品',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_selectedDishes.length} 道菜',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text(
+                      '总卡路里',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Icons.local_fire_department, 
+                          color: Colors.orange.shade700,
+                          size: 24,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$totalCalories',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.orange.shade700,
+                          ),
+                        ),
+                        Text(
+                          ' 卡',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.orange.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ],
             ),
-            if (dish['estimated_calories'] != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                l10n.calories(dish['estimated_calories'].toString()),
-                style: TextStyle(color: Colors.grey.shade600),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _isAddingToCalories ? null : _addToTodayCalories,
+                icon: _isAddingToCalories
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_circle),
+                label: Text(_isAddingToCalories ? '添加中...' : '添加到今日卡路里'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
               ),
-            ],
-            if (dish['tags'] != null && dish['tags'] is List && (dish['tags'] as List).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: (dish['tags'] as List).map((tag) => Chip(
-                      label: Text(
-                        tag.toString(),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: EdgeInsets.zero,
-                    )).toList(),
-              ),
-            ],
+            ),
           ],
         ),
       ),
+    );
+  }
+  
+  /// 计算选中菜品的总卡路里
+  int _calculateSelectedCalories() {
+    int total = 0;
+    final dishes = _result?['dishes'] as List? ?? [];
+    final recommendations = _result?['recommendations'] as List? ?? [];
+    final allDishes = [...recommendations, ...dishes];
+    
+    for (final dishName in _selectedDishes) {
+      final dish = allDishes.firstWhere(
+        (d) => d['name'] == dishName,
+        orElse: () => <String, dynamic>{},
+      );
+      
+      final calories = dish['estimated_calories'];
+      if (calories != null) {
+        if (calories is int) {
+          total += calories;
+        } else if (calories is double) {
+          total += calories.toInt();
+        } else {
+          total += int.tryParse(calories.toString()) ?? 0;
+        }
+      }
+    }
+    
+    return total;
+  }
+  
+  /// 添加选中菜品到今日卡路里记录
+  Future<void> _addToTodayCalories() async {
+    if (_selectedDishes.isEmpty) return;
+    
+    setState(() {
+      _isAddingToCalories = true;
+    });
+    
+    try {
+      final totalCalories = _calculateSelectedCalories();
+      final apiService = ApiService();
+      
+      // 调用API添加卡路里记录
+      final result = await apiService.trackCalories(
+        consumedCalories: totalCalories,
+      );
+      
+      if (result != null && mounted) {
+        // 刷新今日卡路里数据
+        await _loadTodayCalories();
+        
+        // 清空选择
+        setState(() {
+          _selectedDishes.clear();
+        });
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ 已添加 $totalCalories 卡路里到今日记录'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('添加卡路里失败: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('添加失败: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isAddingToCalories = false;
+        });
+      }
+    }
+  }
+  
+  Widget _buildDishCard(Map<String, dynamic> dish, {bool isRecommended = false}) {
+    final l10n = AppLocalizations.of(context)!;
+    final dishName = dish['name'] ?? l10n.unknownDish;
+    final isSelected = _selectedDishes.contains(dishName);
+    final calories = dish['estimated_calories'];
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: isSelected ? Colors.green.shade50 : null,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            if (isSelected) {
+              _selectedDishes.remove(dishName);
+            } else {
+              _selectedDishes.add(dishName);
+            }
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  // 选择框
+                  Checkbox(
+                    value: isSelected,
+                    onChanged: (selected) {
+                      setState(() {
+                        if (selected == true) {
+                          _selectedDishes.add(dishName);
+                        } else {
+                          _selectedDishes.remove(dishName);
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          dishName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (calories != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.local_fire_department, 
+                                size: 16, 
+                                color: Colors.orange.shade700
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${calories.toString()} 卡路里',
+                                style: TextStyle(
+                                  color: Colors.orange.shade700,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (isRecommended)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.green,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        l10n.recommended,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (dish['tags'] != null && dish['tags'] is List && (dish['tags'] as List).isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 48),
+                  child: Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: (dish['tags'] as List).map((tag) => Chip(
+                          label: Text(
+                            tag.toString(),
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: EdgeInsets.zero,
+                        )).toList(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  /// 构建示例芯片 (可点击填充到输入框)
+  Widget _buildExampleChip(String text, TextEditingController controller) {
+    return ActionChip(
+      label: Text(
+        text,
+        style: const TextStyle(fontSize: 12),
+      ),
+      onPressed: () {
+        final currentText = controller.text.trim();
+        if (currentText.isEmpty) {
+          controller.text = text;
+        } else if (!currentText.contains(text)) {
+          controller.text = '$currentText、$text';
+        }
+      },
+      backgroundColor: Colors.grey.shade100,
+      side: BorderSide(color: Colors.grey.shade300),
     );
   }
   

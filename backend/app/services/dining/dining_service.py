@@ -117,11 +117,24 @@ class DiningService:
         for name in dish_names:
             dish_data = norm_map.get(_norm(name), {})
             
+            # 获取卡路里,如果为None则使用智能估算
+            calories = dish_data.get("calories")
+            if calories is None or calories == 0:
+                calories = self._estimate_calories_by_name(name)
+                print(f"⚠️ {name} 卡路里为空,使用智能估算: {calories}千卡")
+            
             # 构建营养估算信息
             nutrition = None
-            if dish_data.get("calories_per_100g"):
+            calories_per_100g = dish_data.get("calories_per_100g")
+            if calories_per_100g:
                 nutrition = NutritionEstimate(
-                    calories_per_100g=dish_data.get("calories_per_100g"),
+                    calories_per_100g=calories_per_100g,
+                    macros_g=dish_data.get("macros_g", {}),
+                )
+            elif calories:
+                # 如果没有100g数据,根据总卡路里估算
+                nutrition = NutritionEstimate(
+                    calories_per_100g=int(calories / 2),  # 假设一份约200g
                     macros_g=dish_data.get("macros_g", {}),
                 )
             
@@ -130,7 +143,7 @@ class DiningService:
                 price=dish_prices.get(name),
                 ingredients=dish_data.get("ingredients", []),
                 allergens=dish_data.get("allergens", []),
-                estimated_calories=dish_data.get("calories"),
+                estimated_calories=calories,  # 使用处理后的卡路里
                 nutrition=nutrition,
                 tags=dish_data.get("tags", []),
                 recommendation_score=dish_data.get("score", 0.5),
@@ -195,44 +208,38 @@ class DiningService:
     def _mock_analysis(self, dish_names: List[str], allergies: Optional[List[str]]) -> Dict:
         """
 模拟分析结果（用于开发测试）
+带有更多常见菜品的卡路里数据
 """
+        # 基础菜品卡路里数据库
         mock_data = {
-            "宫保鸡丁": {
-                "ingredients": ["鸡肉", "花生", "干辣椒", "葱姜蒜"],
-                "allergens": ["花生"],
-                "calories": 320,
-                "calories_per_100g": 160,
-                "macros_g": {"protein": 18, "carbs": 12, "fat": 22},
-                "tags": ["高蛋白"],
-                "score": 0.7,
-            },
-            "麻婆豆腐": {
-                "ingredients": ["豆腐", "牛肉末", "豆瓣酱", "花椒"],
-                "allergens": ["豆类"],
-                "calories": 180,
-                "calories_per_100g": 90,
-                "macros_g": {"protein": 12, "carbs": 8, "fat": 12},
-                "tags": ["素食友好", "低脂"],
-                "score": 0.8,
-            },
-            "清蒸鲈鱼": {
-                "ingredients": ["鲈鱼", "姜", "葱", "料酒"],
-                "allergens": ["海鲜"],
-                "calories": 150,
-                "calories_per_100g": 100,
-                "macros_g": {"protein": 22, "carbs": 0, "fat": 5},
-                "tags": ["低脂", "高蛋白", "低糖"],
-                "score": 0.9,
-            },
-            "蒜蓉西兰花": {
-                "ingredients": ["西兰花", "大蒜", "橄榄油"],
-                "allergens": [],
-                "calories": 80,
-                "calories_per_100g": 40,
-                "macros_g": {"protein": 3, "carbs": 6, "fat": 5},
-                "tags": ["素食", "低糖", "低脂"],
-                "score": 0.85,
-            }
+            # 肉类
+            "宫保鸡丁": {"ingredients": ["鸡肉", "花生"], "allergens": ["花生"], "calories": 380, "calories_per_100g": 190, "macros_g": {"protein": 22, "carbs": 15, "fat": 26}, "tags": ["高蛋白"], "score": 0.7},
+            "红烧肉": {"ingredients": ["猪肉"], "allergens": [], "calories": 550, "calories_per_100g": 275, "macros_g": {"protein": 18, "carbs": 12, "fat": 45}, "tags": ["高脂"], "score": 0.5},
+            "糖醋里脊": {"ingredients": ["猪肉"], "allergens": [], "calories": 420, "calories_per_100g": 210, "macros_g": {"protein": 20, "carbs": 28, "fat": 24}, "tags": ["高糖"], "score": 0.6},
+            "水煮肉片": {"ingredients": ["猪肉", "辣椒"], "allergens": [], "calories": 480, "calories_per_100g": 240, "macros_g": {"protein": 24, "carbs": 8, "fat": 38}, "tags": ["辣", "高蛋白"], "score": 0.65},
+            "回锅肉": {"ingredients": ["猪肉", "青椒"], "allergens": [], "calories": 520, "calories_per_100g": 260, "macros_g": {"protein": 22, "carbs": 15, "fat": 40}, "tags": ["川菜"], "score": 0.6},
+            "鱼香肉丝": {"ingredients": ["猪肉"], "allergens": [], "calories": 350, "calories_per_100g": 175, "macros_g": {"protein": 18, "carbs": 22, "fat": 20}, "tags": ["川菜"], "score": 0.7},
+            
+            # 海鲜类
+            "清蒸鲈鱼": {"ingredients": ["鲈鱼"], "allergens": ["海鲜"], "calories": 200, "calories_per_100g": 100, "macros_g": {"protein": 24, "carbs": 0, "fat": 8}, "tags": ["低脂", "高蛋白"], "score": 0.9},
+            "水煮鱼": {"ingredients": ["鱼肉", "辣椒"], "allergens": ["海鲜"], "calories": 320, "calories_per_100g": 160, "macros_g": {"protein": 26, "carbs": 5, "fat": 22}, "tags": ["辣", "高蛋白"], "score": 0.75},
+            "麻辣香锅": {"ingredients": ["多种食材"], "allergens": ["海鲜"], "calories": 650, "calories_per_100g": 325, "macros_g": {"protein": 28, "carbs": 35, "fat": 42}, "tags": ["辣", "高热量"], "score": 0.5},
+            
+            # 豆制品
+            "麻婆豆腐": {"ingredients": ["豆腐", "牛肉末"], "allergens": ["豆类"], "calories": 220, "calories_per_100g": 110, "macros_g": {"protein": 14, "carbs": 10, "fat": 14}, "tags": ["高蛋白"], "score": 0.8},
+            "家常豆腐": {"ingredients": ["豆腐"], "allergens": ["豆类"], "calories": 180, "calories_per_100g": 90, "macros_g": {"protein": 12, "carbs": 8, "fat": 12}, "tags": ["素食友好"], "score": 0.8},
+            
+            # 蔬菜类
+            "蒜蓉西兰花": {"ingredients": ["西兰花", "大蒜"], "allergens": [], "calories": 80, "calories_per_100g": 40, "macros_g": {"protein": 4, "carbs": 8, "fat": 3}, "tags": ["素食", "低脂"], "score": 0.95},
+            "清炒时蔬": {"ingredients": ["蔬菜"], "allergens": [], "calories": 60, "calories_per_100g": 30, "macros_g": {"protein": 2, "carbs": 8, "fat": 2}, "tags": ["素食", "低脂"], "score": 0.95},
+            "西红柿炒蛋": {"ingredients": ["西红柿", "鸡蛋"], "allergens": ["蛋类"], "calories": 180, "calories_per_100g": 90, "macros_g": {"protein": 10, "carbs": 12, "fat": 10}, "tags": ["家常"], "score": 0.85},
+            "地三鲜": {"ingredients": ["茄子", "土豆", "青椒"], "allergens": [], "calories": 280, "calories_per_100g": 140, "macros_g": {"protein": 4, "carbs": 35, "fat": 15}, "tags": ["素食"], "score": 0.7},
+            
+            # 主食类
+            "米饭": {"ingredients": ["大米"], "allergens": [], "calories": 150, "calories_per_100g": 116, "macros_g": {"protein": 3, "carbs": 34, "fat": 0.3}, "tags": ["主食"], "score": 0.8},
+            "炒饭": {"ingredients": ["米饭", "蛋", "蔬菜"], "allergens": ["蛋类"], "calories": 280, "calories_per_100g": 140, "macros_g": {"protein": 8, "carbs": 42, "fat": 10}, "tags": ["主食"], "score": 0.7},
+            "面条": {"ingredients": ["面粉"], "allergens": ["麸质"], "calories": 300, "calories_per_100g": 150, "macros_g": {"protein": 10, "carbs": 58, "fat": 2}, "tags": ["主食"], "score": 0.75},
+            "馒头": {"ingredients": ["面粉"], "allergens": ["麸质"], "calories": 220, "calories_per_100g": 220, "macros_g": {"protein": 7, "carbs": 47, "fat": 1}, "tags": ["主食"], "score": 0.8},
         }
 
         out: Dict[str, Dict] = {}
@@ -240,17 +247,45 @@ class DiningService:
             if name in mock_data:
                 out[name] = mock_data[name]
             else:
+                # 根据菜品名称智能猜测卡路里
+                calories = self._estimate_calories_by_name(name)
                 out[name] = {
                     "ingredients": ["待分析"],
                     "allergens": [],
-                    "calories": 250,
-                    "calories_per_100g": 125,
+                    "calories": calories,
+                    "calories_per_100g": int(calories / 2),
                     "macros_g": {"protein": 10, "carbs": 15, "fat": 12},
                     "tags": [],
                     "score": 0.5,
                 }
 
         return out
+    
+    def _estimate_calories_by_name(self, dish_name: str) -> int:
+        """
+        根据菜品名称智能估算卡路里
+        """
+        name_lower = dish_name.lower()
+        
+        # 关键词匹配规则
+        if any(k in name_lower for k in ["炸", "油炸", "酥", "锅包"]):
+            return 550  # 油炸类
+        elif any(k in name_lower for k in ["肉", "排骨", "牛", "羊"]):
+            return 420  # 肉类
+        elif any(k in name_lower for k in ["鱼", "虾", "蟹", "海鲜"]):
+            return 250  # 海鲜类
+        elif any(k in name_lower for k in ["鸡", "鸭", "鹅"]):
+            return 350  # 禽类
+        elif any(k in name_lower for k in ["豆腐", "豆"]):
+            return 180  # 豆制品
+        elif any(k in name_lower for k in ["菜", "笋", "瓜", "茄", "椒", "芹"]):
+            return 80   # 蔬菜类
+        elif any(k in name_lower for k in ["饭", "面", "粥", "馒头", "包子"]):
+            return 200  # 主食类
+        elif any(k in name_lower for k in ["汤", "羹"]):
+            return 120  # 汤类
+        else:
+            return 250  # 默认值
     
     def _generate_recommendations(
         self,

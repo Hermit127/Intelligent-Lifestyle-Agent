@@ -32,6 +32,9 @@ class _TravelScreenState extends State<TravelScreen> {
   String _attractionMode = 'balanced'; // explorer/normal/balanced
   List<String> _userPreferences = [];
   
+  // 新增：旅游天数选择
+  int _selectedDays = 2; // 默认2天
+  
   @override
   void dispose() {
     _textController.dispose();
@@ -69,6 +72,7 @@ class _TravelScreenState extends State<TravelScreen> {
       
       final result = await apiService.createTravelPlan(
         textInput: _textController.text.trim(),
+        days: _selectedDays,  // 新增:旅游天数
         learningMode: learningMode,
         planType: _selectedPlanType,
         attractionMode: _attractionMode,  // 新增景点推荐模式
@@ -335,6 +339,63 @@ class _TravelScreenState extends State<TravelScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            
+            // 天数选择器
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.calendar_today, size: 20, color: Colors.blue),
+                        const SizedBox(width: 8),
+                        const Text(
+                          '旅游天数',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            '$_selectedDays天',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blue.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: [1, 2, 3, 4, 5, 7].map((days) {
+                        return ChoiceChip(
+                          label: Text('$days天'),
+                          selected: _selectedDays == days,
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() {
+                                _selectedDays = days;
+                              });
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            
             const SizedBox(height: 12),
             
             // 方案选择按钮
@@ -1242,6 +1303,10 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          
+          // AI路线推荐卡片
+          _buildRouteRecommendation(attractions),
+          const SizedBox(height: 12),
         ],
         
         // 景点列表
@@ -1270,24 +1335,46 @@ class _TravelScreenState extends State<TravelScreen> {
                 displayOrder = int.tryParse(visitOrder) ?? (index + 1);
               }
               
+              // 显眼的emoji标记 (根据景点类型)
+              String emoji = _getAttractionEmoji(attrMap['type']?.toString() ?? '');
+              
               return ListTile(
-                leading: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.blue,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$displayOrder',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+                leading: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 显眼的emoji图标
+                    Text(
+                      emoji,
+                      style: const TextStyle(fontSize: 28),
+                    ),
+                    const SizedBox(width: 4),
+                    // 序号标记
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.red.withOpacity(0.3),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$displayOrder',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
                 title: Text(
                   name,
@@ -1359,17 +1446,294 @@ class _TravelScreenState extends State<TravelScreen> {
     // 如果没有标记点，就不添加 markers 参数
     final markersParam = markerList.isNotEmpty ? '&markers=${markerList.join('|')}' : '';
     
-    // 构建URL
+    // 构建URL - 修复markers参数位置
     final url = 'https://restapi.amap.com/v3/staticmap?'
         'location=$lng,$lat&'
         'zoom=13&'
         'size=600*300&'
-        'scale=2'  // 使用2倍图，更清晰
-        '$markersParam&'
+        'scale=2$markersParam&'  // 移除多余空格
         'key=$apiKey';
     
     print('📍 地图URL: $url');
+    print('📍 标记点数量: ${markerList.length}');
     return url;
+  }
+  
+  /// AI路线推荐组件
+  Widget _buildRouteRecommendation(List attractions) {
+    if (attractions.length < 2) return const SizedBox.shrink();
+    
+    // 从后端获取路线信息
+    final routeInfo = _planResult?['route'];
+    
+    return Card(
+      color: Colors.blue.shade50,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.route, color: Colors.blue, size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  '🤖 AI推荐游览路线',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            
+            // 路线流程图
+            ...List.generate(attractions.length, (index) {
+              final attr = attractions[index] as Map<String, dynamic>? ?? {};
+              final name = attr['name']?.toString() ?? '景点${index + 1}';
+              final emoji = _getAttractionEmoji(attr['type']?.toString() ?? '');
+              final visitTime = attr['visit_time']?.toString() ?? '';
+              final duration = attr['duration']?.toString() ?? '';
+              
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      // Emoji + 序号
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.blue, width: 2),
+                        ),
+                        child: Center(
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // 景点信息
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    '${index + 1}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (visitTime.isNotEmpty || duration.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                '${visitTime.isNotEmpty ? "⏰ $visitTime" : ""}${visitTime.isNotEmpty && duration.isNotEmpty ? " · " : ""}${duration.isNotEmpty ? "⏱️ $duration" : ""}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (index < attractions.length - 1) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(left: 20, top: 4, bottom: 4),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.arrow_downward, size: 16, color: Colors.blue),
+                          const SizedBox(width: 8),
+                          Text(
+                            _getRouteTime(routeInfo, index),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }),
+            
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 8),
+            
+            // 总结信息
+            Row(
+              children: [
+                const Icon(Icons.info_outline, size: 16, color: Colors.blue),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _getRouteSummary(routeInfo, attractions.length),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  /// 获取两个景点之间的路程时间和交通方式
+  String _getRouteTime(dynamic routeInfo, int fromIndex) {
+    if (routeInfo == null || routeInfo is! Map) {
+      return '🚶 步行 · 约15分钟';
+    }
+    
+    final routes = routeInfo['routes'] as List?;
+    if (routes == null || routes.isEmpty) {
+      return '🚶 步行 · 约15分钟';
+    }
+    
+    // 查找对应的路线段
+    for (var route in routes) {
+      if (route is Map) {
+        final from = route['from_index'];
+        if (from == fromIndex || from == fromIndex + 1) {
+          // 获取交通方式信息
+          final transportMode = route['transport_mode'];
+          String icon = '🚶';
+          String modeName = '步行';
+          String description = '';
+          
+          if (transportMode != null && transportMode is Map) {
+            icon = transportMode['icon']?.toString() ?? '🚶';
+            modeName = transportMode['name']?.toString() ?? '步行';
+            description = transportMode['description']?.toString() ?? '';
+          }
+          
+          // 获取距离和时间
+          final duration = route['duration'];
+          final distance = route['distance'];
+          
+          if (duration != null && distance != null) {
+            final minutes = (duration is int ? duration : int.tryParse(duration.toString()) ?? 0) ~/ 60;
+            final km = ((distance is int ? distance : int.tryParse(distance.toString()) ?? 0) / 1000).toStringAsFixed(1);
+            
+            // 如果有详细描述,使用描述;否则使用距离和时间
+            if (description.isNotEmpty) {
+              return '$icon $modeName · ${km}km · $description';
+            } else {
+              return '$icon $modeName · ${km}km · 约${minutes}分钟';
+            }
+          }
+        }
+      }
+    }
+    
+    return '🚶 步行 · 约15分钟';
+  }
+  
+  /// 获取路线总结
+  String _getRouteSummary(dynamic routeInfo, int attractionCount) {
+    if (routeInfo == null || routeInfo is! Map) {
+      return 'AI已智能规划游览路线，推荐合适的交通方式，让您的旅程更轻松！';
+    }
+    
+    final totalDistance = routeInfo['total_distance'];
+    final totalDuration = routeInfo['total_duration'];
+    final routes = routeInfo['routes'] as List?;
+    
+    // 统计不同交通方式
+    int walkCount = 0;
+    int transitCount = 0;
+    int taxiCount = 0;
+    
+    if (routes != null) {
+      for (var route in routes) {
+        if (route is Map) {
+          final transport = route['transport_mode'];
+          if (transport is Map) {
+            final mode = transport['mode']?.toString() ?? 'walk';
+            if (mode == 'walk') walkCount++;
+            else if (mode == 'transit' || mode == 'bike') transitCount++;
+            else if (mode == 'taxi') taxiCount++;
+          }
+        }
+      }
+    }
+    
+    if (totalDistance != null && totalDuration != null) {
+      final km = ((totalDistance is int ? totalDistance : int.tryParse(totalDistance.toString()) ?? 0) / 1000).toStringAsFixed(1);
+      final hours = ((totalDuration is int ? totalDuration : int.tryParse(totalDuration.toString()) ?? 0) / 3600).toStringAsFixed(1);
+      
+      // 生成交通方式说明
+      List<String> transportDesc = [];
+      if (walkCount > 0) transportDesc.add('步行${walkCount}段');
+      if (transitCount > 0) transportDesc.add('公交/地铁${transitCount}段');
+      if (taxiCount > 0) transportDesc.add('打车${taxiCount}段');
+      
+      String transportInfo = transportDesc.isNotEmpty ? '（${transportDesc.join('、')}）' : '';
+      
+      return 'AI智能路线：全程约${km}km，预计${hours}小时$transportInfo。已根据距离优化交通方式！';
+    }
+    
+    return 'AI已智能规划游览路线，推荐合适的交通方式，让您的旅程更轻松！';
+  }
+  
+  /// 根据景点类型返回emoji
+  String _getAttractionEmoji(String type) {
+    // 根据高德地图的type字段判断景点类型
+    if (type.contains('风景名胜') || type.contains('公园')) return '🏞️';
+    if (type.contains('博物馆') || type.contains('展览')) return '🏛️';
+    if (type.contains('购物') || type.contains('商场')) return '🛍️';
+    if (type.contains('美食') || type.contains('餐饮')) return '🍜';
+    if (type.contains('寺庙') || type.contains('宗教')) return '⛩️';
+    if (type.contains('古迹') || type.contains('遗址')) return '🏯';
+    if (type.contains('游乐') || type.contains('主题公园')) return '🎢';
+    if (type.contains('动物园') || type.contains('水族馆')) return '🦁';
+    if (type.contains('海滩') || type.contains('海边')) return '🏖️';
+    if (type.contains('山') || type.contains('登山')) return '⛰️';
+    if (type.contains('塔') || type.contains('楼')) return '🗼';
+    if (type.contains('街道') || type.contains('步行街')) return '🚶';
+    return '📍'; // 默认地点图标
   }
   
   /// 安全地转换为double
