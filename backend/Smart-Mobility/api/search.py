@@ -9,6 +9,7 @@ import os
 from db import get_db
 from services.ali_ai_service import AliAIService, AliAIConfig
 from services.search import SearchService
+from models import Search_Input
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 

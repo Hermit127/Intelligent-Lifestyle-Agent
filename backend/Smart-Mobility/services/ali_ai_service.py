@@ -27,18 +27,23 @@ class AliAIService:
             "Content-Type": "application/json"
         }
     
-    async def generate_text(self, prompt: str, **kwargs) -> Optional[str]:
+    async def generate_text(self, prompt: str, system_prompt: str = None, **kwargs) -> Optional[str]:
         """
         调用阿里云AI大模型生成文本
         
         Args:
             prompt: 用户输入的提示词
+            system_prompt: 可选的系统提示词，默认为出行助手
             **kwargs: 其他参数
             
         Returns:
             模型生成的文本
         """
         try:
+            # 使用传入的系统提示词或默认值
+            if system_prompt is None:
+                system_prompt = "你是一个智能出行助手，帮助用户规划出行、查询天气、购买票务等。"
+            
             # 构建请求数据
             request_data = {
                 "model": kwargs.get("model", self.config.model),
@@ -46,7 +51,7 @@ class AliAIService:
                     "messages": [
                         {
                             "role": "system",
-                            "content": "你是一个智能出行助手，帮助用户规划出行、查询天气、购买票务等。"
+                            "content": system_prompt
                         },
                         {
                             "role": "user",
