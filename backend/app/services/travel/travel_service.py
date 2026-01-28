@@ -99,6 +99,9 @@ class TravelService:
                 user_preferences=preferences,
                 limit=15
             )
+            print(f"📍 高德API搜索到 {len(attractions_raw)} 个景点:")
+            for i, attr in enumerate(attractions_raw[:5], 1):  # 只打印前5个
+                print(f"  {i}. {attr.get('name', '未知')} - {attr.get('address', '')}")
         except Exception as e:
             print(f"高德地图搜索景点失败: {e}")
             # 返回空列表，由后续流程处理
@@ -951,15 +954,43 @@ class TravelService:
             for activity in day.activities:
                 # 判断是否为景点活动（排除用餐、交通等）
                 if self._is_attraction_activity(activity.title):
-                    # 尝试匹配已知景点
+                    # 尝试匹配已知景点 - 改进匹配逻辑
                     matched_attr = None
+                    best_match_score = 0
                     
+                    # 清理活动标题,去除"游览"、"参观"等前缀
+                    clean_title = activity.title
+                    for prefix in ["游览", "参观", "探访", "前往", "打卡"]:
+                        clean_title = clean_title.replace(prefix, "")
+                    clean_title = clean_title.strip()
+                    
+                    # 尝试匹配景点
                     for attr_name, attr_data in attractions_map.items():
-                        if attr_name in activity.title or activity.title in attr_name:
+                        # 计算匹配度
+                        match_score = 0
+                        
+                        # 完全匹配
+                        if attr_name == clean_title or clean_title == attr_name:
+                            match_score = 100
+                        # 互相包含
+                        elif attr_name in clean_title:
+                            match_score = 80
+                        elif clean_title in attr_name:
+                            match_score = 70
+                        # 关键词匹配（去除"景区"、"风景区"等后缀）
+                        else:
+                            attr_core = attr_name.replace("景区", "").replace("风景区", "").replace("旅游区", "").strip()
+                            title_core = clean_title.replace("景区", "").replace("风景区", "").replace("旅游区", "").strip()
+                            if attr_core in title_core or title_core in attr_core:
+                                match_score = 60
+                        
+                        if match_score > best_match_score:
+                            best_match_score = match_score
                             matched_attr = attr_data
-                            break
                     
-                    if matched_attr:
+                    print(f"🔍 活动匹配: '{activity.title}' -> '{matched_attr.get('name') if matched_attr else '未匹配'}' (得分: {best_match_score})")
+                    
+                    if matched_attr and best_match_score >= 60:
                         # 使用已知景点数据
                         location = matched_attr.get("location", {})
                         
