@@ -15,6 +15,7 @@ class FakeUser:
     id: int
     token_balance: int
     allergies: str | None = None
+    dietary_preferences: str | None = None
 
 
 @dataclass
