@@ -124,7 +124,7 @@ async def recognize_menu(
             .where(DailyStatusRecord.user_id == user_id)
             .where(DailyStatusRecord.date == today)
         )
-        status_record = status_query.scalar_one_or_none()
+        status_record = status_query.scalars().first()
         
         if status_record:
             daily_status = {

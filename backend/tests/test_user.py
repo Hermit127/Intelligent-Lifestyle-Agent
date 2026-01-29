@@ -192,8 +192,9 @@ class TestDailySignIn:
         test_db: AsyncSession
     ):
         """测试连续签到"""
-        # Arrange - 设置昨天已签到
-        test_user.last_signin_date = datetime.now(timezone.utc) - timedelta(days=1)
+        # Arrange - 设置昨天已签到（naive UTC，与 DB TIMESTAMP WITHOUT TIME ZONE 一致）
+        _naive = datetime.now(timezone.utc).replace(tzinfo=None)
+        test_user.last_signin_date = _naive - timedelta(days=1)
         test_user.signin_streak = 5
         await test_db.commit()
         
@@ -215,8 +216,9 @@ class TestDailySignIn:
         test_db: AsyncSession
     ):
         """测试断签后重置"""
-        # Arrange - 设置3天前签到
-        test_user.last_signin_date = datetime.now(timezone.utc) - timedelta(days=3)
+        # Arrange - 设置3天前签到（naive UTC）
+        _naive = datetime.now(timezone.utc).replace(tzinfo=None)
+        test_user.last_signin_date = _naive - timedelta(days=3)
         test_user.signin_streak = 10
         await test_db.commit()
         
@@ -237,8 +239,8 @@ class TestDailySignIn:
         test_db: AsyncSession
     ):
         """测试重复签到失败"""
-        # Arrange - 今天已签到
-        test_user.last_signin_date = datetime.now(timezone.utc)
+        # Arrange - 今天已签到（naive UTC）
+        test_user.last_signin_date = datetime.now(timezone.utc).replace(tzinfo=None)
         await test_db.commit()
         
         # Act
@@ -259,7 +261,7 @@ class TestDailySignIn:
         """测试签到创建 Token 记录"""
         # Act
         response = await client.post("/api/v1/user/signin", headers=auth_headers)
-        user_id = response.json()
+        assert response.status_code == 200
         
         # Assert - 查询记录
         result = await test_db.execute(
@@ -287,8 +289,8 @@ class TestTokenRecords:
         test_db: AsyncSession
     ):
         """测试获取记录列表"""
-        # Arrange - 创建一些记录
-        base_time = datetime.now(timezone.utc)
+        # Arrange - 创建一些记录（naive UTC，与 TokenRecord DateTime 一致）
+        base_time = datetime.now(timezone.utc).replace(tzinfo=None)
         records = [
             TokenRecord(
                 user_id=test_user.id,
