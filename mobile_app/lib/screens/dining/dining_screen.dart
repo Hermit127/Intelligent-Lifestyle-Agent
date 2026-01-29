@@ -969,9 +969,7 @@ class _DiningScreenState extends State<DiningScreen> {
       
       final calories = dish['estimated_calories'];
       if (calories != null) {
-        if (calories is int) {
-          total += calories;
-        } else if (calories is double) {
+        if (calories is num) {
           total += calories.toInt();
         } else {
           total += int.tryParse(calories.toString()) ?? 0;
@@ -1486,10 +1484,19 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildTodayCaloriesCard() {
-    final tdee = _todayCalories!['tdee'] as int?;
-    final targetCalories = _todayCalories!['target_calories'] as int?;
-    final consumedCalories = _todayCalories!['consumed_calories'] as int?;
-    final remainingCalories = _todayCalories!['remaining_calories'] as int?;
+    // 安全地转换数值类型
+    final tdee = (_todayCalories!['tdee'] is int) 
+        ? _todayCalories!['tdee'] as int 
+        : (_todayCalories!['tdee'] as num?)?.toInt();
+    final targetCalories = (_todayCalories!['target_calories'] is int)
+        ? _todayCalories!['target_calories'] as int
+        : (_todayCalories!['target_calories'] as num?)?.toInt();
+    final consumedCalories = (_todayCalories!['consumed_calories'] is int)
+        ? _todayCalories!['consumed_calories'] as int
+        : (_todayCalories!['consumed_calories'] as num?)?.toInt();
+    final remainingCalories = (_todayCalories!['remaining_calories'] is int)
+        ? _todayCalories!['remaining_calories'] as int
+        : (_todayCalories!['remaining_calories'] as num?)?.toInt();
     final date = _todayCalories!['date'] as String?;
     
     final target = targetCalories ?? tdee ?? 2000;
@@ -1690,9 +1697,16 @@ class _DiningScreenState extends State<DiningScreen> {
     final summary = _result!['budget_summary'] as Map<String, dynamic>?;
     if (summary == null) return const SizedBox.shrink();
     
-    final budget = summary['budget'] as int?;
-    final estimatedCost = summary['estimated_cost'] as int?;
-    final remaining = summary['remaining'] as int?;
+    // 安全地转换数值类型
+    final budget = (summary['budget'] is int)
+        ? summary['budget'] as int
+        : (summary['budget'] as num?)?.toInt();
+    final estimatedCost = (summary['estimated_cost'] is int)
+        ? summary['estimated_cost'] as int
+        : (summary['estimated_cost'] as num?)?.toInt();
+    final remaining = (summary['remaining'] is int)
+        ? summary['remaining'] as int
+        : (summary['remaining'] as num?)?.toInt();
     final withinBudget = summary['within_budget'] as bool? ?? true;
     final message = summary['message'] as String?;
     
@@ -1796,11 +1810,20 @@ class _DiningScreenState extends State<DiningScreen> {
     final summary = _result!['calorie_summary'] as Map<String, dynamic>?;
     if (summary == null) return const SizedBox.shrink();
     
-    final target = summary['target'] as int?;
-    final estimatedTotal = summary['estimated_total'] as int?;
-    final remaining = summary['remaining'] as int?;
+    // 安全地转换数值类型
+    final target = (summary['target'] is int)
+        ? summary['target'] as int
+        : (summary['target'] as num?)?.toInt();
+    final estimatedTotal = (summary['estimated_total'] is int)
+        ? summary['estimated_total'] as int
+        : (summary['estimated_total'] as num?)?.toInt();
+    final remaining = (summary['remaining'] is int)
+        ? summary['remaining'] as int
+        : (summary['remaining'] as num?)?.toInt();
     final withinTarget = summary['within_target'] as bool? ?? true;
-    final percentage = summary['percentage'] as int? ?? 0;
+    final percentage = (summary['percentage'] is int)
+        ? summary['percentage'] as int
+        : ((summary['percentage'] as num?)?.toInt() ?? 0);
     // 安全地转换 items 为 List
     final List<dynamic> items = (summary['items'] is List) 
         ? summary['items'] as List 
@@ -1911,9 +1934,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 // 安全地转换 calories 为 int
                 int? calories;
                 final caloriesValue = itemMap['calories'];
-                if (caloriesValue is int) {
-                  calories = caloriesValue;
-                } else if (caloriesValue is double) {
+                if (caloriesValue is num) {
                   calories = caloriesValue.toInt();
                 } else if (caloriesValue is String) {
                   calories = int.tryParse(caloriesValue);
@@ -1922,9 +1943,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 // 安全地转换 calories_per_100g 为 int
                 int? caloriesPer100g;
                 final caloricsPer100gValue = itemMap['calories_per_100g'];
-                if (caloricsPer100gValue is int) {
-                  caloriesPer100g = caloricsPer100gValue;
-                } else if (caloricsPer100gValue is double) {
+                if (caloricsPer100gValue is num) {
                   caloriesPer100g = caloricsPer100gValue.toInt();
                 } else if (caloricsPer100gValue is String) {
                   caloriesPer100g = int.tryParse(caloricsPer100gValue);

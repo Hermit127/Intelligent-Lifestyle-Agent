@@ -319,9 +319,16 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   }
   
   Widget _buildResults() {
-    final bmr = _result!['bmr'] as int?;
-    final tdee = _result!['tdee'] as int?;
-    final bmi = _result!['bmi'] as double?;
+    // 安全地转换数值类型
+    final bmr = (_result!['bmr'] is int)
+        ? _result!['bmr'] as int
+        : (_result!['bmr'] as num?)?.toInt();
+    final tdee = (_result!['tdee'] is int)
+        ? _result!['tdee'] as int
+        : (_result!['tdee'] as num?)?.toInt();
+    final bmi = (_result!['bmi'] is double)
+        ? _result!['bmi'] as double
+        : (_result!['bmi'] as num?)?.toDouble();
     final bmiCategory = _result!['bmi_category'] as String?;
     final recommendedCalories = _result!['recommended_calories'] as Map<String, dynamic>?;
     final activityDesc = _result!['activity_description'] as String?;
@@ -406,21 +413,27 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   const SizedBox(height: 16),
                   _buildCalorieGoalRow(
                     '减重目标',
-                    recommendedCalories['weight_loss'] as int?,
+                    (recommendedCalories['weight_loss'] is int)
+                        ? recommendedCalories['weight_loss'] as int
+                        : (recommendedCalories['weight_loss'] as num?)?.toInt(),
                     Icons.trending_down,
                     Colors.green,
                   ),
                   const Divider(height: 24),
                   _buildCalorieGoalRow(
                     '维持体重',
-                    recommendedCalories['maintenance'] as int?,
+                    (recommendedCalories['maintenance'] is int)
+                        ? recommendedCalories['maintenance'] as int
+                        : (recommendedCalories['maintenance'] as num?)?.toInt(),
                     Icons.remove,
                     Colors.blue,
                   ),
                   const Divider(height: 24),
                   _buildCalorieGoalRow(
                     '增重目标',
-                    recommendedCalories['weight_gain'] as int?,
+                    (recommendedCalories['weight_gain'] is int)
+                        ? recommendedCalories['weight_gain'] as int
+                        : (recommendedCalories['weight_gain'] as num?)?.toInt(),
                     Icons.trending_up,
                     Colors.orange,
                   ),

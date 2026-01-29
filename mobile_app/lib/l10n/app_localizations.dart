@@ -992,9 +992,28 @@ abstract class AppLocalizations {
   /// **'• 下周去成都，想吃美食、看熊猫'**
   String get travelExample3;
 
+  /// No description provided for @changeAvatar.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换头像'**
   String get changeAvatar;
+
+  /// No description provided for @removeAvatar.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除头像'**
   String get removeAvatar;
+
+  /// No description provided for @avatarUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像已更新'**
   String get avatarUpdated;
+
+  /// No description provided for @avatarRemoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像已移除'**
   String get avatarRemoved;
 }
 
