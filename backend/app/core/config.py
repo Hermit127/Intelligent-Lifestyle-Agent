@@ -1,8 +1,20 @@
 """
 应用配置模块
 """
-from pydantic_settings import BaseSettings
+from pathlib import Path
 from typing import Optional
+
+from pydantic_settings import BaseSettings
+
+# 优先从 backend/.env 加载，避免从项目根启动时读错 .env
+# override=False：不覆盖已存在的环境变量（Docker 等注入的 DATABASE_URL 等优先）
+try:
+    from dotenv import load_dotenv
+    _env = Path(__file__).resolve().parents[2] / ".env"
+    if _env.exists():
+        load_dotenv(dotenv_path=_env, override=False)
+except Exception:
+    pass
 
 
 class Settings(BaseSettings):

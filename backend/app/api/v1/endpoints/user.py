@@ -127,57 +127,10 @@ async def daily_signin(
     db: AsyncSession = Depends(get_db)
 ):
     """每日签到"""
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在"
-        )
-    
-    # 检查今天是否已签到
-    today = date.today()
-    if user.last_signin_date and user.last_signin_date.date() == today:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="今天已经签到过了"
-        )
-    
-    # 计算连续签到天数
-    if user.last_signin_date:
-        last_date = user.last_signin_date.date()
-        if (today - last_date).days == 1:
-            user.signin_streak += 1
-        else:
-            user.signin_streak = 1
-    else:
-        user.signin_streak = 1
-    
-    # 更新 Token 余额
-    tokens_gained = settings.TOKEN_DAILY_SIGNIN
-    user.token_balance += tokens_gained
-    user.last_signin_date = datetime.now(timezone.utc).replace(tzinfo=None)
-    
-    # 记录交易
-    token_record = TokenRecord(
-        user_id=user.id,
-        amount=tokens_gained,
-        balance_after=user.token_balance,
-        transaction_type="signin",
-        description=f"每日签到（连续{user.signin_streak}天）"
-    )
-    
-    db.add(token_record)
-    await db.commit()
-    
-    return SignInResponse(
-        success=True,
-        message="签到成功！",
-        tokens_gained=tokens_gained,
-        new_balance=user.token_balance,
-        streak=user.signin_streak,
-    )
+    from app.services.user.signin_logic import do_daily_signin
+
+    data = await do_daily_signin(user_id, db)
+    return SignInResponse(**data)
 
 
 @router.get("/token/balance")

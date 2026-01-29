@@ -42,7 +42,11 @@ class ApiConstants {
   static const String calorieCalculator = '/health/calculator';
   static const String caloriesToday = '/health/calories/today';
   static const String caloriesTrack = '/health/calories/track';
-  
+
+  // 语音助手
+  static const String voiceStt = '/voice/stt';
+  static const String voiceAssistant = '/voice/assistant';
+
   // Token 计费
   static const int tokenMenuRecognition = 10;
   static const int tokenTravelPlanning = 50;

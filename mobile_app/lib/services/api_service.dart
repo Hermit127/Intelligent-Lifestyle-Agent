@@ -452,5 +452,49 @@ class ApiService {
       return null;
     }
   }
+
+  // ===== 语音助手 =====
+
+  /// 上传音频文件，返回 { text, provider }。path 为录音文件路径。
+  /// 503 或其余错误时返回 null，不抛异常；可改用文字输入。
+  Future<Map<String, dynamic>?> stt(String path) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          path,
+          filename: path.split(RegExp(r'[/\\]')).last,
+        ),
+      });
+      final response = await _dio.post(
+        ApiConstants.voiceStt,
+        data: formData,
+        options: Options(
+          validateStatus: (s) => s != null && (s < 400 || s == 503),
+        ),
+      );
+      if (response.statusCode == 503) {
+        debugPrint('语音识别服务暂不可用(503)，请直接输入文字');
+        return null;
+      }
+      return response.data as Map<String, dynamic>?;
+    } catch (e) {
+      debugPrint('语音转文字失败: $e');
+      return null;
+    }
+  }
+
+  /// 提交文本，返回 { success, intent, route, route_params, data, message }。
+  Future<Map<String, dynamic>?> voiceAssistant({String? text}) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.voiceAssistant,
+        data: {'text': text ?? ''},
+      );
+      return response.data as Map<String, dynamic>?;
+    } catch (e) {
+      debugPrint('语音助手失败: $e');
+      rethrow;
+    }
+  }
 }
 

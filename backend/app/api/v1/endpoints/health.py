@@ -152,71 +152,11 @@ async def get_today_calories(
     """获取今日卡路里追踪"""
     if settings.DEV_BYPASS_DB:
         return DailyCalorieResponse(date=str(date.today()))
-    
-    today = date.today()
-    
-    # 查询今日记录
-    result = await db.execute(
-        select(DailyCalorieRecord)
-        .where(DailyCalorieRecord.user_id == user_id)
-        .where(DailyCalorieRecord.date == today)
-    )
-    record = result.scalar_one_or_none()
-    
-    if not record:
-        # 如果没有记录，创建一个新的
-        # 获取用户信息计算TDEE
-        user_result = await db.execute(select(User).where(User.id == user_id))
-        user = user_result.scalar_one_or_none()
-        
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="用户不存在"
-            )
-        
-        bmr = None
-        tdee = None
-        target = user.target_calories
-        
-        if user.weight_kg and user.height_cm and user.gender and user.birth_date:
-            age = CalorieCalculator.calculate_age(user.birth_date)
-            bmr = CalorieCalculator.calculate_bmr(
-                user.weight_kg,
-                user.height_cm,
-                age,
-                user.gender
-            )
-            
-            if user.activity_level:
-                tdee = CalorieCalculator.calculate_tdee(bmr, user.activity_level)
-                if not target:
-                    target = tdee
-        
-        record = DailyCalorieRecord(
-            user_id=user_id,
-            date=today,
-            bmr=bmr,
-            tdee=tdee,
-            target_calories=target,
-            consumed_calories=0,
-            remaining_calories=target if target else None,
-        )
-        db.add(record)
-        await db.commit()
-        await db.refresh(record)
-    
-    return DailyCalorieResponse(
-        date=str(record.date),
-        bmr=record.bmr,
-        tdee=record.tdee,
-        target_calories=record.target_calories,
-        consumed_calories=record.consumed_calories,
-        remaining_calories=record.remaining_calories,
-        consumed_protein_g=record.consumed_protein_g,
-        consumed_carbs_g=record.consumed_carbs_g,
-        consumed_fat_g=record.consumed_fat_g,
-    )
+
+    from app.services.health.calories import get_today_calories_for_user
+
+    data = await get_today_calories_for_user(user_id, db)
+    return DailyCalorieResponse(**data)
 
 
 @router.post("/calories/track", response_model=DailyCalorieResponse)
@@ -243,8 +183,9 @@ async def track_calories(
     record = result.scalar_one_or_none()
     
     if not record:
-        # 先调用get_today_calories创建记录
-        await get_today_calories(user_id, db)
+        from app.services.health.calories import get_today_calories_for_user
+
+        await get_today_calories_for_user(user_id, db)
         result = await db.execute(
             select(DailyCalorieRecord)
             .where(DailyCalorieRecord.user_id == user_id)

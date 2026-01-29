@@ -2,7 +2,7 @@
 API v1 路由聚合
 """
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, user, dining, travel, template, health
+from app.api.v1.endpoints import auth, user, dining, travel, template, health, voice
 
 api_router = APIRouter()
 
@@ -13,3 +13,4 @@ api_router.include_router(dining.router, prefix="/dining", tags=["智能餐饮"]
 api_router.include_router(travel.router, prefix="/travel", tags=["智能出行"])
 api_router.include_router(template.router, prefix="/templates", tags=["模板管理"])
 api_router.include_router(health.router, prefix="/health", tags=["健康档案"])
+api_router.include_router(voice.router, prefix="/voice", tags=["语音助手"])

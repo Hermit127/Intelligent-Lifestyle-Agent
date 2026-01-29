@@ -3,7 +3,10 @@ import '../../services/api_service.dart';
 
 /// 健康档案设置页面
 class HealthProfileScreen extends StatefulWidget {
-  const HealthProfileScreen({super.key});
+  const HealthProfileScreen({super.key, this.extra});
+
+  /// 语音助手跳转时传入的今日卡路里等数据，可选展示。
+  final Object? extra;
 
   @override
   State<HealthProfileScreen> createState() => _HealthProfileScreenState();
