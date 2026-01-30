@@ -119,7 +119,7 @@ class QwenVLClient:
         }
 
         # 视觉模型推理通常较慢：加长 read timeout。
-        timeout = httpx.Timeout(connect=20.0, read=180.0, write=60.0, pool=20.0)
+        timeout = httpx.Timeout(connect=200.0, read=1800.0, write=600.0, pool=200.0)
 
         # 用户要求“无代理环境”：强制忽略任何 HTTP(S)_PROXY/ALL_PROXY。
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
@@ -212,7 +212,7 @@ class DeepSeekClient:
         if response_format is not None:
             payload["response_format"] = response_format
 
-        timeout = httpx.Timeout(connect=20.0, read=180.0, write=60.0, pool=20.0)
+        timeout = httpx.Timeout(connect=200.0, read=1800.0, write=600.0, pool=200.0)
 
         # 用户环境要求“无代理”：忽略任何 HTTP(S)_PROXY/ALL_PROXY。
         async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
@@ -755,7 +755,7 @@ class AMapWeatherClient:
             return city_codes.get(city_name, "320500")
         
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=1000.0) as client:
                 response = await client.get(
                     f"{self.api_base}/config/district",
                     params={
@@ -785,7 +785,7 @@ class AMapWeatherClient:
             return self._get_mock_weather(city_name, start_date, end_date)
         
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=1000.0) as client:
                 response = await client.get(
                     f"{self.api_base}/weather/weatherInfo",
                     params={

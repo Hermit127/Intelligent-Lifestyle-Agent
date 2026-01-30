@@ -57,6 +57,8 @@
   "goToRegister": "Register",
   "goToLogin": "Login",
   "loginSuccess": "Login successful",
+  "loginFailed": "Login failed",
+  "passwordIncorrect": "Incorrect password",
   "registerSuccess": "Registration successful",
   "pleaseEnterUsername": "Please enter username",
   "pleaseEnterPassword": "Please enter password",

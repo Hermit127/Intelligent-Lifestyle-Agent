@@ -532,8 +532,10 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
         );
         _loadData();
       } else {
+        // 显示具体的错误消息
+        final message = result?['message'] ?? l10n.alreadySignedInToday;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.alreadySignedInToday)),
+          SnackBar(content: Text(message)),
         );
       }
     }

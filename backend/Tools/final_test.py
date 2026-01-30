@@ -249,7 +249,7 @@ def test_full_speech_recognition():
     
     # 等待结果
     try:
-        result_type, result_data = result_queue.get(timeout=30)
+        result_type, result_data = result_queue.get(timeout=300)
         
         if result_type == "success":
             print(f"\n✅ 识别成功！")

@@ -15,7 +15,7 @@ class AliAIConfig(BaseModel):
     api_key: str
     api_endpoint: str = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation"
     model: str = "qwen-turbo"  # 默认使用通义千问Turbo
-    timeout: int = 30
+    timeout: int = 300
 
 class AliAIService:
     """阿里云AI服务类"""

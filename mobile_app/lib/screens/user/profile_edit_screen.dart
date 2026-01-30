@@ -19,43 +19,116 @@ class ProfileEditScreen extends StatefulWidget {
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nicknameController;
+  late TextEditingController _allergiesController;
+  late TextEditingController _preferencesController;
   
-  // 使用英文作为内部值，这样不受语言切换影响
-  final List<String> _allergyKeys = [
-    'seafood',
-    'peanuts',
-    'gluten',
-    'eggs',
-    'dairy',
-    'nuts',
-    'soy',
-  ];
+  // 用于显示提取的关键词
+  Set<String> _extractedAllergies = {};
+  Set<String> _extractedPreferences = {};
   
-  final List<String> _preferenceKeys = [
-    'vegetarian',
-    'lowsugar',
-    'lowfat',
-    'lowsalt',
-    'highprotein',
-    'nospicy',
-  ];
+  // 关键词映射表（用于识别）
+  final Map<String, List<String>> _allergyKeywords = {
+    'seafood': ['海鲜', '海产', '鱼', '虾', '蟹', 'seafood', 'fish', 'shrimp', 'crab'],
+    'peanuts': ['花生', 'peanuts', 'peanut'],
+    'gluten': ['麸质', '面筋', 'gluten'],
+    'eggs': ['鸡蛋', '蛋', 'eggs', 'egg'],
+    'dairy': ['乳制品', '牛奶', '奶', 'dairy', 'milk'],
+    'nuts': ['坚果', 'nuts', 'nut'],
+    'soy': ['大豆', '豆', 'soy'],
+  };
   
-  Set<String> _selectedAllergies = {};
-  Set<String> _selectedPreferences = {};
+  final Map<String, List<String>> _preferenceKeywords = {
+    'vegetarian': ['素食', '不吃肉', 'vegetarian'],
+    'lowsugar': ['低糖', '控糖', '少糖', 'low sugar'],
+    'lowfat': ['低脂', '少油', 'low fat'],
+    'lowsalt': ['低盐', '少盐', 'low salt'],
+    'highprotein': ['高蛋白', 'high protein'],
+    'nospicy': ['不辣', '清淡', 'no spicy'],
+  };
   
   @override
   void initState() {
     super.initState();
     final profile = context.read<UserProvider>().profile;
     _nicknameController = TextEditingController(text: profile?.nickname ?? '');
-    _selectedAllergies = Set.from(profile?.allergies ?? []);
-    _selectedPreferences = Set.from(profile?.dietaryPreferences ?? []);
+    
+    // 初始化过敏源和饮食偏好
+    _extractedAllergies = Set.from(profile?.allergies ?? []);
+    _extractedPreferences = Set.from(profile?.dietaryPreferences ?? []);
+    
+    // 初始化控制器，暂时为空，在didChangeDependencies中设置文本
+    _allergiesController = TextEditingController();
+    _preferencesController = TextEditingController();
+    
+    // 监听输入变化
+    _allergiesController.addListener(_extractAllergies);
+    _preferencesController.addListener(_extractPreferences);
+  }
+  
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    
+    // 在这里访问 AppLocalizations，因为此时 context 已经完全初始化
+    if (_allergiesController.text.isEmpty && _extractedAllergies.isNotEmpty) {
+      final l10n = AppLocalizations.of(context)!;
+      _allergiesController.text = _extractedAllergies.map((key) => _getAllergyLabel(l10n, key)).join('、');
+    }
+    
+    if (_preferencesController.text.isEmpty && _extractedPreferences.isNotEmpty) {
+      final l10n = AppLocalizations.of(context)!;
+      _preferencesController.text = _extractedPreferences.map((key) => _getPreferenceLabel(l10n, key)).join('、');
+    }
   }
   
   @override
   void dispose() {
     _nicknameController.dispose();
+    _allergiesController.dispose();
+    _preferencesController.dispose();
     super.dispose();
+  }
+  
+  /// 从输入文本中提取过敏源关键词
+  void _extractAllergies() {
+    final text = _allergiesController.text.toLowerCase();
+    final extracted = <String>{};
+    
+    _allergyKeywords.forEach((key, keywords) {
+      for (final keyword in keywords) {
+        if (text.contains(keyword.toLowerCase())) {
+          extracted.add(key);
+          break;
+        }
+      }
+    });
+    
+    if (extracted.toString() != _extractedAllergies.toString()) {
+      setState(() {
+        _extractedAllergies = extracted;
+      });
+    }
+  }
+  
+  /// 从输入文本中提取饮食偏好关键词
+  void _extractPreferences() {
+    final text = _preferencesController.text.toLowerCase();
+    final extracted = <String>{};
+    
+    _preferenceKeywords.forEach((key, keywords) {
+      for (final keyword in keywords) {
+        if (text.contains(keyword.toLowerCase())) {
+          extracted.add(key);
+          break;
+        }
+      }
+    });
+    
+    if (extracted.toString() != _extractedPreferences.toString()) {
+      setState(() {
+        _extractedPreferences = extracted;
+      });
+    }
   }
   
   ImageProvider? _avatarImageProvider(dynamic profile) {
@@ -159,8 +232,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       nickname: _nicknameController.text.trim().isNotEmpty 
           ? _nicknameController.text.trim() 
           : null,
-      allergies: _selectedAllergies.toList(),
-      dietaryPreferences: _selectedPreferences.toList(),
+      allergies: _extractedAllergies.toList(),
+      dietaryPreferences: _extractedPreferences.toList(),
     );
     
     if (mounted) {
@@ -282,55 +355,67 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
+                      color: Colors.black87,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                l10n.allergiesDesc,
+                '请输入您的过敏源，系统会自动识别（如：海鲜、花生、鸡蛋等）',
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontSize: 14,
                 ),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.red.shade200!,
-                    width: 1.5,
-                  ),
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _allergyKeys.map((key) {
-                    final isSelected = _selectedAllergies.contains(key);
-                    return FilterChip(
-                      label: Text(_getAllergyLabel(l10n, key)),
-                      selected: isSelected,
-                      selectedColor: Colors.red.shade300,
-                      checkmarkColor: Colors.white,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: isSelected ? Colors.red.shade300! : Colors.red.shade200!,
-                        width: 1.5,
+              Card(
+                elevation: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: _allergiesController,
+                        maxLines: 2,
+                        style: const TextStyle(color: Colors.black87),
+                        decoration: InputDecoration(
+                          hintText: '例如：海鲜、花生、鸡蛋',
+                          hintStyle: TextStyle(color: Colors.grey.shade400),
+                          prefixIcon: Icon(Icons.warning_amber_outlined, color: Colors.red.shade700),
+                          border: const OutlineInputBorder(),
+                        ),
                       ),
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedAllergies.add(key);
-                          } else {
-                            _selectedAllergies.remove(key);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
+                      if (_extractedAllergies.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '已识别：',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _extractedAllergies.map((key) {
+                            return Chip(
+                              label: Text(
+                                _getAllergyLabel(l10n, key),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              backgroundColor: Colors.red.shade400,
+                              deleteIcon: const Icon(Icons.check, size: 16, color: Colors.white),
+                              onDeleted: () {},
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 32),
@@ -345,55 +430,67 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
+                      color: Colors.black87,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                l10n.preferencesDesc,
+                '请输入您的饮食偏好，系统会自动识别（如：素食、低糖、高蛋白等）',
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontSize: 14,
                 ),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.green.shade200!,
-                    width: 1.5,
-                  ),
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _preferenceKeys.map((key) {
-                    final isSelected = _selectedPreferences.contains(key);
-                    return FilterChip(
-                      label: Text(_getPreferenceLabel(l10n, key)),
-                      selected: isSelected,
-                      selectedColor: Colors.green.shade300,
-                      checkmarkColor: Colors.white,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: isSelected ? Colors.green.shade300! : Colors.green.shade200!,
-                        width: 1.5,
+              Card(
+                elevation: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: _preferencesController,
+                        maxLines: 2,
+                        style: const TextStyle(color: Colors.black87),
+                        decoration: InputDecoration(
+                          hintText: '例如：素食、低糖、高蛋白',
+                          hintStyle: TextStyle(color: Colors.grey.shade400),
+                          prefixIcon: Icon(Icons.restaurant_outlined, color: Colors.green.shade700),
+                          border: const OutlineInputBorder(),
+                        ),
                       ),
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedPreferences.add(key);
-                          } else {
-                            _selectedPreferences.remove(key);
-                          }
-                        });
-                      },
-                    );
-                  }).toList(),
+                      if (_extractedPreferences.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          '已识别：',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _extractedPreferences.map((key) {
+                            return Chip(
+                              label: Text(
+                                _getPreferenceLabel(l10n, key),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              backgroundColor: Colors.green.shade400,
+                              deleteIcon: const Icon(Icons.check, size: 16, color: Colors.white),
+                              onDeleted: () {},
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 32),

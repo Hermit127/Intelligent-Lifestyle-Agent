@@ -114,6 +114,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSuccess => 'Login successful';
 
   @override
+  String get loginFailed => 'Login failed';
+
+  @override
+  String get passwordIncorrect => 'Incorrect password';
+
+  @override
   String get registerSuccess => 'Registration successful';
 
   @override

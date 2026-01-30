@@ -341,53 +341,116 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
             const SizedBox(height: 12),
             
-            // 天数选择器
+            // 天数选择器 - 优化版本
             Card(
+              elevation: 2,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.calendar_today, size: 20, color: Colors.blue),
-                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.calendar_today, size: 24, color: Colors.blue),
+                        ),
+                        const SizedBox(width: 12),
                         const Text(
                           '旅游天数',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(16),
+                            gradient: LinearGradient(
+                              colors: [Colors.blue.shade400, Colors.blue.shade600],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.blue.withOpacity(0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
                           child: Text(
                             '$_selectedDays天',
-                            style: TextStyle(
-                              fontSize: 16,
+                            style: const TextStyle(
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue.shade700,
+                              color: Colors.white,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Wrap(
-                      spacing: 8,
+                      spacing: 10,
+                      runSpacing: 10,
                       children: [1, 2, 3, 4, 5, 7].map((days) {
-                        return ChoiceChip(
-                          label: Text('$days天'),
-                          selected: _selectedDays == days,
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                _selectedDays = days;
-                              });
-                            }
+                        final isSelected = _selectedDays == days;
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _selectedDays = days;
+                            });
                           },
+                          child: Container(
+                            width: 70,
+                            height: 70,
+                            decoration: BoxDecoration(
+                              gradient: isSelected 
+                                ? LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [Colors.blue.shade400, Colors.blue.shade600],
+                                  )
+                                : null,
+                              color: isSelected ? null : Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected ? Colors.blue.shade700 : Colors.grey.shade300,
+                                width: isSelected ? 3 : 1.5,
+                              ),
+                              boxShadow: isSelected ? [
+                                BoxShadow(
+                                  color: Colors.blue.withOpacity(0.4),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ] : [],
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '$days',
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '天',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                    color: isSelected ? Colors.white : Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         );
                       }).toList(),
                     ),
@@ -476,6 +539,9 @@ class _TravelScreenState extends State<TravelScreen> {
             if (_planResult != null) ...[
               const SizedBox(height: 24),
               
+              // 酒店推荐按钮
+              _buildHotelRecommendButton(),
+              
               // 地图展示（如果有地图数据）
               _buildMapSection(),
               
@@ -493,6 +559,65 @@ class _TravelScreenState extends State<TravelScreen> {
               _buildPlanResult(),
             ],
           ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildHotelRecommendButton() {
+    final destination = _planResult?['destination'];
+    final itinerary = _planResult?['itinerary'];
+    
+    if (destination == null || itinerary == null) {
+      return const SizedBox.shrink();
+    }
+    
+    return Card(
+      color: Colors.blue.shade50,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        onTap: () {
+          // 导航到酒店推荐界面，传递目的地和行程数据
+          context.push('/hotel-recommend', extra: {
+            'destination': destination,
+            'itinerary': itinerary,
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.hotel, color: Colors.white, size: 28),
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '推荐附近酒店',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      '基于行程自动推荐合适的住宿',
+                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios, color: Colors.blue),
+            ],
+          ),
         ),
       ),
     );

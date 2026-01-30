@@ -296,6 +296,18 @@ abstract class AppLocalizations {
   /// **'登录成功'**
   String get loginSuccess;
 
+  /// No description provided for @loginFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录失败'**
+  String get loginFailed;
+
+  /// No description provided for @passwordIncorrect.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码错误'**
+  String get passwordIncorrect;
+
   /// No description provided for @registerSuccess.
   ///
   /// In zh, this message translates to:

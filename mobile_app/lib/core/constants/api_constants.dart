@@ -43,6 +43,12 @@ class ApiConstants {
   static const String caloriesToday = '/health/calories/today';
   static const String caloriesTrack = '/health/calories/track';
   
+  // 地图服务相关
+  static const String restaurantRecommend = '/map-services/restaurants/recommend';
+  static const String hotelRecommend = '/map-services/hotels/recommend';
+  static const String routePlan = '/map-services/routes/plan';
+  static const String emergencyRecommend = '/map-services/emergency/recommend';
+  
   // Token 计费
   static const int tokenMenuRecognition = 10;
   static const int tokenTravelPlanning = 50;

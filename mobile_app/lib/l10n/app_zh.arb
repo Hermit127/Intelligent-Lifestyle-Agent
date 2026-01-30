@@ -68,6 +68,8 @@
   "goToRegister": "去注册",
   "goToLogin": "去登录",
   "loginSuccess": "登录成功",
+  "loginFailed": "登录失败",
+  "passwordIncorrect": "密码错误",
   "registerSuccess": "注册成功",
   "pleaseEnterUsername": "请输入用户名",
   "pleaseEnterPassword": "请输入密码",

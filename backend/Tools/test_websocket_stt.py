@@ -108,7 +108,7 @@ def test_network_connectivity():
         context = ssl.create_default_context()
         
         # 创建 socket 连接
-        with socket.create_connection((host, port), timeout=10) as sock:
+        with socket.create_connection((host, port), timeout=100) as sock:
             with context.wrap_socket(sock, server_hostname=host) as ssock:
                 print(f"✅ 可以连接到 {host}:{port}")
                 print(f"   使用的 SSL 版本: {ssock.version()}")
@@ -133,7 +133,7 @@ def test_http_api():
     
     for url in test_urls:
         try:
-            response = requests.get(url, timeout=10)
+            response = requests.get(url, timeout=100)
             print(f"✅ 可以访问 {url} (状态码: {response.status_code})")
         except Exception as e:
             print(f"❌ 无法访问 {url}: {e}")
@@ -253,21 +253,21 @@ def test_simple_websocket():
     # 在后台线程中运行 WebSocket
     wst = threading.Thread(target=ws.run_forever, kwargs={
         'ping_interval': 10,
-        'ping_timeout': 5
+        'ping_timeout': 50
     })
     wst.daemon = True
     wst.start()
     
     # 等待结果
     try:
-        event_type, data = result_queue.get(timeout=15)
+        event_type, data = result_queue.get(timeout=150)
         
         if event_type == "open":
             print("✅ 连接成功建立")
             
             # 等待服务器响应
             try:
-                msg_type, msg_data = result_queue.get(timeout=5)
+                msg_type, msg_data = result_queue.get(timeout=50)
                 if msg_type == "message":
                     print(f"✅ 收到服务器响应: {msg_data}")
                     return True

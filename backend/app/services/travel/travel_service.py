@@ -311,10 +311,10 @@ class TravelService:
             "current_plan_type": current_plan_type,
             
             # 新增地图相关
-            "map_config": map_config,
-            "attractions": attractions_list,
-            "route": route_info,
-            "real_time_weather": real_time_weather,
+            "map_config": map_config.dict() if map_config else None,
+            "attractions": [attr.dict() for attr in attractions_list] if attractions_list else None,
+            "route": route_info.dict() if route_info else None,
+            "real_time_weather": real_time_weather.dict() if real_time_weather else None,
             
             # 新增时间轴
             "timeline": timeline,

@@ -13,6 +13,10 @@ import '../../screens/user/profile_edit_screen.dart';
 import '../../screens/user/health_profile_screen.dart';
 import '../../screens/travel/travel_history_screen.dart';
 import '../../screens/travel/travel_history_detail_screen.dart';
+import '../../screens/map_services/restaurant_screen.dart';
+import '../../screens/map_services/hotel_screen.dart';
+import '../../screens/map_services/emergency_screen.dart';
+import '../../screens/map_services/route_screen.dart';
 
 /// 应用路由配置
 class AppRouter {
@@ -108,6 +112,38 @@ class AppRouter {
         GoRoute(
           path: '/user/health',
           builder: (context, state) => const HealthProfileScreen(),
+        ),
+        
+        // 地图服务 - 餐厅推荐
+        GoRoute(
+          path: '/restaurant',
+          builder: (context, state) => const RestaurantScreen(),
+        ),
+        
+        // 地图服务 - 酒店推荐
+        GoRoute(
+          path: '/hotel-recommend',
+          builder: (context, state) {
+            final extra = state.extra as Map<String, dynamic>?;
+            final destination = extra?['destination'] as String? ?? '';
+            final itinerary = extra?['itinerary'] as List<dynamic>? ?? [];
+            return HotelScreen(
+              destination: destination,
+              itinerary: itinerary,
+            );
+          },
+        ),
+        
+        // 地图服务 - 紧急服务
+        GoRoute(
+          path: '/emergency',
+          builder: (context, state) => const EmergencyScreen(),
+        ),
+        
+        // 地图服务 - 路线规划
+        GoRoute(
+          path: '/route',
+          builder: (context, state) => const RouteScreen(),
         ),
       ],
     );

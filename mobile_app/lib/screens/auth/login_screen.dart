@@ -44,7 +44,10 @@ class _LoginScreenState extends State<LoginScreen> {
         context.go('/home');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.error)),
+          SnackBar(
+            content: Text(l10n.passwordIncorrect),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }

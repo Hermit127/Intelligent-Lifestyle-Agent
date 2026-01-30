@@ -114,6 +114,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginSuccess => '登录成功';
 
   @override
+  String get loginFailed => '登录失败';
+
+  @override
+  String get passwordIncorrect => '密码错误';
+
+  @override
   String get registerSuccess => '注册成功';
 
   @override

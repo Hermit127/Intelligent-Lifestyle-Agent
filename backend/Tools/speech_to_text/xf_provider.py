@@ -232,7 +232,7 @@ class XunFeiSttClient(SpeechToTextClient):
         
         # 等待结果（最多30秒）
         try:
-            result_type, result_data = result_queue.get(timeout=30)
+            result_type, result_data = result_queue.get(timeout=300)
             
             if result_type == "success":
                 print(f"识别完成，总文本: {result_data}")

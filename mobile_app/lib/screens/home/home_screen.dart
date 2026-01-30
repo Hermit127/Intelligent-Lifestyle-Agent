@@ -6,6 +6,7 @@ import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../services/weather_service.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
@@ -16,10 +17,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final WeatherService _weatherService = WeatherService();
+  Map<String, dynamic>? _weatherData;
+  bool _isLoadingWeather = false;
+  
   @override
   void initState() {
     super.initState();
     _loadData();
+    _loadWeather();
   }
   
   Future<void> _loadData() async {
@@ -30,6 +36,39 @@ class _HomeScreenState extends State<HomeScreen> {
       userProvider.loadProfile(),
       tokenProvider.loadBalance(),
     ]);
+  }
+  
+  Future<void> _loadWeather() async {
+    setState(() {
+      _isLoadingWeather = true;
+    });
+    
+    try {
+      debugPrint('开始加载天气数据...');
+      final weather = await _weatherService.getCurrentWeather();
+      debugPrint('天气数据加载完成: $weather');
+      
+      if (mounted) {
+        setState(() {
+          _weatherData = weather;
+          _isLoadingWeather = false;
+        });
+        
+        if (weather != null) {
+          debugPrint('天气显示成功: ${weather['temperature']}°C ${weather['weather']}');
+        } else {
+          debugPrint('天气数据为空');
+        }
+      }
+    } catch (e, stackTrace) {
+      debugPrint('加载天气失败: $e');
+      debugPrint('堆栈跟踪: $stackTrace');
+      if (mounted) {
+        setState(() {
+          _isLoadingWeather = false;
+        });
+      }
+    }
   }
   
   String _getGreeting(BuildContext context) {
@@ -190,6 +229,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    // 天气信息
+                    _buildWeatherWidget(),
                   ],
                 ),
               ),
@@ -258,6 +299,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: Icons.favorite,
                       color: Colors.red,
                       onTap: () => context.push('/user/health'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              
+              // 地图服务
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      context,
+                      title: '附近餐厅',
+                      icon: Icons.restaurant,
+                      color: Colors.orange,
+                      onTap: () => context.push('/restaurant'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildQuickActionCard(
+                      context,
+                      title: '紧急服务',
+                      icon: Icons.emergency,
+                      color: Colors.red,
+                      onTap: () => context.push('/emergency'),
                     ),
                   ),
                 ],
@@ -413,11 +480,214 @@ class _HomeScreenState extends State<HomeScreen> {
         // 刷新 Token 余额
         context.read<TokenProvider>().loadBalance();
       } else {
+        // 显示具体的错误消息
+        final message = result?['message'] ?? l10n.alreadySignedIn;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.alreadySignedIn)),
+          SnackBar(content: Text(message)),
         );
       }
     }
+  }
+  
+  /// 构建天气组件
+  Widget _buildWeatherWidget() {
+    if (_isLoadingWeather) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.25),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.3),
+            width: 1,
+          ),
+        ),
+        child: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+          ),
+        ),
+      );
+    }
+    
+    if (_weatherData == null) {
+      return GestureDetector(
+        onTap: _loadWeather,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.25),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.3),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.refresh,
+                size: 18,
+                color: Colors.white.withOpacity(0.95),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '天气',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.95),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    
+    final weather = _weatherData!['weather'] ?? '未知';
+    final temperature = _weatherData!['temperature'] ?? '--';
+    final weatherIcon = _weatherService.getWeatherIcon(weather);
+    
+    return GestureDetector(
+      onTap: () {
+        _showWeatherDetail(context);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.25),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Colors.white.withOpacity(0.3),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              weatherIcon,
+              style: const TextStyle(
+                fontSize: 24,
+                height: 1,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$temperature°',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    height: 1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  weather,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.9),
+                    fontSize: 11,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  /// 显示天气详情
+  void _showWeatherDetail(BuildContext context) {
+    if (_weatherData == null) return;
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Text(_weatherService.getWeatherIcon(_weatherData!['weather'] ?? '未知')),
+            const SizedBox(width: 8),
+            Text('${_weatherData!['city']} 天气'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildWeatherRow('天气', _weatherData!['weather'] ?? '未知'),
+            _buildWeatherRow('温度', '${_weatherData!['temperature']}°C'),
+            _buildWeatherRow('湿度', '${_weatherData!['humidity']}%'),
+            _buildWeatherRow('风向', _weatherData!['windDirection'] ?? '未知'),
+            _buildWeatherRow('风力', '${_weatherData!['windPower']}级'),
+            const SizedBox(height: 8),
+            Text(
+              '更新时间: ${_weatherData!['reportTime']}',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _loadWeather();
+            },
+            child: const Text('刷新'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildWeatherRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.grey.shade600,
+              fontSize: 14,
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
   }
   
   /// 显示语言切换对话框

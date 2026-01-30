@@ -1,0 +1,382 @@
+"""
+紧急服务推荐
+识别用户突发或高需求场景，推荐周边紧急服务
+"""
+import json
+from typing import List, Dict, Tuple, Optional
+from datetime import datetime
+from openai import AsyncOpenAI
+from app.core.config import settings
+from app.services.travel.amap_service import AMapService
+from app.schemas.map_services import (
+    EmergencyScenario,
+    EmergencyService,
+    EmergencyServiceRequest,
+    EmergencyServiceResponse,
+    Location
+)
+
+
+class EmergencyServiceRecommendationService:
+    """紧急服务推荐服务类"""
+    
+    def __init__(self):
+        self.amap_service = AMapService()
+        # 使用DeepSeek进行场景识别
+        self.ai_client = AsyncOpenAI(
+            api_key=settings.DEEPSEEK_API_KEY,
+            base_url=settings.DEEPSEEK_API_BASE
+        )
+    
+    async def recommend_emergency_services(
+        self,
+        request: EmergencyServiceRequest
+    ) -> EmergencyServiceResponse:
+        """
+        推荐紧急服务主流程
+        
+        1. 识别紧急场景
+        2. 确定需要的服务类型
+        3. 搜索周边服务点
+        4. 排序和过滤（优先营业中的）
+        5. 生成紧急提示
+        """
+        # 1. 识别紧急场景
+        scenario = await self._identify_emergency_scenario(
+            user_input=request.user_input,
+            current_time=request.current_time
+        )
+        
+        # 2. 搜索各类服务点
+        all_services = []
+        for service_type in scenario.service_types:
+            services = await self.amap_service.search_emergency_services(
+                location=(request.user_location.longitude, request.user_location.latitude),
+                service_type=service_type,
+                radius=request.radius,
+                only_open=False,  # 先搜索所有的，后面再优先排序
+                limit=10
+            )
+            all_services.extend(services)
+        
+        # 3. 排序和打分
+        ranked_services = self._rank_emergency_services(
+            services=all_services,
+            scenario=scenario,
+            is_night=self._is_night_time(request.current_time)
+        )
+        
+        # 4. 生成推荐理由
+        for service in ranked_services:
+            service.recommendation_reason = self._generate_recommendation_reason(
+                service=service,
+                scenario=scenario
+            )
+        
+        # 5. 生成紧急提示
+        emergency_tips = self._generate_emergency_tips(scenario, ranked_services)
+        
+        return EmergencyServiceResponse(
+            success=True,
+            scenario=scenario,
+            services=ranked_services[:10],  # 最多返回10个
+            emergency_tips=emergency_tips,
+            total_count=len(ranked_services),
+            search_radius=request.radius
+        )
+    
+    async def _identify_emergency_scenario(
+        self,
+        user_input: str,
+        current_time: Optional[str] = None
+    ) -> EmergencyScenario:
+        """
+        使用AI识别紧急场景
+        
+        Args:
+            user_input: 用户描述的场景
+            current_time: 当前时间
+            
+        Returns:
+            识别的场景对象
+        """
+        # 判断是否夜间
+        is_night = self._is_night_time(current_time)
+        time_context = "现在是夜间时段" if is_night else "现在是白天时段"
+        
+        prompt = f"""你是一个紧急场景识别专家。请分析用户的情况，判断需要什么紧急服务。
+
+用户描述：{user_input}
+时间背景：{time_context}
+
+请识别以下信息（以JSON格式返回）：
+1. scenario_type: 场景类型（如"生病"、"手机没电"、"车辆缺油"等）
+2. severity: 严重程度（"high"高/"medium"中/"low"低）
+3. service_types: 需要的服务类型数组，可选值：["hospital", "pharmacy", "convenience_store", "gas_station"]
+   - hospital: 医院（严重生病、受伤）
+   - pharmacy: 药店（轻微不适、需要买药）
+   - convenience_store: 便利店（手机没电、需要日用品、饿了但不是正餐时间）
+   - gas_station: 加油站（车辆缺油）
+4. keywords: 关键词数组（从用户输入中提取的关键词）
+5. time_sensitive: 是否时间敏感（true/false）
+6. description: 场景描述（一句话概括用户的情况）
+
+注意：
+- 根据severity合理选择服务类型，high应该推荐医院，medium/low可以推荐药店
+- 如果是夜间，优先考虑24小时营业的场所
+- service_types至少要有一个
+
+只返回JSON，不要其他解释。"""
+
+        try:
+            response = await self.ai_client.chat.completions.create(
+                model="deepseek-chat",
+                messages=[
+                    {"role": "system", "content": "你是一个专业的紧急场景识别助手，只返回JSON格式的结果。"},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3
+            )
+            
+            content = response.choices[0].message.content.strip()
+            
+            # 提取JSON
+            if "```json" in content:
+                content = content.split("```json")[1].split("```")[0].strip()
+            elif "```" in content:
+                content = content.split("```")[1].split("```")[0].strip()
+            
+            scenario_data = json.loads(content)
+            return EmergencyScenario(**scenario_data)
+            
+        except Exception as e:
+            print(f"识别紧急场景失败: {e}")
+            # 返回默认场景（便利店）
+            return EmergencyScenario(
+                scenario_type="其他需求",
+                severity="medium",
+                service_types=["convenience_store"],
+                keywords=[user_input],
+                time_sensitive=False,
+                description=user_input
+            )
+    
+    def _rank_emergency_services(
+        self,
+        services: List[Dict],
+        scenario: EmergencyScenario,
+        is_night: bool
+    ) -> List[EmergencyService]:
+        """
+        对紧急服务点进行排序和打分
+        
+        排序因素：
+        1. 营业状态（营业中优先，尤其是夜间）
+        2. 距离（越近越好）
+        3. 场景匹配度（医院 > 药店，对于高严重度场景）
+        """
+        scored_services = []
+        
+        for s in services:
+            score = 0.0
+            
+            # 营业状态分数（非常重要，尤其是夜间）
+            is_open = s.get("open_status", {}).get("is_open", False)
+            if is_open:
+                score += 100  # 营业中的服务点获得很高的分数
+                if is_night:
+                    score += 50  # 夜间营业加更多分
+            
+            # 距离分数（5km内，越近分数越高）
+            distance_km = s["distance"] / 1000.0
+            if distance_km <= 0.5:
+                score += 50
+            elif distance_km <= 1:
+                score += 40
+            elif distance_km <= 2:
+                score += 30
+            elif distance_km <= 3:
+                score += 20
+            elif distance_km <= 5:
+                score += 10
+            
+            # 场景匹配度分数
+            service_type = s["service_type"]
+            if scenario.severity == "high":
+                # 高严重度：医院优先
+                if service_type == "hospital":
+                    score += 50
+                elif service_type == "pharmacy":
+                    score += 20
+            elif scenario.severity == "medium":
+                # 中等严重度：药店和便利店都可以
+                if service_type == "pharmacy":
+                    score += 30
+                elif service_type == "convenience_store":
+                    score += 25
+            
+            # 时间敏感度加分
+            if scenario.time_sensitive and is_open:
+                score += 30
+            
+            service = EmergencyService(
+                id=s["id"],
+                name=s["name"],
+                address=s["address"],
+                location=Location(
+                    longitude=s["location"]["longitude"],
+                    latitude=s["location"]["latitude"]
+                ),
+                distance=s["distance"],
+                tel=s.get("tel"),
+                service_type=service_type,
+                open_status=s.get("open_status"),
+                priority_score=score
+            )
+            
+            scored_services.append(service)
+        
+        # 按分数降序排序
+        scored_services.sort(key=lambda x: x.priority_score, reverse=True)
+        
+        return scored_services
+    
+    def _generate_recommendation_reason(
+        self,
+        service: EmergencyService,
+        scenario: EmergencyScenario
+    ) -> str:
+        """
+        生成推荐理由
+        
+        Args:
+            service: 服务点信息
+            scenario: 场景信息
+            
+        Returns:
+            推荐理由文本
+        """
+        reasons = []
+        
+        # 距离信息
+        distance_km = service.distance / 1000.0
+        if distance_km < 0.5:
+            reasons.append(f"距离极近，仅{int(service.distance)}米")
+        elif distance_km < 1:
+            reasons.append(f"距离很近，约{distance_km:.1f}公里")
+        else:
+            reasons.append(f"距离约{distance_km:.1f}公里")
+        
+        # 营业状态（最重要）
+        if service.open_status and service.open_status.get("is_open"):
+            reasons.append("营业中")
+        else:
+            reasons.append("可能未营业，建议电话确认")
+        
+        # 服务类型说明
+        type_descriptions = {
+            "hospital": "可提供医疗救治",
+            "pharmacy": "可购买药品",
+            "convenience_store": "24小时便利店",
+            "gas_station": "提供加油服务"
+        }
+        if service.service_type in type_descriptions:
+            reasons.append(type_descriptions[service.service_type])
+        
+        # 联系方式
+        if service.tel:
+            reasons.append(f"电话：{service.tel}")
+        
+        return "；".join(reasons)
+    
+    def _generate_emergency_tips(
+        self,
+        scenario: EmergencyScenario,
+        services: List[EmergencyService]
+    ) -> List[str]:
+        """
+        生成紧急提示
+        
+        Args:
+            scenario: 场景信息
+            services: 服务点列表
+            
+        Returns:
+            提示列表
+        """
+        tips = []
+        
+        # 根据严重程度给出建议
+        if scenario.severity == "high":
+            tips.append("⚠️ 情况紧急，建议立即前往最近的医院或拨打120急救电话")
+            if services and services[0].tel:
+                tips.append(f"最近医院电话：{services[0].tel}")
+        elif scenario.severity == "medium":
+            tips.append("建议前往附近药店或便利店")
+            if scenario.time_sensitive:
+                tips.append("如果是夜间，请注意查看营业时间")
+        else:
+            tips.append("为您推荐了附近的服务点，可根据需要选择")
+        
+        # 营业中的服务点数量
+        open_services = [s for s in services if s.open_status and s.open_status.get("is_open")]
+        if open_services:
+            tips.append(f"找到{len(open_services)}家营业中的服务点")
+        else:
+            tips.append("⚠️ 当前时段可能部分服务点未营业，建议提前电话确认")
+        
+        # 距离提示
+        if services:
+            nearest = services[0]
+            distance_km = nearest.distance / 1000.0
+            if distance_km < 1:
+                tips.append(f"最近的{self._get_service_name(nearest.service_type)}距离您仅{distance_km:.1f}公里")
+            else:
+                tips.append(f"最近的{self._get_service_name(nearest.service_type)}距离约{distance_km:.1f}公里")
+        
+        # 特定场景的额外提示
+        if "hospital" in scenario.service_types:
+            tips.append("💡 如果情况危急，请立即拨打120急救电话")
+        
+        if "gas_station" in scenario.service_types:
+            tips.append("💡 建议提前查看加油站的油品类型和价格")
+        
+        return tips
+    
+    def _get_service_name(self, service_type: str) -> str:
+        """获取服务类型的中文名称"""
+        names = {
+            "hospital": "医院",
+            "pharmacy": "药店",
+            "convenience_store": "便利店",
+            "gas_station": "加油站"
+        }
+        return names.get(service_type, "服务点")
+    
+    def _is_night_time(self, current_time: Optional[str] = None) -> bool:
+        """
+        判断是否为夜间时段（22:00-6:00）
+        
+        Args:
+            current_time: 当前时间字符串（格式：HH:MM 或 完整时间字符串）
+            
+        Returns:
+            是否为夜间
+        """
+        if not current_time:
+            # 使用系统时间
+            now = datetime.now()
+            hour = now.hour
+        else:
+            try:
+                # 尝试解析时间
+                if ":" in current_time:
+                    time_str = current_time.split()[0] if " " in current_time else current_time
+                    hour = int(time_str.split(":")[0])
+                else:
+                    return False
+            except:
+                return False
+        
+        # 22:00-6:00 为夜间
+        return hour >= 22 or hour < 6

@@ -42,8 +42,14 @@ dependencies:
   # 权限
   permission_handler: ^11.2.0
   
+  # 定位
+  geolocator: ^13.0.2
+  
   # 日期时间
   intl: ^0.20.2
+  
+  # HTTP请求（用于天气API）
+  http: ^1.2.0
   
   # 工具库
   flutter_dotenv: ^5.1.0

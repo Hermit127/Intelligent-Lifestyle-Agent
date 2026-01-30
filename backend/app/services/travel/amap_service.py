@@ -45,7 +45,7 @@ class AMapService:
         
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
                     if data.get("status") == "1" and data.get("districts"):
@@ -105,7 +105,7 @@ class AMapService:
         
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
                     if data.get("status") == "1" and data.get("pois"):
@@ -277,7 +277,7 @@ class AMapService:
         
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
                     if data.get("status") == "1" and data.get("lives"):
@@ -342,7 +342,7 @@ class AMapService:
         
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=15)) as response:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=150)) as response:
                     data = await response.json()
                     
                     if data.get("status") == "1" and data.get("route"):
@@ -523,4 +523,652 @@ class AMapService:
                 "name": "打车/地铁",
                 "description": f"约{int(duration/60)}分钟,打车预计{int(km * 2.5)}元"
             }
+    
+    async def search_restaurants(
+        self,
+        location: Tuple[float, float],
+        radius: int = 3000,
+        keywords: Optional[str] = None,
+        cuisine_type: Optional[str] = None,
+        min_rating: Optional[float] = None,
+        max_price: Optional[int] = None,
+        sort_by: str = "distance",
+        limit: int = 20
+    ) -> List[Dict]:
+        """
+        搜索周边餐厅
+        
+        Args:
+            location: 用户位置 (longitude, latitude)
+            radius: 搜索半径（米），默认3000米
+            keywords: 关键词（如"火锅"、"川菜"）
+            cuisine_type: 菜系类型
+            min_rating: 最低评分
+            max_price: 最高人均消费
+            sort_by: 排序方式 (distance/rating/comprehensive)
+            limit: 返回结果数量
+            
+        Returns:
+            餐厅列表
+        """
+        if not self.api_key:
+            return []
+        
+        url = f"{self.base_url}/place/around"
+        
+        # 构建搜索参数
+        search_keywords = []
+        if keywords:
+            search_keywords.append(keywords)
+        if cuisine_type:
+            search_keywords.append(cuisine_type)
+        
+        # 如果没有关键词，默认搜索"餐厅"
+        keyword_str = " ".join(search_keywords) if search_keywords else "餐厅"
+        
+        params = {
+            "key": self.api_key,
+            "location": f"{location[0]},{location[1]}",
+            "keywords": keyword_str,
+            "types": "050000|餐饮服务",  # 餐饮服务类型
+            "radius": radius,
+            "offset": min(limit, 25),
+            "extensions": "all",
+            "sortrule": "distance"  # 先按距离排序
+        }
+        
+        restaurants = []
+        
+        print(f"🍽️ 餐厅搜索参数: location={location}, keywords={keyword_str}, radius={radius}")
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
+                    data = await response.json()
+                    
+                    print(f"📍 餐厅搜索响应: status={data.get('status')}, count={data.get('count')}, info={data.get('info')}")
+                    if data.get("pois"):
+                        print(f"✅ 找到 {len(data['pois'])} 个餐厅POI")
+                    else:
+                        print(f"❌ 未找到餐厅POI数据，完整响应: {data}")
+                    
+                    if data.get("status") == "1" and data.get("pois"):
+                        for poi in data["pois"]:
+                            poi_location = poi.get("location", "").split(",")
+                            
+                            if len(poi_location) == 2:
+                                biz_ext = poi.get("biz_ext", {})
+                                rating = biz_ext.get("rating", "")
+                                cost = biz_ext.get("cost", "")
+                                
+                                # 确保rating和cost是字符串类型
+                                if isinstance(rating, list):
+                                    rating = ""
+                                if isinstance(cost, list):
+                                    cost = ""
+                                
+                                # 提取评分和价格
+                                try:
+                                    rating_float = float(rating) if rating else 0
+                                    cost_int = int(cost) if cost else 0
+                                except:
+                                    rating_float = 0
+                                    cost_int = 0
+                                
+                                # 过滤条件
+                                if min_rating and rating_float < min_rating:
+                                    continue
+                                if max_price and cost_int > max_price:
+                                    continue
+                                
+                                # 确保business_area是字符串
+                                business_area = poi.get("business_area", "")
+                                if isinstance(business_area, list):
+                                    business_area = ""
+                                
+                                # 确保tel是字符串
+                                tel = poi.get("tel", "")
+                                if isinstance(tel, list):
+                                    tel = ""
+                                
+                                restaurant = {
+                                    "id": poi.get("id"),
+                                    "name": poi.get("name"),
+                                    "type": poi.get("type"),
+                                    "address": poi.get("address", ""),
+                                    "location": {
+                                        "longitude": float(poi_location[0]),
+                                        "latitude": float(poi_location[1])
+                                    },
+                                    "distance": int(poi.get("distance", 0)),
+                                    "tel": tel,
+                                    "rating": rating,
+                                    "rating_float": rating_float,
+                                    "cost": cost,
+                                    "cost_int": cost_int,
+                                    "business_area": business_area,
+                                    "open_status": self._parse_open_status(poi.get("biz_ext", {}))
+                                }
+                                
+                                restaurants.append(restaurant)
+        except Exception as e:
+            print(f"搜索餐厅失败: {e}")
+        
+        # 根据排序方式排序
+        if sort_by == "rating":
+            restaurants.sort(key=lambda x: x["rating_float"], reverse=True)
+        elif sort_by == "comprehensive":
+            # 综合排序：距离、评分、营业状态
+            restaurants.sort(key=lambda x: (
+                -x["rating_float"] * 100,  # 评分权重
+                -int(x["open_status"].get("is_open", False)) * 1000,  # 营业状态权重
+                x["distance"]  # 距离权重
+            ))
+        
+        return restaurants[:limit]
+    
+    async def search_hotels(
+        self,
+        location: Tuple[float, float],
+        radius: int = 5000,
+        keywords: Optional[str] = None,
+        min_rating: Optional[float] = None,
+        max_price: Optional[int] = None,
+        preferences: Optional[List[str]] = None,
+        sort_by: str = "comprehensive",
+        limit: int = 20
+    ) -> List[Dict]:
+        """
+        搜索周边酒店
+        
+        Args:
+            location: 中心位置 (longitude, latitude)
+            radius: 搜索半径（米），默认5000米
+            keywords: 关键词
+            min_rating: 最低评分
+            max_price: 最高价格
+            preferences: 用户偏好（如"家庭出行"、"商务"、"性价比"）
+            sort_by: 排序方式 (distance/rating/comprehensive)
+            limit: 返回结果数量
+            
+        Returns:
+            酒店列表
+        """
+        if not self.api_key:
+            return []
+        
+        url = f"{self.base_url}/place/around"
+        
+        # 根据偏好调整关键词
+        search_keywords = []
+        if keywords:
+            search_keywords.append(keywords)
+        
+        if preferences:
+            for pref in preferences:
+                if "家庭" in pref or "亲子" in pref:
+                    search_keywords.append("亲子酒店")
+                elif "性价比" in pref or "经济" in pref:
+                    search_keywords.append("经济型酒店")
+                elif "商务" in pref:
+                    search_keywords.append("商务酒店")
+                elif "豪华" in pref or "高端" in pref:
+                    search_keywords.append("豪华酒店")
+        
+        keyword_str = " ".join(search_keywords) if search_keywords else "酒店"
+        
+        params = {
+            "key": self.api_key,
+            "location": f"{location[0]},{location[1]}",
+            "keywords": keyword_str,
+            "types": "100000|酒店住宿",
+            "radius": radius,
+            "offset": min(limit, 25),
+            "extensions": "all",
+            "sortrule": "distance"
+        }
+        
+        hotels = []
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
+                    data = await response.json()
+                    
+                    if data.get("status") == "1" and data.get("pois"):
+                        for poi in data["pois"]:
+                            poi_location = poi.get("location", "").split(",")
+                            
+                            if len(poi_location) == 2:
+                                biz_ext = poi.get("biz_ext", {})
+                                rating = biz_ext.get("rating", "")
+                                cost = biz_ext.get("cost", "")
+                                
+                                # 确保rating和cost是字符串类型
+                                if isinstance(rating, list):
+                                    rating = ""
+                                if isinstance(cost, list):
+                                    cost = ""
+                                
+                                try:
+                                    rating_float = float(rating) if rating else 0
+                                    cost_int = int(cost) if cost else 0
+                                except:
+                                    rating_float = 0
+                                    cost_int = 0
+                                
+                                # 过滤条件
+                                if min_rating and rating_float < min_rating:
+                                    continue
+                                if max_price and cost_int > max_price:
+                                    continue
+                                
+                                # 确保business_area是字符串
+                                business_area = poi.get("business_area", "")
+                                if isinstance(business_area, list):
+                                    business_area = ""
+                                
+                                # 确保tel是字符串
+                                tel = poi.get("tel", "")
+                                if isinstance(tel, list):
+                                    tel = ""
+                                
+                                hotel = {
+                                    "id": poi.get("id"),
+                                    "name": poi.get("name"),
+                                    "type": poi.get("type"),
+                                    "address": poi.get("address", ""),
+                                    "location": {
+                                        "longitude": float(poi_location[0]),
+                                        "latitude": float(poi_location[1])
+                                    },
+                                    "distance": int(poi.get("distance", 0)),
+                                    "tel": tel,
+                                    "rating": rating,
+                                    "rating_float": rating_float,
+                                    "cost": cost,
+                                    "cost_int": cost_int,
+                                    "business_area": business_area
+                                }
+                                
+                                hotels.append(hotel)
+        except Exception as e:
+            print(f"搜索酒店失败: {e}")
+        
+        # 排序
+        if sort_by == "rating":
+            hotels.sort(key=lambda x: x["rating_float"], reverse=True)
+        elif sort_by == "comprehensive":
+            hotels.sort(key=lambda x: (
+                -x["rating_float"] * 100,
+                x["distance"]
+            ))
+        
+        return hotels[:limit]
+    
+    async def search_emergency_services(
+        self,
+        location: Tuple[float, float],
+        service_type: str,
+        radius: int = 5000,
+        only_open: bool = False,
+        limit: int = 10
+    ) -> List[Dict]:
+        """
+        搜索周边紧急服务
+        
+        Args:
+            location: 用户位置 (longitude, latitude)
+            service_type: 服务类型 (hospital/pharmacy/convenience_store/gas_station)
+            radius: 搜索半径（米）
+            only_open: 只返回营业中的
+            limit: 返回结果数量
+            
+        Returns:
+            服务点列表
+        """
+        if not self.api_key:
+            return []
+        
+        # 映射服务类型到高德POI类型
+        type_mapping = {
+            "hospital": ("医院", "090100"),
+            "pharmacy": ("药店", "090600"),
+            "convenience_store": ("便利店", "060100"),
+            "gas_station": ("加油站", "010300")
+        }
+        
+        if service_type not in type_mapping:
+            return []
+        
+        keywords, poi_type = type_mapping[service_type]
+        
+        url = f"{self.base_url}/place/around"
+        params = {
+            "key": self.api_key,
+            "location": f"{location[0]},{location[1]}",
+            "keywords": keywords,
+            "types": poi_type,
+            "radius": radius,
+            "offset": min(limit * 2, 25),  # 多取一些以便过滤
+            "extensions": "all",
+            "sortrule": "distance"
+        }
+        
+        services = []
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
+                    data = await response.json()
+                    
+                    print(f"紧急服务搜索响应: status={data.get('status')}, count={data.get('count')}, info={data.get('info')}")
+                    
+                    if data.get("status") == "1" and data.get("pois"):
+                        for poi in data["pois"]:
+                            poi_location = poi.get("location", "").split(",")
+                            
+                            if len(poi_location) == 2:
+                                open_status = self._parse_open_status(poi.get("biz_ext", {}))
+                                
+                                # 如果只要营业中的，过滤掉未营业的
+                                if only_open and not open_status.get("is_open", False):
+                                    continue
+                                
+                                # 确保tel是字符串
+                                tel = poi.get("tel", "")
+                                if isinstance(tel, list):
+                                    tel = ""
+                                
+                                service = {
+                                    "id": poi.get("id"),
+                                    "name": poi.get("name"),
+                                    "type": poi.get("type"),
+                                    "address": poi.get("address", ""),
+                                    "location": {
+                                        "longitude": float(poi_location[0]),
+                                        "latitude": float(poi_location[1])
+                                    },
+                                    "distance": int(poi.get("distance", 0)),
+                                    "tel": tel,
+                                    "open_status": open_status,
+                                    "service_type": service_type
+                                }
+                                
+                                services.append(service)
+                                
+                                if len(services) >= limit:
+                                    break
+        except Exception as e:
+            print(f"搜索紧急服务失败: {e}")
+            import traceback
+            traceback.print_exc()
+        
+        return services[:limit]
+    
+    def _parse_open_status(self, biz_ext: Dict) -> Dict:
+        """
+        解析营业状态
+        
+        Args:
+            biz_ext: 商户扩展信息
+            
+        Returns:
+            营业状态字典
+        """
+        open_time = biz_ext.get("open_time", "")
+        
+        # 简单解析营业状态
+        is_open = False
+        open_hours = ""
+        
+        if open_time:
+            open_hours = open_time
+            # 这里可以根据当前时间判断是否营业中
+            # 简化处理：如果有营业时间信息，认为可能营业
+            is_open = True
+        
+        return {
+            "is_open": is_open,
+            "open_hours": open_hours,
+            "open_time_detail": open_time
+        }
+    
+    async def calculate_walking_route(
+        self,
+        origin: Tuple[float, float],
+        destination: Tuple[float, float]
+    ) -> Optional[Dict]:
+        """
+        计算步行路线
+        
+        Args:
+            origin: 起点坐标 (longitude, latitude)
+            destination: 终点坐标 (longitude, latitude)
+            
+        Returns:
+            路线信息字典
+        """
+        if not self.api_key:
+            return None
+        
+        url = f"{self.base_url}/direction/walking"
+        params = {
+            "key": self.api_key,
+            "origin": f"{origin[0]},{origin[1]}",
+            "destination": f"{destination[0]},{destination[1]}"
+        }
+        
+        return await self._fetch_route(url, params, "walking")
+    
+    async def calculate_transit_route(
+        self,
+        origin: Tuple[float, float],
+        destination: Tuple[float, float],
+        city: str,
+        strategy: int = 0
+    ) -> Optional[Dict]:
+        """
+        计算公共交通路线
+        
+        Args:
+            origin: 起点坐标
+            destination: 终点坐标
+            city: 城市名称
+            strategy: 策略 (0-最快捷/1-最经济/2-最少换乘/3-最少步行)
+            
+        Returns:
+            路线信息字典
+        """
+        if not self.api_key:
+            return None
+        
+        url = f"{self.base_url}/direction/transit/integrated"
+        params = {
+            "key": self.api_key,
+            "origin": f"{origin[0]},{origin[1]}",
+            "destination": f"{destination[0]},{destination[1]}",
+            "city": city,
+            "strategy": strategy
+        }
+        
+        return await self._fetch_route(url, params, "transit")
+    
+    async def calculate_bicycling_route(
+        self,
+        origin: Tuple[float, float],
+        destination: Tuple[float, float]
+    ) -> Optional[Dict]:
+        """
+        计算骑行路线
+        
+        Args:
+            origin: 起点坐标
+            destination: 终点坐标
+            
+        Returns:
+            路线信息字典
+        """
+        if not self.api_key:
+            return None
+        
+        url = f"{self.base_url_v5}/direction/bicycling"
+        params = {
+            "key": self.api_key,
+            "origin": f"{origin[0]},{origin[1]}",
+            "destination": f"{destination[0]},{destination[1]}"
+        }
+        
+        return await self._fetch_route(url, params, "bicycling")
+    
+    async def _fetch_route(self, url: str, params: Dict, route_type: str) -> Optional[Dict]:
+        """
+        通用路线获取方法
+        
+        Args:
+            url: API URL
+            params: 请求参数
+            route_type: 路线类型 (walking/transit/bicycling/driving)
+            
+        Returns:
+            路线信息字典
+        """
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=150)) as response:
+                    data = await response.json()
+                    
+                    if data.get("status") == "1":
+                        if route_type == "walking":
+                            return self._parse_walking_route(data)
+                        elif route_type == "transit":
+                            return self._parse_transit_route(data)
+                        elif route_type == "bicycling":
+                            return self._parse_bicycling_route(data)
+                        elif route_type == "driving":
+                            return self._parse_driving_route(data)
+        except Exception as e:
+            print(f"获取{route_type}路线失败: {e}")
+        
+        return None
+    
+    def _parse_walking_route(self, data: Dict) -> Optional[Dict]:
+        """解析步行路线"""
+        route = data.get("route", {})
+        paths = route.get("paths", [])
+        
+        if paths:
+            path = paths[0]
+            steps = path.get("steps", [])
+            
+            polyline_points = []
+            for step in steps:
+                polyline = step.get("polyline", "")
+                if polyline:
+                    for point in polyline.split(";"):
+                        coords = point.split(",")
+                        if len(coords) == 2:
+                            polyline_points.append({
+                                "longitude": float(coords[0]),
+                                "latitude": float(coords[1])
+                            })
+            
+            return {
+                "route_type": "walking",
+                "distance": int(path.get("distance", 0)),
+                "duration": int(path.get("duration", 0)),
+                "polyline": polyline_points,
+                "steps": [
+                    {
+                        "instruction": step.get("instruction"),
+                        "distance": int(step.get("distance", 0)),
+                        "duration": int(step.get("duration", 0))
+                    }
+                    for step in steps
+                ]
+            }
+        
+        return None
+    
+    def _parse_transit_route(self, data: Dict) -> Optional[Dict]:
+        """解析公交路线"""
+        route = data.get("route", {})
+        transits = route.get("transits", [])
+        
+        if transits:
+            transit = transits[0]
+            segments = transit.get("segments", [])
+            
+            return {
+                "route_type": "transit",
+                "distance": int(transit.get("distance", 0)),
+                "duration": int(transit.get("duration", 0)),
+                "walking_distance": int(transit.get("walking_distance", 0)),
+                "cost": float(transit.get("cost", 0)),
+                "segments": [
+                    {
+                        "instruction": seg.get("instruction", ""),
+                        "transit_mode": seg.get("transit", {}).get("type", ""),
+                        "transit_name": seg.get("transit", {}).get("name", ""),
+                        "distance": int(seg.get("distance", 0))
+                    }
+                    for seg in segments
+                ]
+            }
+        
+        return None
+    
+    def _parse_bicycling_route(self, data: Dict) -> Optional[Dict]:
+        """解析骑行路线"""
+        route = data.get("data", {}).get("paths", [])
+        
+        if route:
+            path = route[0]
+            steps = path.get("steps", [])
+            
+            polyline_points = []
+            for step in steps:
+                polyline = step.get("polyline", "")
+                if polyline:
+                    for point in polyline.split(";"):
+                        coords = point.split(",")
+                        if len(coords) == 2:
+                            polyline_points.append({
+                                "longitude": float(coords[0]),
+                                "latitude": float(coords[1])
+                            })
+            
+            return {
+                "route_type": "bicycling",
+                "distance": int(path.get("distance", 0)),
+                "duration": int(path.get("duration", 0)),
+                "polyline": polyline_points,
+                "steps": [
+                    {
+                        "instruction": step.get("instruction"),
+                        "distance": int(step.get("distance", 0)),
+                        "duration": int(step.get("duration", 0))
+                    }
+                    for step in steps
+                ]
+            }
+        
+        return None
+    
+    def _parse_driving_route(self, data: Dict) -> Optional[Dict]:
+        """解析驾车路线"""
+        route = data.get("route", {})
+        paths = route.get("paths", [])
+        
+        if paths:
+            path = paths[0]
+            return {
+                "route_type": "driving",
+                "distance": int(path.get("distance", 0)),
+                "duration": int(path.get("duration", 0)),
+                "traffic_lights": int(path.get("traffic_lights", 0)),
+                "tolls": int(path.get("tolls", 0))
+            }
+        
+        return None
 

@@ -23,6 +23,19 @@ from app.schemas.travel import (
     TravelPlanResponse,
     TravelPlanHistory,
 )
+from app.schemas.map_services import (
+    Location,
+    Restaurant,
+    RestaurantRecommendationRequest,
+    RestaurantRecommendationResponse,
+    Hotel,
+    HotelRecommendationRequest,
+    HotelRecommendationResponse,
+    RoutePlanRequest,
+    RoutePlanResponse,
+    EmergencyServiceRequest,
+    EmergencyServiceResponse,
+)
 
 __all__ = [
     # User
@@ -46,4 +59,16 @@ __all__ = [
     "TravelPlanRequest",
     "TravelPlanResponse",
     "TravelPlanHistory",
+    # Map Services
+    "Location",
+    "Restaurant",
+    "RestaurantRecommendationRequest",
+    "RestaurantRecommendationResponse",
+    "Hotel",
+    "HotelRecommendationRequest",
+    "HotelRecommendationResponse",
+    "RoutePlanRequest",
+    "RoutePlanResponse",
+    "EmergencyServiceRequest",
+    "EmergencyServiceResponse",
 ]

@@ -160,6 +160,16 @@ class ApiService {
     try {
       final response = await _dio.post(ApiConstants.userSignin);
       return response.data;
+    } on DioException catch (e) {
+      debugPrint('签到失败: $e');
+      // 如果是400错误，返回错误详情供上层处理
+      if (e.response?.statusCode == 400) {
+        return {
+          'success': false,
+          'message': e.response?.data['detail'] ?? '签到失败'
+        };
+      }
+      return null;
     } catch (e) {
       debugPrint('签到失败: $e');
       return null;
@@ -450,6 +460,130 @@ class ApiService {
     } catch (e) {
       debugPrint('追踪卡路里失败: $e');
       return null;
+    }
+  }
+  
+  // ===== 地图服务相关 =====
+  
+  /// 餐厅推荐
+  Future<Map<String, dynamic>?> recommendRestaurants({
+    required String userInput,
+    required double longitude,
+    required double latitude,
+    int radius = 3000,
+    int limit = 10,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.restaurantRecommend,
+        data: {
+          'user_input': userInput,
+          'user_location': {
+            'longitude': longitude,
+            'latitude': latitude,
+          },
+          'radius': radius,
+          'limit': limit,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('餐厅推荐失败: $e');
+      rethrow;
+    }
+  }
+  
+  /// 酒店推荐
+  Future<Map<String, dynamic>?> recommendHotels({
+    required String destination,
+    required List<dynamic> itinerary,
+    List<String>? userPreferences,
+    double? minRating,
+    int? maxPrice,
+    int radius = 5000,
+    int limit = 3,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.hotelRecommend,
+        data: {
+          'destination': destination,
+          'itinerary': itinerary,
+          if (userPreferences != null) 'user_preferences': userPreferences,
+          if (minRating != null) 'min_rating': minRating,
+          if (maxPrice != null) 'max_price': maxPrice,
+          'radius': radius,
+          'limit': limit,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('酒店推荐失败: $e');
+      rethrow;
+    }
+  }
+  
+  /// 路线规划
+  Future<Map<String, dynamic>?> planRoute({
+    required double originLongitude,
+    required double originLatitude,
+    required double destinationLongitude,
+    required double destinationLatitude,
+    String? destinationName,
+    String transportMode = 'auto',
+    String? city,
+    List<String>? userPreferences,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.routePlan,
+        data: {
+          'origin': {
+            'longitude': originLongitude,
+            'latitude': originLatitude,
+          },
+          'destination': {
+            'longitude': destinationLongitude,
+            'latitude': destinationLatitude,
+          },
+          if (destinationName != null) 'destination_name': destinationName,
+          'transport_mode': transportMode,
+          if (city != null) 'city': city,
+          if (userPreferences != null) 'user_preferences': userPreferences,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('路线规划失败: $e');
+      rethrow;
+    }
+  }
+  
+  /// 紧急服务推荐
+  Future<Map<String, dynamic>?> recommendEmergencyServices({
+    required String userInput,
+    required double longitude,
+    required double latitude,
+    String? currentTime,
+    int radius = 5000,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.emergencyRecommend,
+        data: {
+          'user_input': userInput,
+          'user_location': {
+            'longitude': longitude,
+            'latitude': latitude,
+          },
+          if (currentTime != null) 'current_time': currentTime,
+          'radius': radius,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('紧急服务推荐失败: $e');
+      rethrow;
     }
   }
 }
