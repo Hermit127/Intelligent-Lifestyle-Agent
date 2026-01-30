@@ -66,9 +66,12 @@ async def speech_to_text(
 
     # 讯飞要求 PCM 16kHz 单声道 L16；APP 上传多为 m4a，先转换
     fmt = infer_format(file.filename)
+    logger.info(f"收到音频文件: {file.filename}, 格式: {fmt}, 原始大小: {len(audio_bytes)} 字节")
+    
     pcm = to_pcm16_16k_mono(audio_bytes, fmt=fmt)
     if pcm is not None:
-        logger.debug("STT 音频已转换 %s -> PCM 16k mono, %d -> %d bytes", fmt, len(audio_bytes), len(pcm))
+        duration_seconds = len(pcm) / (16000 * 2)  # 16kHz, 16-bit (2 bytes)
+        logger.info(f"STT 音频已转换 {fmt} -> PCM 16k mono, {len(audio_bytes)} -> {len(pcm)} 字节, 时长约 {duration_seconds:.2f} 秒")
         audio_bytes = pcm
     else:
         logger.warning("STT 音频未转换（格式=%s），直接使用原字节；若缺 pydub/ffmpeg 可能导致讯飞格式错误", fmt)
@@ -77,11 +80,31 @@ async def speech_to_text(
         client = _get_stt_client()
         result = await asyncio.to_thread(client.transcribe, audio_bytes)
         return {"text": result.text, "provider": result.provider}
+    except RuntimeError as e:
+        error_msg = str(e)
+        logger.exception("语音识别失败: %s", error_msg)
+        
+        # 检查是否是讯飞API错误
+        if "10404" in error_msg or "no category route found" in error_msg:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="讯飞语音识别API配置错误或密钥已过期，请联系管理员更新API密钥",
+            )
+        elif "Broken pipe" in error_msg:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="语音识别服务连接中断，请稍后重试或使用文字输入",
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"语音识别服务暂时不可用，请使用文字输入",
+            )
     except Exception as e:
         logger.exception("语音识别失败: %s", e)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"语音识别服务不可用: {e}",
+            detail="语音识别服务暂时不可用，请使用文字输入",
         )
 
 

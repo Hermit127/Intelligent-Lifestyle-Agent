@@ -23,8 +23,8 @@ class XunFeiSttClient(SpeechToTextClient):
     使用官方 WebSocket API：wss://iat.cn-huabei-1.xf-yun.com/v1
     """
     
-    # WebSocket URL
-    WS_URL = "wss://iat.cn-huabei-1.xf-yun.com/v1"
+    # WebSocket URL - 使用通用域名而非区域域名
+    WS_URL = "wss://iat-api.xfyun.cn/v2/iat"
     
     def __init__(self) -> None:
         self._app_id = xf_settings.app_id
@@ -37,15 +37,15 @@ class XunFeiSttClient(SpeechToTextClient):
         print(f"初始化讯飞 WebSocket 客户端: app_id={self._app_id[:8]}...")
 
     def _generate_auth_url(self) -> str:
-        """生成带鉴权参数的 WebSocket URL"""
+        """生成带鉴权参数的 WebSocket URL - 使用V2 API"""
         # 获取当前时间（RFC1123格式，GMT时区）
         date = datetime.datetime.now(datetime.timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
         
-        # 主机名
-        host = "iat.cn-huabei-1.xf-yun.com"
+        # 主机名 - 使用通用域名
+        host = "iat-api.xfyun.cn"
         
-        # 构建签名原始字符串
-        signature_origin = f"host: {host}\ndate: {date}\nGET /v1 HTTP/1.1"
+        # 构建签名原始字符串 - V2 API 使用 /v2/iat
+        signature_origin = f"host: {host}\ndate: {date}\nGET /v2/iat HTTP/1.1"
         
         # 使用 HMAC-SHA256 计算签名
         signature_sha = hmac.new(
@@ -64,7 +64,7 @@ class XunFeiSttClient(SpeechToTextClient):
         
         # URL 编码参数
         import urllib.parse
-        auth_url = f"wss://iat.cn-huabei-1.xf-yun.com/v1?authorization={urllib.parse.quote(authorization)}&date={urllib.parse.quote(date)}&host={host}"
+        auth_url = f"wss://iat-api.xfyun.cn/v2/iat?authorization={urllib.parse.quote(authorization)}&date={urllib.parse.quote(date)}&host={host}"
         
         print(f"生成鉴权URL: {auth_url[:100]}...")
         return auth_url
@@ -89,10 +89,12 @@ class XunFeiSttClient(SpeechToTextClient):
                 data = json.loads(message)
                 print(f"收到消息: {json.dumps(data, indent=2, ensure_ascii=False)}")
                 
-                # 检查状态码
-                code = data.get("code")
-                if code != 0:
-                    error_msg = data.get("message", "未知错误")
+                # 检查状态码 - 讯飞可能返回 header.code 或直接 code
+                header = data.get("header", {})
+                code = header.get("code") if header else data.get("code")
+                
+                if code is not None and code != 0:
+                    error_msg = header.get("message") if header else data.get("message", "未知错误")
                     result_queue.put(("error", f"讯飞错误: code={code}, message={error_msg}"))
                     ws.close()
                     return
@@ -142,74 +144,81 @@ class XunFeiSttClient(SpeechToTextClient):
         def on_close(ws, close_status_code, close_msg):
             """连接关闭时的回调函数"""
             print(f"WebSocket 连接关闭: code={close_status_code}, msg={close_msg}")
-            if not is_final and not result_queue.empty():
+            if not is_final and result_queue.qsize() == 0:
+                # 如果还没收到最终结果，且队列为空，说明连接意外关闭
                 result_queue.put(("error", "连接意外关闭"))
 
         def on_open(ws):
             """连接打开时的回调函数"""
             print("WebSocket 连接已打开，准备发送音频数据...")
-    
-            # 发送开始帧 - 使用官方推荐的格式
-            start_frame = {
-                "common": {
-                    "app_id": app_id
-                },
-                "business": {
-                    "language": "zh_cn",
-                    "domain": "iat",
-                    "accent": "mandarin",
-                    "sample_rate": 16000,
-                    "vad_eos": 2000,
-                    "dwa": "wpgs",  # 动态修正
-                    "ptt": 1,  # 标点符号
-                    "rlang": "zh-cn"  # 结果语言
-                },
-                "data": {
-                    "status": 0,  # 0:开始
-                    "format": "audio/L16;rate=16000",
-                    "encoding": "raw",
-                    "audio": ""
-                }
-            }
-    
-            ws.send(json.dumps(start_frame))
-            print("已发送开始帧")
             
-            # 分片发送音频数据（每1280字节一个分片）
-            chunk_size = 1280  # 40ms的数据（16000*2*0.04=1280）
-            
-            # 将音频数据分片
-            for i in range(0, len(audio_bytes), chunk_size):
-                chunk = audio_bytes[i:i + chunk_size]
-                audio_b64 = base64.b64encode(chunk).decode('utf-8')
-                
-                data_frame = {
+            try:
+                # 发送开始帧 - 调整VAD参数以识别完整音频
+                start_frame = {
+                    "common": {
+                        "app_id": app_id
+                    },
+                    "business": {
+                        "language": "zh_cn",
+                        "domain": "iat",
+                        "accent": "mandarin",
+                        "vad_eos": 10000,  # VAD尾点检测时间，设置为10秒（最大值）
+                        "dwa": "wpgs"  # 动态修正
+                    },
                     "data": {
-                        "status": 1,  # 1:继续
+                        "status": 0,  # 0:开始
                         "format": "audio/L16;rate=16000",
                         "encoding": "raw",
-                        "audio": audio_b64
+                        "audio": ""
+                    }
+                }
+        
+                ws.send(json.dumps(start_frame))
+                print("已发送开始帧")
+                
+                # 分片发送音频数据（每1280字节一个分片）
+                chunk_size = 1280  # 40ms的数据（16000*2*0.04=1280）
+                total_chunks = (len(audio_bytes) + chunk_size - 1) // chunk_size
+                print(f"音频总大小: {len(audio_bytes)} 字节，将分为 {total_chunks} 个分片")
+                
+                # 将音频数据分片
+                for i in range(0, len(audio_bytes), chunk_size):
+                    chunk = audio_bytes[i:i + chunk_size]
+                    audio_b64 = base64.b64encode(chunk).decode('utf-8')
+                    
+                    data_frame = {
+                        "data": {
+                            "status": 1,  # 1:继续
+                            "format": "audio/L16;rate=16000",
+                            "encoding": "raw",
+                            "audio": audio_b64
+                        }
+                    }
+                    
+                    ws.send(json.dumps(data_frame))
+                    chunk_num = i//chunk_size + 1
+                    if chunk_num % 10 == 0:  # 每10个分片打印一次
+                        print(f"已发送音频分片 {chunk_num}/{total_chunks}")
+                    
+                    # 延迟40ms，模拟实时语音流（每个分片是40ms的音频）
+                    time.sleep(0.04)
+                
+                # 发送结束帧
+                end_frame = {
+                    "data": {
+                        "status": 2,  # 2:结束
+                        "format": "audio/L16;rate=16000",
+                        "encoding": "raw",
+                        "audio": ""
                     }
                 }
                 
-                ws.send(json.dumps(data_frame))
-                print(f"已发送音频分片 {i//chunk_size + 1}, 大小: {len(chunk)} 字节")
+                ws.send(json.dumps(end_frame))
+                print("已发送结束帧，等待识别结果...")
                 
-                # 稍微延迟一下，避免发送过快
-                time.sleep(0.02)
-            
-            # 发送结束帧
-            end_frame = {
-                "data": {
-                    "status": 2,  # 2:结束
-                    "format": "audio/L16;rate=16000",
-                    "encoding": "raw",
-                    "audio": ""
-                }
-            }
-            
-            ws.send(json.dumps(end_frame))
-            print("已发送结束帧")
+            except Exception as e:
+                print(f"发送音频数据时出错: {e}")
+                result_queue.put(("error", f"发送音频失败: {e}"))
 
         # 创建 WebSocket 连接
         print(f"正在连接 WebSocket: {auth_url}")
@@ -232,7 +241,7 @@ class XunFeiSttClient(SpeechToTextClient):
         
         # 等待结果（最多30秒）
         try:
-            result_type, result_data = result_queue.get(timeout=300)
+            result_type, result_data = result_queue.get(timeout=30)
             
             if result_type == "success":
                 print(f"识别完成，总文本: {result_data}")
