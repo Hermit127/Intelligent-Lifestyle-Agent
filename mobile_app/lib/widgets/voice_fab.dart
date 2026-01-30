@@ -1,0 +1,230 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
+import 'package:record/record.dart';
+
+import '../providers/token_provider.dart';
+import '../services/api_service.dart';
+
+/// 全局悬浮语音按钮。点击打开录音/输入界面，识别后调助手 API 并跳转。
+class VoiceFab extends StatelessWidget {
+  const VoiceFab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 20, bottom: 24),
+      child: FloatingActionButton(
+        onPressed: () => _openVoiceSheet(context),
+        heroTag: 'voice_fab',
+        child: const Icon(Icons.mic),
+      ),
+    );
+  }
+
+  void _openVoiceSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => _VoiceSheet(
+        onClose: () => Navigator.of(ctx).pop(),
+        onResult: (route, data, message) {
+          Navigator.of(ctx).pop();
+          try {
+            context.read<TokenProvider>().loadBalance();
+          } catch (_) {}
+          if (route.isNotEmpty && context.mounted) {
+            if (data != null) {
+              context.push(route, extra: data);
+            } else {
+              context.push(route);
+            }
+          }
+          if (message != null && message.isNotEmpty && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+          }
+        },
+      ),
+    );
+  }
+}
+
+class _VoiceSheet extends StatefulWidget {
+  final VoidCallback onClose;
+  final void Function(String route, Map<String, dynamic>? data, String? message) onResult;
+
+  const _VoiceSheet({required this.onClose, required this.onResult});
+
+  @override
+  State<_VoiceSheet> createState() => _VoiceSheetState();
+}
+
+class _VoiceSheetState extends State<_VoiceSheet> {
+  final TextEditingController _textController = TextEditingController();
+  final ApiService _api = ApiService();
+  final AudioRecorder _record = AudioRecorder();
+  bool _recording = false;
+  bool _loading = false;
+  String? _status;
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _record.dispose();
+    super.dispose();
+  }
+
+  Future<void> _requestMic() async {
+    final status = await Permission.microphone.request();
+    if (!status.isGranted) {
+      if (mounted) setState(() => _status = '需要麦克风权限');
+      return;
+    }
+  }
+
+  Future<void> _toggleRecord() async {
+    if (_loading) return;
+    if (_recording) {
+      await _stopAndSend();
+      return;
+    }
+    await _requestMic();
+    try {
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _record.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      if (mounted) setState(() {
+        _recording = true;
+        _status = '正在录音…';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _status = '录音失败: $e');
+    }
+  }
+
+  Future<void> _stopAndSend() async {
+    try {
+      final path = await _record.stop();
+      if (mounted) setState(() {
+        _recording = false;
+        _status = '识别中…';
+        _loading = true;
+      });
+      String? text;
+      if (path != null && path.isNotEmpty) {
+        final stt = await _api.stt(path);
+        text = stt?['text'] as String?;
+      }
+      if (text == null || text.isEmpty) {
+        if (mounted) setState(() {
+          _loading = false;
+          _status = '语音识别暂不可用，请直接输入文字后发送';
+        });
+        return;
+      }
+      _textController.text = text;
+      await _sendText(text);
+    } catch (e) {
+      if (mounted) setState(() {
+        _recording = false;
+        _loading = false;
+        _status = '结束录音失败: $e';
+      });
+    }
+  }
+
+  Future<void> _sendText(String text) async {
+    if (text.trim().isEmpty) return;
+    setState(() {
+      _loading = true;
+      _status = '处理中…';
+    });
+    try {
+      final res = await _api.voiceAssistant(text: text.trim());
+      if (!mounted) return;
+      setState(() => _loading = false);
+      final ok = res?['success'] as bool? ?? false;
+      final route = (res?['route'] as String?) ?? '';
+      final data = res?['data'] as Map<String, dynamic>?;
+      final message = res?['message'] as String? ?? '';
+      if (ok && route.isNotEmpty) {
+        widget.onResult(route, data, message.isNotEmpty ? message : null);
+        return;
+      }
+      setState(() => _status = message.isNotEmpty ? message : '未识别到操作');
+    } catch (e) {
+      if (mounted) setState(() {
+        _loading = false;
+        _status = '请求失败: $e';
+      });
+    }
+  }
+
+  void _submitInput() {
+    final t = _textController.text.trim();
+    if (t.isEmpty) return;
+    _sendText(t);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.4,
+      minChildSize: 0.25,
+      maxChildSize: 0.7,
+      expand: false,
+      builder: (_, scrollController) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: ListView(
+          controller: scrollController,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('语音助手', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                IconButton(onPressed: widget.onClose, icon: const Icon(Icons.close)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _textController,
+              decoration: const InputDecoration(
+                hintText: '说出或输入指令，如：打开餐饮、签到、规划北京5日游',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+              enabled: !_loading,
+            ),
+            const SizedBox(height: 12),
+            if (_status != null && _status!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_status!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
+            Row(
+              children: [
+                if (!kIsWeb)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: ElevatedButton.icon(
+                      onPressed: _loading ? null : _toggleRecord,
+                      icon: Icon(_recording ? Icons.stop : Icons.mic),
+                      label: Text(_recording ? '停止并识别' : '录音'),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: _loading ? null : _submitInput,
+                  child: const Text('发送'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

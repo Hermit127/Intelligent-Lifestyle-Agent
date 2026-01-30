@@ -10,7 +10,10 @@ import '../../models/learning_mode.dart';
 
 /// 智能出行助手页面
 class TravelScreen extends StatefulWidget {
-  const TravelScreen({super.key});
+  const TravelScreen({super.key, this.extra});
+
+  /// 语音助手跳转时传入的规划结果，直接展示。
+  final Object? extra;
 
   @override
   State<TravelScreen> createState() => _TravelScreenState();
@@ -35,6 +38,25 @@ class _TravelScreenState extends State<TravelScreen> {
   // 新增：旅游天数选择
   int _selectedDays = 2; // 默认2天
   
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.extra;
+    if (e is Map<String, dynamic> && (e['success'] == true) && (e['itinerary'] != null)) {
+      _planResult = e;
+      _weatherForecast = e['weather_forecast'] as Map<String, dynamic>?;
+      try {
+        if (e['learning_insights'] != null) {
+          _learningInsights = LearningInsights.fromJson(
+            e['learning_insights'] as Map<String, dynamic>,
+          );
+        }
+      } catch (_) {
+        _learningInsights = null;
+      }
+    }
+  }
+
   @override
   void dispose() {
     _textController.dispose();

@@ -22,10 +22,15 @@ MANIFEST
 venv/
 env/
 ENV/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
 
 # FastAPI
 .env
 .env.local
+.env.*.local
 *.db
 *.sqlite3
 
@@ -35,12 +40,41 @@ mobile_app/.flutter-plugins
 mobile_app/.flutter-plugins-dependencies
 mobile_app/.packages
 mobile_app/build/
+mobile_app/.pub-cache/
+mobile_app/.pub/
+mobile_app/.metadata
+
+# Flutter - Android
+mobile_app/android/.gradle/
+mobile_app/android/local.properties
+mobile_app/android/captures/
+mobile_app/android/build/
+mobile_app/android/app/debug/
+mobile_app/android/app/profile/
+mobile_app/android/app/release/
+mobile_app/android/key.properties
+mobile_app/android/*.iml
+mobile_app/android/**/GeneratedPluginRegistrant*
+
+# Flutter - iOS
 mobile_app/ios/Pods/
 mobile_app/ios/.symlinks/
 mobile_app/ios/Flutter/Flutter.framework
 mobile_app/ios/Flutter/Flutter.podspec
-mobile_app/.pub-cache/
-mobile_app/.pub/
+mobile_app/ios/Flutter/Generated.xcconfig
+mobile_app/ios/Flutter/flutter_export_environment.sh
+mobile_app/ios/Flutter/ephemeral/
+mobile_app/ios/ServiceDefinitions.json
+mobile_app/ios/**/GeneratedPluginRegistrant*
+mobile_app/ios/*.iml
+
+# Flutter - Linux / Windows / macOS
+mobile_app/linux/flutter/ephemeral/
+mobile_app/linux/flutter/generated_*
+mobile_app/windows/flutter/ephemeral/
+mobile_app/windows/flutter/generated_*
+mobile_app/macos/Flutter/ephemeral/
+mobile_app/macos/Flutter/GeneratedPluginRegistrant*
 
 # IDE
 .vscode/
@@ -53,6 +87,7 @@ mobile_app/.pub/
 
 # Database
 *.sql
+!backend/scripts/init.sql
 postgres_data/
 
 # Logs
@@ -61,3 +96,13 @@ logs/
 
 # Redis
 dump.rdb
+
+# 本地测试产物
+backend/deepseek_test_*
+backend/pipeline_*
+backend/static/avatars/*
+!backend/static/avatars/.gitkeep
+test_audio.wav
+test.wav
+real_speech.wav
+test.jpg

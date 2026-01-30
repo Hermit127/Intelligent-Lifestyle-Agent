@@ -21,6 +21,8 @@ async def lifespan(app: FastAPI):
     print("启动智能生活服务助手...")
     print(f"应用版本: {settings.APP_VERSION}")
     print(f"调试模式: {settings.DEBUG}")
+    _k = (settings.DEEPSEEK_API_KEY or "").strip()
+    print(f"DEEPSEEK_API_KEY: {'已配置' if _k else '未配置（语音助手意图解析将失败）'}")
     
     # 创建静态文件目录
     static_dir = Path("static")

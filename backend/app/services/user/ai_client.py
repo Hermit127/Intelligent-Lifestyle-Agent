@@ -247,6 +247,72 @@ class DeepSeekClient:
             result = response.json()
             return result["choices"][0]["message"]["content"]
 
+    async def chat_completion_with_tools(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: List[Dict[str, Any]],
+        tool_choice: str = "auto",
+        temperature: float = 0.2,
+        max_tokens: int = 2000,
+    ) -> Dict[str, Any]:
+        """
+        带 function calling 的对话补全，返回完整 message（含 tool_calls 或 content）。
+        """
+        if not self.api_key:
+            raise ValueError("DEEPSEEK_API_KEY 未配置")
+
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": "deepseek-chat",
+            "messages": messages,
+            "tools": tools,
+            "tool_choice": tool_choice,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        timeout = httpx.Timeout(connect=20.0, read=180.0, write=60.0, pool=20.0)
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+            last_exc: Optional[Exception] = None
+            for attempt in range(3):
+                try:
+                    response = await client.post(
+                        f"{self.api_base}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+                    response.raise_for_status()
+                    last_exc = None
+                    break
+                except httpx.HTTPStatusError as e:
+                    body = ""
+                    try:
+                        body = e.response.text
+                    except Exception:
+                        body = "(no response body)"
+                    raise ValueError(
+                        f"DeepSeek API HTTP {e.response.status_code}: {body}"
+                    ) from e
+                except (
+                    httpx.ReadTimeout,
+                    httpx.ConnectTimeout,
+                    httpx.ConnectError,
+                    httpx.RemoteProtocolError,
+                ) as e:
+                    last_exc = e
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                except httpx.RequestError as e:
+                    last_exc = e
+                    break
+            if last_exc is not None:
+                raise ValueError(
+                    f"DeepSeek API request error: {str(last_exc)}"
+                ) from last_exc
+            result = response.json()
+            return result["choices"][0]["message"]
+
     @staticmethod
     def _extract_json_object(text: str) -> Optional[str]:
         """从文本中提取第一个完整 JSON 对象（基于花括号配对）。

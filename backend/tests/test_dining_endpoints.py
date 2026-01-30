@@ -15,6 +15,7 @@ class FakeUser:
     id: int
     token_balance: int
     allergies: str | None = None
+    dietary_preferences: str | None = None
 
 
 @dataclass
@@ -41,6 +42,9 @@ class _Scalars:
 
     def all(self):
         return list(self._values)
+
+    def first(self):
+        return self._values[0] if self._values else None
 
 
 class _ScalarsResult:
@@ -74,7 +78,19 @@ class FakeAsyncSession:
 
 
 class FakeDiningService:
-    async def recognize_and_analyze(self, image_base64: str, user_allergies=None, user_tags=None):
+    async def recognize_and_analyze(
+        self,
+        image_base64: str,
+        user_allergies=None,
+        user_tags=None,
+        dietary_preferences=None,
+        learning_mode=False,
+        daily_status=None,
+        recommendation_mode="balanced",
+        meal_budget=None,
+        target_calories=None,
+        **kwargs,
+    ):
         # 返回结构必须与 endpoint 契约一致
         dishes = [
             {

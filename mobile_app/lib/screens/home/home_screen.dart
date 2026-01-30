@@ -10,7 +10,9 @@ import '../../services/weather_service.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.extra});
+
+  final Object? extra;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();

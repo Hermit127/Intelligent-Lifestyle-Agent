@@ -38,7 +38,8 @@ dependencies:
   
   # 语音识别
   speech_to_text: ^7.0.0
-  
+  record: ^6.1.2
+
   # 权限
   permission_handler: ^11.2.0
   
@@ -53,6 +54,7 @@ dependencies:
   
   # 工具库
   flutter_dotenv: ^5.1.0
+  path_provider: ^2.1.1
   
   # 地图展示（使用 WebView 展示高德地图）
   webview_flutter: ^4.5.0

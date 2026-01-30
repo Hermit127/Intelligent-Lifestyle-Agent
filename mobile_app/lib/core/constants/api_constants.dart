@@ -48,7 +48,11 @@ class ApiConstants {
   static const String hotelRecommend = '/map-services/hotels/recommend';
   static const String routePlan = '/map-services/routes/plan';
   static const String emergencyRecommend = '/map-services/emergency/recommend';
-  
+
+  // 语音助手
+  static const String voiceStt = '/voice/stt';
+  static const String voiceAssistant = '/voice/assistant';
+
   // Token 计费
   static const int tokenMenuRecognition = 10;
   static const int tokenTravelPlanning = 50;

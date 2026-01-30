@@ -1,0 +1,115 @@
+"""
+语音助手 API：STT、意图解析与路由
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import get_current_user_id
+from app.db.session import get_db
+from app.services.voice.audio_convert import infer_format, to_pcm16_16k_mono
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+def _get_stt_client():
+    """Lazy import Tools STT to avoid import errors when XF not configured."""
+    try:
+        from Tools.speech_to_text import get_stt_client
+    except ImportError:
+        import sys
+        from pathlib import Path
+
+        backend = Path(__file__).resolve().parents[4]
+        if str(backend) not in sys.path:
+            sys.path.insert(0, str(backend))
+        from Tools.speech_to_text import get_stt_client
+
+    return get_stt_client()
+
+
+@router.post(
+    "/stt",
+    response_model=dict,
+    summary="语音转文字",
+    description="上传音频文件，返回识别文本。需 JWT。",
+)
+async def speech_to_text(
+    file: UploadFile = File(..., alias="file"),
+    user_id: int = Depends(get_current_user_id),
+):
+    if not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="缺少音频文件",
+        )
+    try:
+        audio_bytes = await file.read()
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"读取音频失败: {e}",
+        )
+    if not audio_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="音频文件为空",
+        )
+
+    # 讯飞要求 PCM 16kHz 单声道 L16；APP 上传多为 m4a，先转换
+    fmt = infer_format(file.filename)
+    pcm = to_pcm16_16k_mono(audio_bytes, fmt=fmt)
+    if pcm is not None:
+        logger.debug("STT 音频已转换 %s -> PCM 16k mono, %d -> %d bytes", fmt, len(audio_bytes), len(pcm))
+        audio_bytes = pcm
+    else:
+        logger.warning("STT 音频未转换（格式=%s），直接使用原字节；若缺 pydub/ffmpeg 可能导致讯飞格式错误", fmt)
+
+    try:
+        client = _get_stt_client()
+        result = await asyncio.to_thread(client.transcribe, audio_bytes)
+        return {"text": result.text, "provider": result.provider}
+    except Exception as e:
+        logger.exception("语音识别失败: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"语音识别服务不可用: {e}",
+        )
+
+
+class VoiceAssistantRequest(BaseModel):
+    text: str
+
+
+class VoiceAssistantResponse(BaseModel):
+    success: bool
+    intent: str
+    route: str
+    route_params: dict[str, Any] = {}
+    data: dict[str, Any] | None = None
+    message: str
+
+
+@router.post(
+    "/assistant",
+    response_model=VoiceAssistantResponse,
+    summary="语音助手",
+    description="提交用户文本，解析意图并执行对应操作，返回路由与数据。",
+)
+async def voice_assistant(
+    body: VoiceAssistantRequest,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.services.voice.service import process
+
+    result = await process(user_id=user_id, text=body.text, db=db)
+    return VoiceAssistantResponse(**result)
