@@ -161,11 +161,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                         ),
                         child: const Icon(Icons.history, color: Colors.blue),
                       ),
-                      title: const Text(
-                        '旅游规划历史',
-                        style: TextStyle(fontWeight: FontWeight.w500),
+                      title: Text(
+                        l10n.travelHistory,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: const Text('查看以往的旅游规划记录'),
+                      subtitle: Text(l10n.travelHistoryDesc),
                       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                       onTap: () => context.push('/travel/history'),
                     ),
@@ -179,11 +179,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                         ),
                         child: const Icon(Icons.favorite, color: Colors.red),
                       ),
-                      title: const Text(
-                        '健康档案',
-                        style: TextStyle(fontWeight: FontWeight.w500),
+                      title: Text(
+                        l10n.healthProfile,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: const Text('管理身体数据和卡路里目标'),
+                      subtitle: Text(l10n.healthProfileDesc),
                       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                       onTap: () => context.push('/user/health'),
                     ),
@@ -197,11 +197,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                         ),
                         child: const Icon(Icons.calculate, color: Colors.green),
                       ),
-                      title: const Text(
-                        '卡路里计算器',
-                        style: TextStyle(fontWeight: FontWeight.w500),
+                      title: Text(
+                        l10n.calorieCalculator,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: const Text('计算每日卡路里需求'),
+                      subtitle: Text(l10n.calorieCalculatorDesc),
                       trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                       onTap: () => context.push('/dining/calculator'),
                     ),

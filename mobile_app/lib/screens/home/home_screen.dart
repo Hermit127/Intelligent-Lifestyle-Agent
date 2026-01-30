@@ -287,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '卡路里计算器',
+                      title: l10n.calorieCalculator,
                       icon: Icons.calculate,
                       color: Colors.green,
                       onTap: () => context.push('/dining/calculator'),
@@ -297,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '健康档案',
+                      title: l10n.healthProfile,
                       icon: Icons.favorite,
                       color: Colors.red,
                       onTap: () => context.push('/user/health'),
@@ -313,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '附近餐厅',
+                      title: l10n.nearbyRestaurants,
                       icon: Icons.restaurant,
                       color: Colors.orange,
                       onTap: () => context.push('/restaurant'),
@@ -323,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildQuickActionCard(
                       context,
-                      title: '紧急服务',
+                      title: l10n.emergencyServices,
                       icon: Icons.emergency,
                       color: Colors.red,
                       onTap: () => context.push('/emergency'),
@@ -455,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 8),
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.w500),
+                style: const TextStyle(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -482,10 +482,9 @@ class _HomeScreenState extends State<HomeScreen> {
         // 刷新 Token 余额
         context.read<TokenProvider>().loadBalance();
       } else {
-        // 显示具体的错误消息
-        final message = result?['message'] ?? l10n.alreadySignedIn;
+        // 重复签到等失败情况：始终使用本地化文案
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
+          SnackBar(content: Text(l10n.alreadySignedIn)),
         );
       }
     }
@@ -493,6 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
   
   /// 构建天气组件
   Widget _buildWeatherWidget() {
+    final l10n = AppLocalizations.of(context)!;
     if (_isLoadingWeather) {
       return Container(
         padding: const EdgeInsets.all(10),
@@ -538,7 +538,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                '天气',
+                l10n.weather,
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.95),
                   fontSize: 14,
@@ -551,7 +551,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     
-    final weather = _weatherData!['weather'] ?? '未知';
+    final weather = _weatherData!['weather'] ?? l10n.unknown;
     final temperature = _weatherData!['temperature'] ?? '--';
     final weatherIcon = _weatherService.getWeatherIcon(weather);
     
@@ -621,28 +621,29 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showWeatherDetail(BuildContext context) {
     if (_weatherData == null) return;
     
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Row(
           children: [
-            Text(_weatherService.getWeatherIcon(_weatherData!['weather'] ?? '未知')),
+            Text(_weatherService.getWeatherIcon(_weatherData!['weather'] ?? l10n.unknown)),
             const SizedBox(width: 8),
-            Text('${_weatherData!['city']} 天气'),
+            Text('${_weatherData!['city']} ${l10n.weather}'),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildWeatherRow('天气', _weatherData!['weather'] ?? '未知'),
-            _buildWeatherRow('温度', '${_weatherData!['temperature']}°C'),
-            _buildWeatherRow('湿度', '${_weatherData!['humidity']}%'),
-            _buildWeatherRow('风向', _weatherData!['windDirection'] ?? '未知'),
-            _buildWeatherRow('风力', '${_weatherData!['windPower']}级'),
+            _buildWeatherRow(l10n.weather, _weatherData!['weather'] ?? l10n.unknown),
+            _buildWeatherRow(l10n.temperature, '${_weatherData!['temperature']}°C'),
+            _buildWeatherRow(l10n.humidity, '${_weatherData!['humidity']}%'),
+            _buildWeatherRow(l10n.windDirection, _weatherData!['windDirection'] ?? l10n.unknown),
+            _buildWeatherRow(l10n.windPower, '${_weatherData!['windPower']}'),
             const SizedBox(height: 8),
             Text(
-              '更新时间: ${_weatherData!['reportTime']}',
+              '${l10n.updateTime}: ${_weatherData!['reportTime']}',
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey.shade600,
@@ -656,11 +657,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.pop(context);
               _loadWeather();
             },
-            child: const Text('刷新'),
+            child: Text(l10n.refresh),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+            child: Text(l10n.close),
           ),
         ],
       ),

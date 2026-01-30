@@ -140,7 +140,7 @@ class _DiningScreenState extends State<DiningScreen> {
     
     if (_inputMode == 'manual' && _manualDishesController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入菜品名称')),
+        SnackBar(content: Text(l10n.pleaseEnterDishName)),
       );
       return;
     }
@@ -334,13 +334,13 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.input, size: 20, color: Colors.blue),
-                        SizedBox(width: 8),
+                        const Icon(Icons.input, size: 20, color: Colors.blue),
+                        const SizedBox(width: 8),
                         Text(
-                          '输入方式',
-                          style: TextStyle(
+                          l10n.inputMode,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -352,12 +352,12 @@ class _DiningScreenState extends State<DiningScreen> {
                       children: [
                         Expanded(
                           child: ChoiceChip(
-                            label: const Row(
+                            label: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.camera_alt, size: 18),
-                                SizedBox(width: 4),
-                                Text('拍照识别'),
+                                const Icon(Icons.camera_alt, size: 18, color: Colors.black87),
+                                const SizedBox(width: 4),
+                                Text(l10n.photoRecognition, style: const TextStyle(color: Colors.black87)),
                               ],
                             ),
                             selected: _inputMode == 'image',
@@ -374,12 +374,12 @@ class _DiningScreenState extends State<DiningScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: ChoiceChip(
-                            label: const Row(
+                            label: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.edit, size: 18),
-                                SizedBox(width: 4),
-                                Text('手动输入'),
+                                const Icon(Icons.edit, size: 18, color: Colors.black87),
+                                const SizedBox(width: 4),
+                                Text(l10n.manualInput, style: const TextStyle(color: Colors.black87)),
                               ],
                             ),
                             selected: _inputMode == 'manual',
@@ -410,13 +410,13 @@ class _DiningScreenState extends State<DiningScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.restaurant, size: 20),
-                          SizedBox(width: 8),
+                          const Icon(Icons.restaurant, size: 20),
+                          const SizedBox(width: 8),
                           Text(
-                            '输入菜品',
-                            style: TextStyle(
+                            l10n.inputDishes,
+                            style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
                             ),
@@ -428,7 +428,7 @@ class _DiningScreenState extends State<DiningScreen> {
                         controller: _manualDishesController,
                         maxLines: 4,
                         decoration: InputDecoration(
-                          hintText: '例如：\n宫保鸡丁\n清蒸鲈鱼\n西红柿炒蛋\n米饭',
+                          hintText: l10n.dishesHint,
                           hintStyle: TextStyle(color: Colors.grey.shade500),
                           border: const OutlineInputBorder(),
                           contentPadding: const EdgeInsets.all(12),
@@ -457,7 +457,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.selectHealthPreferences + ' (可选)',
+                      l10n.selectHealthPreferences,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -467,7 +467,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     TextField(
                       controller: _healthPreferenceController,
                       decoration: InputDecoration(
-                        hintText: '例如：少油少盐、控糖、高蛋白、素食',
+                        hintText: l10n.preferencesHintShort,
                         hintStyle: TextStyle(color: Colors.grey.shade500),
                         border: const OutlineInputBorder(),
                         contentPadding: const EdgeInsets.all(12),
@@ -478,11 +478,11 @@ class _DiningScreenState extends State<DiningScreen> {
                     Wrap(
                       spacing: 8,
                       children: [
-                        _buildExampleChip('少油少盐', _healthPreferenceController),
-                        _buildExampleChip('控糖', _healthPreferenceController),
-                        _buildExampleChip('低脂', _healthPreferenceController),
-                        _buildExampleChip('高蛋白', _healthPreferenceController),
-                        _buildExampleChip('素食', _healthPreferenceController),
+                        _buildExampleChip(l10n.healthTagLowOilSalt, _healthPreferenceController),
+                        _buildExampleChip(l10n.healthTagSugarControl, _healthPreferenceController),
+                        _buildExampleChip(l10n.healthTagLowFat, _healthPreferenceController),
+                        _buildExampleChip(l10n.healthTagHighProtein, _healthPreferenceController),
+                        _buildExampleChip(l10n.healthTagVegetarian, _healthPreferenceController),
                       ],
                     ),
                   ],
@@ -498,13 +498,13 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.restaurant_menu, size: 20),
-                        SizedBox(width: 8),
+                        const Icon(Icons.restaurant_menu, size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          '推荐模式',
-                          style: TextStyle(
+                          l10n.recommendationMode,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -517,8 +517,8 @@ class _DiningScreenState extends State<DiningScreen> {
                         Expanded(
                           child: _buildRecommendationModeChip(
                             icon: '🔍',
-                            label: '尝鲜模式',
-                            subtitle: '特色创新',
+                            label: l10n.explorerMode,
+                            subtitle: l10n.explorerSubtitle,
                             value: 'explorer',
                           ),
                         ),
@@ -526,8 +526,8 @@ class _DiningScreenState extends State<DiningScreen> {
                         Expanded(
                           child: _buildRecommendationModeChip(
                             icon: '👤',
-                            label: '推荐模式',
-                            subtitle: '基于偏好',
+                            label: l10n.recommendedMode,
+                            subtitle: l10n.recommendedSubtitle,
                             value: 'recommended',
                           ),
                         ),
@@ -535,8 +535,8 @@ class _DiningScreenState extends State<DiningScreen> {
                         Expanded(
                           child: _buildRecommendationModeChip(
                             icon: '⚖️',
-                            label: '平衡模式',
-                            subtitle: '推荐',
+                            label: l10n.balancedMode,
+                            subtitle: l10n.balancedSubtitle,
                             value: 'balanced',
                           ),
                         ),
@@ -555,13 +555,13 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.today, size: 20),
-                        SizedBox(width: 8),
+                        const Icon(Icons.today, size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          '今天的状态（选填）',
-                          style: TextStyle(
+                          l10n.todayStatus,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -572,7 +572,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     TextField(
                       controller: _dailyStatusController,
                       decoration: InputDecoration(
-                        hintText: '例如：训练日、熬夜、工作繁忙',
+                        hintText: l10n.statusHint,
                         hintStyle: TextStyle(color: Colors.grey.shade500),
                         border: const OutlineInputBorder(),
                         contentPadding: const EdgeInsets.all(12),
@@ -583,12 +583,12 @@ class _DiningScreenState extends State<DiningScreen> {
                     Wrap(
                       spacing: 8,
                       children: [
-                        _buildExampleChip('生病', _dailyStatusController),
-                        _buildExampleChip('训练日', _dailyStatusController),
-                        _buildExampleChip('聚餐', _dailyStatusController),
-                        _buildExampleChip('熬夜', _dailyStatusController),
-                        _buildExampleChip('考试', _dailyStatusController),
-                        _buildExampleChip('工作繁忙', _dailyStatusController),
+                        _buildExampleChip(l10n.sick, _dailyStatusController),
+                        _buildExampleChip(l10n.trainingDay, _dailyStatusController),
+                        _buildExampleChip(l10n.dinnerParty, _dailyStatusController),
+                        _buildExampleChip(l10n.stayUpLate, _dailyStatusController),
+                        _buildExampleChip(l10n.exam, _dailyStatusController),
+                        _buildExampleChip(l10n.busyWork, _dailyStatusController),
                       ],
                     ),
                   ],
@@ -604,13 +604,13 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.track_changes, size: 20),
-                        SizedBox(width: 8),
+                        const Icon(Icons.track_changes, size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          '预算和热量管理（选填）',
-                          style: TextStyle(
+                          l10n.budgetAndCalories,
+                          style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -624,10 +624,10 @@ class _DiningScreenState extends State<DiningScreen> {
                           child: TextField(
                             controller: _budgetController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '本餐预算（元）',
-                              prefixIcon: Icon(Icons.attach_money),
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: l10n.mealBudget,
+                              prefixIcon: const Icon(Icons.attach_money),
+                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -637,10 +637,10 @@ class _DiningScreenState extends State<DiningScreen> {
                           child: TextField(
                             controller: _caloriesController,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: '目标卡路里',
-                              prefixIcon: Icon(Icons.local_fire_department),
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: l10n.targetCalories,
+                              prefixIcon: const Icon(Icons.local_fire_department),
+                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -858,6 +858,7 @@ class _DiningScreenState extends State<DiningScreen> {
   
   /// 构建"添加到今日卡路里"按钮
   Widget _buildAddToCaloriesButton() {
+    final l10n = AppLocalizations.of(context)!;
     final totalCalories = _calculateSelectedCalories();
     
     return Card(
@@ -872,8 +873,8 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '已选择菜品',
+                    Text(
+                      l10n.selectedDishes,
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey,
@@ -892,8 +893,8 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Text(
-                      '总卡路里',
+                    Text(
+                      l10n.totalCalories,
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey,
@@ -940,7 +941,7 @@ class _DiningScreenState extends State<DiningScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.add_circle),
-                label: Text(_isAddingToCalories ? '添加中...' : '添加到今日卡路里'),
+                label: Text(_isAddingToCalories ? l10n.adding : l10n.addToTodayCalories),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
@@ -983,6 +984,7 @@ class _DiningScreenState extends State<DiningScreen> {
   /// 添加选中菜品到今日卡路里记录
   Future<void> _addToTodayCalories() async {
     if (_selectedDishes.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
     
     setState(() {
       _isAddingToCalories = true;
@@ -1008,7 +1010,7 @@ class _DiningScreenState extends State<DiningScreen> {
         
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ 已添加 $totalCalories 卡路里到今日记录'),
+            content: Text(l10n.addCaloriesSuccess(totalCalories.toString())),
             backgroundColor: Colors.green,
           ),
         );
@@ -1018,7 +1020,7 @@ class _DiningScreenState extends State<DiningScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('添加失败: $e'),
+            content: Text(l10n.addCaloriesFailed(e.toString())),
             backgroundColor: Colors.red,
           ),
         );
@@ -1133,7 +1135,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     children: (dish['tags'] as List).map((tag) => Chip(
                           label: Text(
                             tag.toString(),
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 12, color: Colors.black87),
                           ),
                           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
@@ -1153,7 +1155,7 @@ class _DiningScreenState extends State<DiningScreen> {
     return ActionChip(
       label: Text(
         text,
-        style: const TextStyle(fontSize: 12),
+        style: const TextStyle(fontSize: 12, color: Colors.black87),
       ),
       onPressed: () {
         final currentText = controller.text.trim();
@@ -1182,16 +1184,17 @@ class _DiningScreenState extends State<DiningScreen> {
           _recommendationMode = value;
         });
         
+        final l10n = AppLocalizations.of(context)!;
         String message = '';
         switch (value) {
           case 'explorer':
-            message = '已选择尝鲜模式：将推荐特色创新菜品';
+            message = l10n.explorerModeSelected;
             break;
           case 'recommended':
-            message = '已选择推荐模式：将严格根据您的偏好推荐';
+            message = l10n.recommendedModeSelected;
             break;
           case 'balanced':
-            message = '已选择平衡模式：综合考虑口味和营养';
+            message = l10n.balancedModeSelected;
             break;
         }
         
@@ -1263,6 +1266,7 @@ class _DiningScreenState extends State<DiningScreen> {
   Widget _buildLearningModeToggle() {
     return Consumer<LearningModeProvider>(
       builder: (context, provider, child) {
+        final l10n = AppLocalizations.of(context)!;
         return Padding(
           padding: const EdgeInsets.only(right: 8),
           child: Row(
@@ -1279,8 +1283,8 @@ class _DiningScreenState extends State<DiningScreen> {
                 onChanged: (_) {
                   provider.toggleMode();
                   final message = provider.isLearningMode 
-                      ? '学习模式已开启' 
-                      : '普通模式';
+                      ? l10n.learningModeOn 
+                      : l10n.normalMode;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(message),
@@ -1300,6 +1304,7 @@ class _DiningScreenState extends State<DiningScreen> {
   Widget _buildDiningLearningInsights() {
     if (_learningInsights == null) return const SizedBox.shrink();
     
+    final l10n = AppLocalizations.of(context)!;
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     
     return Column(
@@ -1317,7 +1322,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     const Icon(Icons.lightbulb, color: Colors.amber, size: 24),
                     const SizedBox(width: 8),
                     Text(
-                      isZh ? '分析洞察' : 'Analysis Insights',
+                      l10n.analysisInsights,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],
@@ -1351,7 +1356,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   const Divider(),
                   const SizedBox(height: 12),
                   Text(
-                    isZh ? '关键考虑因素' : 'Key Factors',
+                    l10n.keyFactors,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -1385,11 +1390,12 @@ class _DiningScreenState extends State<DiningScreen> {
   Widget _buildDiningReasoningPanel(bool isZh) {
     if (_learningInsights == null) return const SizedBox.shrink();
     
+    final l10n = AppLocalizations.of(context)!;
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       child: ExpansionTile(
         leading: const Icon(Icons.psychology, color: Colors.orange),
-        title: Text(isZh ? '查看分析思考过程' : 'View Analysis Process'),
+        title: Text(l10n.viewAnalysisProcess),
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
@@ -1434,7 +1440,7 @@ class _DiningScreenState extends State<DiningScreen> {
                       const Icon(Icons.tips_and_updates, size: 20, color: Colors.green),
                       const SizedBox(width: 8),
                       Text(
-                        isZh ? '健康建议' : 'Health Tips',
+                        l10n.healthTips,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ],
@@ -1464,7 +1470,9 @@ class _DiningScreenState extends State<DiningScreen> {
   void _showTagExplanation(DecisionTag tag, bool isZh) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx)!;
+        return AlertDialog(
         title: Row(
           children: [
             Text(tag.icon, style: const TextStyle(fontSize: 32)),
@@ -1475,15 +1483,17 @@ class _DiningScreenState extends State<DiningScreen> {
         content: Text(tag.getDescription(isZh)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(isZh ? '知道了' : 'Got it'),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.gotIt),
           ),
         ],
-      ),
+      );
+      },
     );
   }
   
   Widget _buildTodayCaloriesCard() {
+    final l10n = AppLocalizations.of(context)!;
     // 安全地转换数值类型
     final tdee = (_todayCalories!['tdee'] is int) 
         ? _todayCalories!['tdee'] as int 
@@ -1516,13 +1526,13 @@ class _DiningScreenState extends State<DiningScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.local_fire_department, color: Colors.orange, size: 24),
-                    SizedBox(width: 8),
+                    const Icon(Icons.local_fire_department, color: Colors.orange, size: 24),
+                    const SizedBox(width: 8),
                     Text(
-                      '今日卡路里',
-                      style: TextStyle(
+                      l10n.todayCalories,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1532,7 +1542,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 TextButton.icon(
                   onPressed: _loadTodayCalories,
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('刷新', style: TextStyle(fontSize: 12)),
+                  label: Text(l10n.refresh, style: const TextStyle(fontSize: 12)),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   ),
@@ -1545,7 +1555,7 @@ class _DiningScreenState extends State<DiningScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildCalorieMetric(
-                  label: '目标',
+                  label: l10n.target,
                   value: '$target',
                   unit: 'kcal',
                   color: Colors.blue,
@@ -1556,7 +1566,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   color: Colors.grey.shade300,
                 ),
                 _buildCalorieMetric(
-                  label: '已摄入',
+                  label: l10n.consumed,
                   value: '$consumed',
                   unit: 'kcal',
                   color: isOverTarget ? Colors.red : Colors.green,
@@ -1567,11 +1577,11 @@ class _DiningScreenState extends State<DiningScreen> {
                   color: Colors.grey.shade300,
                 ),
                 _buildCalorieMetric(
-                  label: '剩余',
+                  label: l10n.remaining,
                   value: remaining >= 0 ? '$remaining' : '${remaining.abs()}',
                   unit: 'kcal',
                   color: isOverTarget ? Colors.red : Colors.orange,
-                  prefix: isOverTarget ? '超出' : '',
+                  prefix: isOverTarget ? l10n.overTarget : '',
                 ),
               ],
             ),
@@ -1586,8 +1596,8 @@ class _DiningScreenState extends State<DiningScreen> {
             const SizedBox(height: 8),
             Text(
               isOverTarget 
-                  ? '已超出目标 ${percentage - 100}%'
-                  : '已完成 $percentage%',
+                  ? l10n.overTargetPercent(percentage - 100)
+                  : l10n.completedPercent(percentage),
               style: TextStyle(
                 fontSize: 12,
                 color: isOverTarget ? Colors.red : Colors.grey.shade600,
@@ -1655,6 +1665,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildRecommendationReason() {
+    final l10n = AppLocalizations.of(context)!;
     final reason = _result!['recommendation_reason'] as String?;
     if (reason == null || reason.isEmpty) return const SizedBox.shrink();
     
@@ -1665,12 +1676,12 @@ class _DiningScreenState extends State<DiningScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.lightbulb_outline, color: Colors.orange),
-                SizedBox(width: 8),
+                const Icon(Icons.lightbulb_outline, color: Colors.orange),
+                const SizedBox(width: 8),
                 Text(
-                  '推荐说明',
+                  l10n.recommendationReason,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -1694,6 +1705,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildBudgetSummary() {
+    final l10n = AppLocalizations.of(context)!;
     final summary = _result!['budget_summary'] as Map<String, dynamic>?;
     if (summary == null) return const SizedBox.shrink();
     
@@ -1725,8 +1737,8 @@ class _DiningScreenState extends State<DiningScreen> {
                   color: withinBudget ? Colors.green : Colors.red,
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  '预算分析',
+                Text(
+                  l10n.budgetAnalysis,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -1741,7 +1753,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预算', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.budget, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '¥$budget',
                       style: const TextStyle(
@@ -1754,7 +1766,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预计花费', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.estimatedCost, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '¥$estimatedCost',
                       style: TextStyle(
@@ -1768,7 +1780,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('剩余/超出', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.remainingOrOver, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       remaining != null && remaining >= 0 ? '¥$remaining' : '¥${remaining?.abs()}',
                       style: TextStyle(
@@ -1807,6 +1819,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Widget _buildCalorieSummary() {
+    final l10n = AppLocalizations.of(context)!;
     final summary = _result!['calorie_summary'] as Map<String, dynamic>?;
     if (summary == null) return const SizedBox.shrink();
     
@@ -1844,8 +1857,8 @@ class _DiningScreenState extends State<DiningScreen> {
                   color: withinTarget ? Colors.blue : Colors.orange,
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  '卡路里分析',
+                Text(
+                  l10n.calorieAnalysis,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -1860,7 +1873,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('目标', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.target, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '$target kcal',
                       style: const TextStyle(
@@ -1873,7 +1886,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('预计摄入', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.estimatedIntake, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       '$estimatedTotal kcal',
                       style: TextStyle(
@@ -1887,7 +1900,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('剩余', style: TextStyle(color: Colors.grey.shade600)),
+                    Text(l10n.remaining, style: TextStyle(color: Colors.grey.shade600)),
                     Text(
                       remaining != null && remaining >= 0 ? '$remaining kcal' : '${remaining?.abs()} kcal',
                       style: TextStyle(
@@ -1909,7 +1922,7 @@ class _DiningScreenState extends State<DiningScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              '已达目标的 $percentage%',
+              l10n.reachedTargetPercent(percentage),
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey.shade600,
@@ -1919,8 +1932,8 @@ class _DiningScreenState extends State<DiningScreen> {
               const SizedBox(height: 12),
               const Divider(),
               const SizedBox(height: 8),
-              const Text(
-                '菜品卡路里明细',
+              Text(
+                l10n.dishCalorieDetail,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,

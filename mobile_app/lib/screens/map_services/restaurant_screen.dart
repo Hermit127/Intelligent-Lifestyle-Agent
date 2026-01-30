@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
 /// 餐厅推荐界面
@@ -50,14 +51,14 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   Future<void> _searchRestaurants() async {
     if (_textController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入您的饮食需求')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.enterDietaryNeeds)),
       );
       return;
     }
 
     if (_currentPosition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('无法获取位置信息')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.cannotGetLocation)),
       );
       return;
     }
@@ -84,7 +85,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('推荐失败: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.recommendFailed(e.toString()))),
         );
       }
     } finally {
@@ -96,9 +97,10 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('餐厅推荐'),
+        title: Text(l10n.restaurantRecommendation),
         backgroundColor: Colors.orange,
       ),
       body: SingleChildScrollView(
@@ -119,13 +121,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                 children: [
                   Icon(Icons.restaurant, size: 48, color: Colors.orange.shade700),
                   const SizedBox(height: 12),
-                  const Text(
-                    '智能餐厅推荐',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    l10n.smartRestaurantRecommend,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '告诉我您想吃什么，我会为您推荐附近合适的餐厅',
+                    l10n.restaurantRecommendDesc,
                     style: TextStyle(color: Colors.grey.shade700),
                     textAlign: TextAlign.center,
                   ),
@@ -145,7 +147,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '当前位置: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
+                          '${l10n.currentLocation}: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
                           style: const TextStyle(fontSize: 14),
                         ),
                       ),
@@ -159,10 +161,10 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
             TextField(
               controller: _textController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: '您的饮食需求',
-                hintText: '例如：想吃火锅，预算100左右\n或者：清淡的餐厅，适合多人聚餐',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.yourDietaryNeeds,
+                hintText: l10n.restaurantHint,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -177,7 +179,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.search),
-              label: Text(_isLoading ? '推荐中...' : '查找餐厅'),
+              label: Text(_isLoading ? l10n.recommending : l10n.findRestaurants),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.orange,
                 padding: const EdgeInsets.symmetric(vertical: 16),

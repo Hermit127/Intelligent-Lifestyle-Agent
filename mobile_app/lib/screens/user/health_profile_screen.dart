@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
 /// 健康档案设置页面
@@ -80,8 +81,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('加载失败: $e')),
+          SnackBar(content: Text(l10n.loadFailed(e.toString()))),
         );
       }
     } finally {
@@ -113,8 +115,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       );
       
       if (result != null && mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('保存成功')),
+          SnackBar(content: Text(l10n.saveSuccess)),
         );
         
         // 重新加载数据
@@ -122,8 +125,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败: $e')),
+          SnackBar(content: Text(l10n.saveFailed(e.toString()))),
         );
       }
     } finally {
@@ -150,16 +154,17 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('健康档案')),
+        appBar: AppBar(title: Text(l10n.healthProfile)),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
     
     return Scaffold(
       appBar: AppBar(
-        title: const Text('健康档案'),
+        title: Text(l10n.healthProfile),
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -192,11 +197,11 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                           ),
                         ),
                         Text(
-                          '基础代谢: ${_profileData!['bmr']} kcal/天',
+                          l10n.bmrPerDay(_profileData!['bmr']),
                           style: TextStyle(color: Colors.grey.shade700),
                         ),
                         Text(
-                          '总日消耗: ${_profileData!['tdee']} kcal/天',
+                          l10n.tdeePerDay(_profileData!['tdee']),
                           style: TextStyle(color: Colors.grey.shade700),
                         ),
                       ],
@@ -207,9 +212,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               ],
               
               // 基本信息
-              const Text(
-                '基本信息',
-                style: TextStyle(
+              Text(
+                l10n.healthBasicInfo,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -219,16 +224,16 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               TextFormField(
                 controller: _heightController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '身高（厘米）',
-                  prefixIcon: Icon(Icons.height),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.heightCm,
+                  prefixIcon: const Icon(Icons.height),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) return null;
                   final height = int.tryParse(value);
                   if (height == null || height < 50 || height > 300) {
-                    return '请输入有效的身高（50-300厘米）';
+                    return l10n.invalidHeight;
                   }
                   return null;
                 },
@@ -238,16 +243,16 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               TextFormField(
                 controller: _weightController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '体重（公斤）',
-                  prefixIcon: Icon(Icons.monitor_weight),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.weightKg,
+                  prefixIcon: const Icon(Icons.monitor_weight),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) return null;
                   final weight = int.tryParse(value);
                   if (weight == null || weight < 20 || weight > 500) {
-                    return '请输入有效的体重（20-500公斤）';
+                    return l10n.invalidWeight;
                   }
                   return null;
                 },
@@ -256,14 +261,14 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               
               DropdownButtonFormField<String>(
                 value: _gender,
-                decoration: const InputDecoration(
-                  labelText: '性别',
-                  prefixIcon: Icon(Icons.person),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.gender,
+                  prefixIcon: const Icon(Icons.person),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'male', child: Text('男')),
-                  DropdownMenuItem(value: 'female', child: Text('女')),
+                items: [
+                  DropdownMenuItem(value: 'male', child: Text(l10n.male)),
+                  DropdownMenuItem(value: 'female', child: Text(l10n.female)),
                 ],
                 onChanged: (value) {
                   setState(() {
@@ -276,24 +281,24 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               InkWell(
                 onTap: _selectBirthDate,
                 child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: '出生日期',
-                    prefixIcon: Icon(Icons.cake),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: l10n.birthDate,
+                    prefixIcon: const Icon(Icons.cake),
+                    border: const OutlineInputBorder(),
                   ),
                   child: Text(
                     _birthDate != null
                         ? '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}'
-                        : '请选择',
+                        : l10n.pleaseSelect,
                   ),
                 ),
               ),
               const SizedBox(height: 24),
               
               // 活动水平
-              const Text(
-                '活动水平',
-                style: TextStyle(
+              Text(
+                l10n.activityLevel,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -302,31 +307,31 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               
               DropdownButtonFormField<String>(
                 value: _activityLevel,
-                decoration: const InputDecoration(
-                  labelText: '日常活动强度',
-                  prefixIcon: Icon(Icons.directions_run),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.activityIntensity,
+                  prefixIcon: const Icon(Icons.directions_run),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'sedentary',
-                    child: Text('久坐（很少运动）'),
+                    child: Text(l10n.activitySedentary, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'light',
-                    child: Text('轻度活动（每周1-3天）'),
+                    child: Text(l10n.activityLight, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'moderate',
-                    child: Text('中度活动（每周3-5天）'),
+                    child: Text(l10n.activityModerate, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'active',
-                    child: Text('高度活动（每周6-7天）'),
+                    child: Text(l10n.activityActive, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'very_active',
-                    child: Text('非常活跃（每天运动）'),
+                    child: Text(l10n.activityVeryActive, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
                 onChanged: (value) {
@@ -338,9 +343,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               const SizedBox(height: 24),
               
               // 目标设置
-              const Text(
-                '目标设置（选填）',
-                style: TextStyle(
+              Text(
+                l10n.targetSettingsOptional,
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -350,17 +355,17 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               TextFormField(
                 controller: _targetCaloriesController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '目标每日卡路里',
-                  prefixIcon: Icon(Icons.track_changes),
-                  border: OutlineInputBorder(),
-                  helperText: '如不填写，系统将根据您的活动水平自动计算',
+                decoration: InputDecoration(
+                  labelText: l10n.targetDailyCalories,
+                  prefixIcon: const Icon(Icons.track_changes),
+                  border: const OutlineInputBorder(),
+                  helperText: l10n.targetCaloriesHelper,
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) return null;
                   final calories = int.tryParse(value);
                   if (calories == null || calories < 800 || calories > 5000) {
-                    return '请输入有效的卡路里（800-5000）';
+                    return l10n.invalidCalories;
                   }
                   return null;
                 },
@@ -383,7 +388,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                         )
                       : const Icon(Icons.save),
                   label: Text(
-                    _isSaving ? '保存中...' : '保存健康档案',
+                    _isSaving ? l10n.saving : l10n.saveHealthProfile,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(

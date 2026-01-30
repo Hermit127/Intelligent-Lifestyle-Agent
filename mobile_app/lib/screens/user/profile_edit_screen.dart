@@ -405,7 +405,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                             return Chip(
                               label: Text(
                                 _getAllergyLabel(l10n, key),
-                                style: const TextStyle(color: Colors.white),
+                                style: const TextStyle(color: Colors.black),
                               ),
                               backgroundColor: Colors.red.shade400,
                               deleteIcon: const Icon(Icons.check, size: 16, color: Colors.white),

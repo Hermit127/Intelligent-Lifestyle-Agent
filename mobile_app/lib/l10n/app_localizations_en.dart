@@ -497,4 +497,582 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get avatarRemoved => 'Avatar removed';
+
+  @override
+  String get calorieCalculator => 'Calorie Calculator';
+
+  @override
+  String get healthProfile => 'Health Profile';
+
+  @override
+  String get nearbyRestaurants => 'Nearby Restaurants';
+
+  @override
+  String get emergencyServices => 'Emergency Services';
+
+  @override
+  String get travelHistory => 'Travel History';
+
+  @override
+  String get travelHistoryDesc => 'View past travel plans';
+
+  @override
+  String get healthProfileDesc => 'Manage body data and calorie goals';
+
+  @override
+  String get calorieCalculatorDesc => 'Calculate daily calorie needs';
+
+  @override
+  String get inputMode => 'Input Mode';
+
+  @override
+  String get photoRecognition => 'Photo Recognition';
+
+  @override
+  String get manualInput => 'Manual Input';
+
+  @override
+  String get inputDishes => 'Input Dishes';
+
+  @override
+  String get dishesHint =>
+      'e.g.:\nKung Pao Chicken\nSteamed Sea Bass\nScrambled Eggs with Tomato\nRice';
+
+  @override
+  String get preferencesHintShort =>
+      'e.g.: Low oil & salt, Sugar control, High protein, Vegetarian';
+
+  @override
+  String get recommendationMode => 'Recommendation Mode';
+
+  @override
+  String get explorerMode => 'Explorer Mode';
+
+  @override
+  String get explorerSubtitle => 'Try something new';
+
+  @override
+  String get recommendedMode => 'Recommended Mode';
+
+  @override
+  String get recommendedSubtitle => 'Based on preferences';
+
+  @override
+  String get balancedMode => 'Balanced Mode';
+
+  @override
+  String get balancedSubtitle => 'Recommended';
+
+  @override
+  String get todayStatus => 'Today\'s Status (Optional)';
+
+  @override
+  String get statusHint => 'e.g.: Training day, Stay up late, Busy work';
+
+  @override
+  String get budgetAndCalories => 'Budget & Calorie Management (Optional)';
+
+  @override
+  String get mealBudget => 'Meal Budget (¥)';
+
+  @override
+  String get targetCalories => 'Target Calories';
+
+  @override
+  String get selectedDishes => 'Selected Dishes';
+
+  @override
+  String get totalCalories => 'Total Calories';
+
+  @override
+  String get addToTodayCalories => 'Add to Today\'s Calories';
+
+  @override
+  String get adding => 'Adding...';
+
+  @override
+  String addCaloriesSuccess(String cal) {
+    return '✅ Added $cal calories to today\'s record';
+  }
+
+  @override
+  String addCaloriesFailed(String error) {
+    return 'Add failed: $error';
+  }
+
+  @override
+  String get pleaseEnterDishName => 'Please enter dish name';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get weather => 'Weather';
+
+  @override
+  String get target => 'Target';
+
+  @override
+  String get consumed => 'Consumed';
+
+  @override
+  String get remaining => 'Remaining';
+
+  @override
+  String get overTarget => 'Over';
+
+  @override
+  String get learningModeOn => 'Learning mode enabled';
+
+  @override
+  String get normalMode => 'Normal mode';
+
+  @override
+  String get viewAnalysisProcess => 'View Analysis Process';
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String get todayCalories => 'Today\'s Calories';
+
+  @override
+  String get recommendationReason => 'Recommendation Reason';
+
+  @override
+  String get budgetAnalysis => 'Budget Analysis';
+
+  @override
+  String get budget => 'Budget';
+
+  @override
+  String get estimatedCost => 'Estimated Cost';
+
+  @override
+  String get remainingOrOver => 'Remaining/Over';
+
+  @override
+  String get calorieAnalysis => 'Calorie Analysis';
+
+  @override
+  String get dishCalorieDetail => 'Dish Calorie Details';
+
+  @override
+  String get calorieCalculatorTitle => 'Calculate Your Daily Calorie Needs';
+
+  @override
+  String get bmrFormula => 'Based on Mifflin-St Jeor Formula';
+
+  @override
+  String get heightCm => 'Height (cm)';
+
+  @override
+  String get heightHint => 'e.g.: 175';
+
+  @override
+  String get pleaseEnterHeight => 'Please enter height';
+
+  @override
+  String get invalidHeight => 'Please enter valid height (50-300 cm)';
+
+  @override
+  String get weightKg => 'Weight (kg)';
+
+  @override
+  String get weightHint => 'e.g.: 70';
+
+  @override
+  String get pleaseEnterWeight => 'Please enter weight';
+
+  @override
+  String get invalidWeight => 'Please enter valid weight (20-500 kg)';
+
+  @override
+  String get age => 'Age';
+
+  @override
+  String get ageHint => 'e.g.: 30';
+
+  @override
+  String get pleaseEnterAge => 'Please enter age';
+
+  @override
+  String get invalidAge => 'Please enter valid age (1-150)';
+
+  @override
+  String get gender => 'Gender';
+
+  @override
+  String get male => 'Male';
+
+  @override
+  String get female => 'Female';
+
+  @override
+  String get activityLevel => 'Activity Level';
+
+  @override
+  String get activitySedentary => 'Sedentary (little exercise)';
+
+  @override
+  String get activityLight => 'Light (1-3 days/week)';
+
+  @override
+  String get activityModerate => 'Moderate (3-5 days/week)';
+
+  @override
+  String get activityActive => 'Active (6-7 days/week)';
+
+  @override
+  String get activityVeryActive => 'Very active (daily exercise)';
+
+  @override
+  String get calculating => 'Calculating...';
+
+  @override
+  String get calculateCalories => 'Calculate Calories';
+
+  @override
+  String get dailyEnergyExpenditure => 'Daily Energy Expenditure';
+
+  @override
+  String get bmiTitle => 'BMI - Body Mass Index';
+
+  @override
+  String get bmr => 'Basal Metabolic Rate (BMR)';
+
+  @override
+  String get bmrDesc => 'Energy expenditure at rest';
+
+  @override
+  String get tdee => 'Total Daily Expenditure (TDEE)';
+
+  @override
+  String get recommendedDailyIntake => 'Recommended Daily Intake';
+
+  @override
+  String get weightLossGoal => 'Weight Loss Goal';
+
+  @override
+  String get maintainWeight => 'Maintain Weight';
+
+  @override
+  String get weightGainGoal => 'Weight Gain Goal';
+
+  @override
+  String get saveToHealthProfile => 'Save to Health Profile';
+
+  @override
+  String calculationFailed(String error) {
+    return 'Calculation failed: $error';
+  }
+
+  @override
+  String get savedToProfile => 'Saved to health profile';
+
+  @override
+  String saveFailed(String error) {
+    return 'Save failed: $error';
+  }
+
+  @override
+  String get underweight => 'Underweight';
+
+  @override
+  String get normal => 'Normal';
+
+  @override
+  String get overweight => 'Overweight';
+
+  @override
+  String get obese => 'Obese';
+
+  @override
+  String get voiceAssistant => 'Voice Assistant';
+
+  @override
+  String get emergencyServicesTitle => 'Emergency Services';
+
+  @override
+  String get emergencyRecommendation => 'Emergency Service Recommendation';
+
+  @override
+  String get emergencyDesc =>
+      'Describe your emergency, I\'ll quickly find nearby services';
+
+  @override
+  String get restaurantRecommendation => 'Restaurant Recommendation';
+
+  @override
+  String get routePlanning => 'Route Planning';
+
+  @override
+  String get hotelRecommendation => 'Hotel Recommendation';
+
+  @override
+  String get sick => 'Sick';
+
+  @override
+  String get trainingDay => 'Training Day';
+
+  @override
+  String get dinnerParty => 'Dinner Party';
+
+  @override
+  String get stayUpLate => 'Stay Up Late';
+
+  @override
+  String get exam => 'Exam';
+
+  @override
+  String get busyWork => 'Busy Work';
+
+  @override
+  String get keyFactors => 'Key Factors';
+
+  @override
+  String get healthTips => 'Health Tips';
+
+  @override
+  String get estimatedIntake => 'Estimated Intake';
+
+  @override
+  String get estimatedSpend => 'Estimated Spend';
+
+  @override
+  String get analysisInsights => 'Analysis Insights';
+
+  @override
+  String get temperature => 'Temperature';
+
+  @override
+  String get humidity => 'Humidity';
+
+  @override
+  String get windDirection => 'Wind Direction';
+
+  @override
+  String get windPower => 'Wind Power';
+
+  @override
+  String get updateTime => 'Update Time';
+
+  @override
+  String get unknown => 'Unknown';
+
+  @override
+  String get needMicPermission => 'Microphone permission required';
+
+  @override
+  String get recording => 'Recording…';
+
+  @override
+  String recordFailed(String error) {
+    return 'Recording failed: $error';
+  }
+
+  @override
+  String get recognizing => 'Recognizing…';
+
+  @override
+  String get noSpeechRecognized =>
+      'No speech recognized (ensure clear recording, ≥2 sec, or type)';
+
+  @override
+  String get sttUnavailable =>
+      'Speech recognition unavailable (check network or type)';
+
+  @override
+  String stopRecordFailed(String error) {
+    return 'Failed to stop recording: $error';
+  }
+
+  @override
+  String get responseFormatError => 'Response format error, please retry';
+
+  @override
+  String get noActionRecognized => 'No action recognized';
+
+  @override
+  String requestFailed(String error) {
+    return 'Request failed: $error';
+  }
+
+  @override
+  String get voiceInputHint =>
+      'Say or type: Open dining, Sign in, Plan 5-day Beijing trip';
+
+  @override
+  String get stopAndRecognize => 'Stop & Recognize';
+
+  @override
+  String get record => 'Record';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get explorerModeSelected =>
+      'Explorer mode: will recommend innovative dishes';
+
+  @override
+  String get recommendedModeSelected =>
+      'Recommended mode: based on your preferences';
+
+  @override
+  String get balancedModeSelected =>
+      'Balanced mode: taste and nutrition balanced';
+
+  @override
+  String overTargetPercent(Object p) {
+    return 'Over target by $p%';
+  }
+
+  @override
+  String completedPercent(Object p) {
+    return 'Completed $p%';
+  }
+
+  @override
+  String reachedTargetPercent(Object p) {
+    return 'Reached $p% of target';
+  }
+
+  @override
+  String loadFailed(String error) {
+    return 'Load failed: $error';
+  }
+
+  @override
+  String bmrPerDay(Object bmr) {
+    return 'BMR: $bmr kcal/day';
+  }
+
+  @override
+  String tdeePerDay(Object tdee) {
+    return 'TDEE: $tdee kcal/day';
+  }
+
+  @override
+  String get birthDate => 'Birth Date';
+
+  @override
+  String get pleaseSelect => 'Please select';
+
+  @override
+  String get activityIntensity => 'Activity Intensity';
+
+  @override
+  String get targetSettingsOptional => 'Target Settings (Optional)';
+
+  @override
+  String get targetDailyCalories => 'Target Daily Calories';
+
+  @override
+  String get targetCaloriesHelper =>
+      'Leave blank for auto-calculation based on activity level';
+
+  @override
+  String get invalidCalories => 'Enter valid calories (800-5000)';
+
+  @override
+  String get saveHealthProfile => 'Save Health Profile';
+
+  @override
+  String get healthBasicInfo => 'Basic Information';
+
+  @override
+  String get describeEmergencySituation => 'Please describe your emergency';
+
+  @override
+  String get cannotGetLocation => 'Cannot get location';
+
+  @override
+  String get describeYourSituation => 'Describe your situation';
+
+  @override
+  String get emergencySituationHint =>
+      'e.g.: I\'m sick, need to find a hospital\nOr: Phone dying, need a charger';
+
+  @override
+  String get searching => 'Searching...';
+
+  @override
+  String get findServices => 'Find Services';
+
+  @override
+  String get currentLocation => 'Current Location';
+
+  @override
+  String recommendFailed(String error) {
+    return 'Recommendation failed: $error';
+  }
+
+  @override
+  String get imSick => 'I\'m Sick';
+
+  @override
+  String get phoneLowBattery => 'Phone Low Battery';
+
+  @override
+  String get carNoGas => 'Car Out of Gas';
+
+  @override
+  String get buyMedicine => 'Buy Medicine';
+
+  @override
+  String get enterDietaryNeeds => 'Please enter your dietary needs';
+
+  @override
+  String get smartRestaurantRecommend => 'Smart Restaurant Recommendation';
+
+  @override
+  String get restaurantRecommendDesc =>
+      'Tell me what you want to eat, I\'ll recommend nearby restaurants';
+
+  @override
+  String get yourDietaryNeeds => 'Your Dietary Needs';
+
+  @override
+  String get restaurantHint =>
+      'e.g.: Hot pot, budget ~100\nOr: Light food, group dining';
+
+  @override
+  String get findRestaurants => 'Find Restaurants';
+
+  @override
+  String get recommending => 'Recommending...';
+
+  @override
+  String get travelPlanning => 'Travel Planning';
+
+  @override
+  String get selectScheme => 'Select Plan';
+
+  @override
+  String get smartRecommend => 'Smart Recommend';
+
+  @override
+  String get smartRecommendSubtitle => 'Auto-select based on weather';
+
+  @override
+  String get sunnyOnly50 => 'Sunny Only (50 Tokens)';
+
+  @override
+  String get sunnySubtitle => 'Outdoor activities';
+
+  @override
+  String get rainyOnly50 => 'Rainy Only (50 Tokens)';
+
+  @override
+  String get rainySubtitle => 'Indoor activities';
+
+  @override
+  String get dualScheme100 => 'Dual Plan (100 Tokens)';
+
+  @override
+  String get dualSubtitle => 'Both sunny and rainy plans';
 }

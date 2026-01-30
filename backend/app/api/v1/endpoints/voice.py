@@ -79,7 +79,9 @@ async def speech_to_text(
     try:
         client = _get_stt_client()
         result = await asyncio.to_thread(client.transcribe, audio_bytes)
-        return {"text": result.text, "provider": result.provider}
+        if not (result.text or "").strip():
+            logger.warning("讯飞 STT 返回空文本，可能原因：音频格式需 PCM 16k（请安装 ffmpeg）、录音过短或静音")
+        return {"text": result.text or "", "provider": result.provider}
     except RuntimeError as e:
         error_msg = str(e)
         logger.exception("语音识别失败: %s", error_msg)

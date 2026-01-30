@@ -603,14 +603,22 @@ class ApiService {
         ApiConstants.voiceStt,
         data: formData,
         options: Options(
-          validateStatus: (s) => s != null && (s < 400 || s == 503),
+          validateStatus: (s) => s != null && s < 500,
         ),
       );
-      if (response.statusCode == 503) {
-        debugPrint('语音识别服务暂不可用(503)，请直接输入文字');
+      if (response.statusCode == null || response.statusCode! < 200 || response.statusCode! >= 300) {
+        final detail = (response.data is Map) ? (response.data as Map)['detail'] : null;
+        debugPrint('语音识别失败: ${response.statusCode} $detail');
         return null;
       }
-      return response.data as Map<String, dynamic>?;
+      final data = response.data;
+      if (data is! Map<String, dynamic>) return null;
+      if (data['text'] == null && data['provider'] == null) {
+        final detail = data['detail'];
+        debugPrint('语音识别错误: $detail');
+        return null;
+      }
+      return data;
     } catch (e) {
       debugPrint('语音转文字失败: $e');
       return null;

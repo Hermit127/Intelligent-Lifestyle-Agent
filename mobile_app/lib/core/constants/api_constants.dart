@@ -1,15 +1,12 @@
 /// API 常量配置
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'api_url_resolver_stub.dart'
+    if (dart.library.io) 'api_url_resolver_io.dart' as url_resolver;
+
 class ApiConstants {
-  // 基础URL（根据实际情况修改）
-  static String get baseUrl {
-    final value = dotenv.env['API_BASE_URL']?.trim();
-    if (value != null && value.isNotEmpty) {
-      return value;
-    }
-    return 'http://10.0.2.2:8000/api/v1';
-  }
+  /// 基础 URL，按平台自动选择（Windows 本机用 localhost，Android 模拟器用 10.0.2.2）
+  static String get baseUrl => url_resolver.resolveBaseUrl(dotenv.env);
   
   /// 静态资源根 URL（头像等），用于拼接 /static/... 路径
   static String get staticBaseUrl {

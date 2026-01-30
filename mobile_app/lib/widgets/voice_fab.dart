@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/token_provider.dart';
 import '../services/api_service.dart';
 
@@ -81,7 +82,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
   Future<void> _requestMic() async {
     final status = await Permission.microphone.request();
     if (!status.isGranted) {
-      if (mounted) setState(() => _status = '需要麦克风权限');
+      if (mounted) setState(() => _status = AppLocalizations.of(context)!.needMicPermission);
       return;
     }
   }
@@ -102,7 +103,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
         _status = '正在录音…';
       });
     } catch (e) {
-      if (mounted) setState(() => _status = '录音失败: $e');
+      if (mounted) setState(() => _status = AppLocalizations.of(context)!.recordFailed(e.toString()));
     }
   }
 
@@ -111,18 +112,24 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       final path = await _record.stop();
       if (mounted) setState(() {
         _recording = false;
-        _status = '识别中…';
+        _status = AppLocalizations.of(context)!.recognizing;
         _loading = true;
       });
       String? text;
+      bool sttSucceeded = false;
       if (path != null && path.isNotEmpty) {
         final stt = await _api.stt(path);
-        text = stt?['text'] as String?;
+        sttSucceeded = stt != null;
+        final raw = stt?['text'];
+        text = raw is String ? raw.trim() : null;
+        debugPrint('STT 结果: stt=$stt, text=$text');
       }
       if (text == null || text.isEmpty) {
         if (mounted) setState(() {
           _loading = false;
-          _status = '语音识别暂不可用，请直接输入文字后发送';
+          _status = sttSucceeded
+              ? AppLocalizations.of(context)!.noSpeechRecognized
+              : AppLocalizations.of(context)!.sttUnavailable;
         });
         return;
       }
@@ -132,35 +139,41 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       if (mounted) setState(() {
         _recording = false;
         _loading = false;
-        _status = '结束录音失败: $e';
+        _status = AppLocalizations.of(context)!.stopRecordFailed(e.toString());
       });
     }
   }
 
   Future<void> _sendText(String text) async {
-    if (text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
     setState(() {
       _loading = true;
-      _status = '处理中…';
+      _status = AppLocalizations.of(context)!.processing;
     });
     try {
-      final res = await _api.voiceAssistant(text: text.trim());
+      final res = await _api.voiceAssistant(text: trimmed);
       if (!mounted) return;
       setState(() => _loading = false);
-      final ok = res?['success'] as bool? ?? false;
-      final route = (res?['route'] as String?) ?? '';
-      final data = res?['data'] as Map<String, dynamic>?;
-      final message = res?['message'] as String? ?? '';
+      if (res is! Map<String, dynamic>) {
+        setState(() => _status = '响应格式异常，请重试');
+        return;
+      }
+      final ok = res['success'] as bool? ?? false;
+      final route = (res['route'] as String?) ?? '';
+      final data = res['data'] as Map<String, dynamic>?;
+      final message = (res['message'] as String?) ?? '';
       if (ok && route.isNotEmpty) {
         widget.onResult(route, data, message.isNotEmpty ? message : null);
         return;
       }
-      setState(() => _status = message.isNotEmpty ? message : '未识别到操作');
-    } catch (e) {
+      setState(() => _status = message.isNotEmpty ? message : AppLocalizations.of(context)!.noActionRecognized);
+    } catch (e, stack) {
       if (mounted) setState(() {
         _loading = false;
-        _status = '请求失败: $e';
+        _status = AppLocalizations.of(context)!.requestFailed(e.toString());
       });
+      debugPrint('语音助手请求失败: $e\n$stack');
     }
   }
 
@@ -185,16 +198,16 @@ class _VoiceSheetState extends State<_VoiceSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('语音助手', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(AppLocalizations.of(context)!.voiceAssistant, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 IconButton(onPressed: widget.onClose, icon: const Icon(Icons.close)),
               ],
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _textController,
-              decoration: const InputDecoration(
-                hintText: '说出或输入指令，如：打开餐饮、签到、规划北京5日游',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                hintText: AppLocalizations.of(context)!.voiceInputHint,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
               enabled: !_loading,
@@ -213,12 +226,12 @@ class _VoiceSheetState extends State<_VoiceSheet> {
                     child: ElevatedButton.icon(
                       onPressed: _loading ? null : _toggleRecord,
                       icon: Icon(_recording ? Icons.stop : Icons.mic),
-                      label: Text(_recording ? '停止并识别' : '录音'),
+                      label: Text(_recording ? AppLocalizations.of(context)!.stopAndRecognize : AppLocalizations.of(context)!.record),
                     ),
                   ),
                 FilledButton(
                   onPressed: _loading ? null : _submitInput,
-                  child: const Text('发送'),
+                  child: Text(AppLocalizations.of(context)!.send),
                 ),
               ],
             ),

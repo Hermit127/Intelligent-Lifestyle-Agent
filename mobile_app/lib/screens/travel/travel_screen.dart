@@ -144,68 +144,71 @@ class _TravelScreenState extends State<TravelScreen> {
   void _showPlanTypeSelector() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('选择生成方案'),
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx)!;
+        return AlertDialog(
+        title: Text(l10n.selectScheme),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             RadioListTile<String>(
-              title: const Text('智能推荐'),
-              subtitle: const Text('根据天气自动选择'),
+              title: Text(l10n.smartRecommend),
+              subtitle: Text(l10n.smartRecommendSubtitle),
               value: 'auto',
               groupValue: _selectedPlanType,
               onChanged: (value) {
                 setState(() {
                   _selectedPlanType = value!;
                 });
-                Navigator.pop(context);
+                Navigator.pop(ctx);
               },
             ),
             RadioListTile<String>(
-              title: const Text('仅晴天方案（50 Tokens）'),
-              subtitle: const Text('适合户外活动'),
+              title: Text(l10n.sunnyOnly50),
+              subtitle: Text(l10n.sunnySubtitle),
               value: 'sunny',
               groupValue: _selectedPlanType,
               onChanged: (value) {
                 setState(() {
                   _selectedPlanType = value!;
                 });
-                Navigator.pop(context);
+                Navigator.pop(ctx);
               },
             ),
             RadioListTile<String>(
-              title: const Text('仅雨天方案（50 Tokens）'),
-              subtitle: const Text('室内活动为主'),
+              title: Text(l10n.rainyOnly50),
+              subtitle: Text(l10n.rainySubtitle),
               value: 'rainy',
               groupValue: _selectedPlanType,
               onChanged: (value) {
                 setState(() {
                   _selectedPlanType = value!;
                 });
-                Navigator.pop(context);
+                Navigator.pop(ctx);
               },
             ),
             RadioListTile<String>(
-              title: const Text('双方案（100 Tokens）'),
-              subtitle: const Text('同时生成晴天和雨天方案'),
+              title: Text(l10n.dualScheme100),
+              subtitle: Text(l10n.dualSubtitle),
               value: 'both',
               groupValue: _selectedPlanType,
               onChanged: (value) {
                 setState(() {
                   _selectedPlanType = value!;
                 });
-                Navigator.pop(context);
+                Navigator.pop(ctx);
               },
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
           ),
         ],
-      ),
+      );
+      },
     );
   }
   

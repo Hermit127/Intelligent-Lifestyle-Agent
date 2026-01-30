@@ -23,6 +23,11 @@ class AppTheme {
       elevation: 0,
       backgroundColor: Colors.white,
       foregroundColor: Colors.black87,
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Colors.black87,
+      ),
     ),
     cardTheme: CardThemeData(
       elevation: 2,
@@ -71,7 +76,7 @@ class AppTheme {
     chipTheme: ChipThemeData(
       backgroundColor: Colors.grey.shade200,
       selectedColor: primaryColor.withOpacity(0.2),
-      labelStyle: const TextStyle(fontSize: 14),
+      labelStyle: const TextStyle(fontSize: 14, color: Colors.black87),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -101,6 +106,11 @@ class AppTheme {
       elevation: 0,
       backgroundColor: Color(0xFF1F2937),
       foregroundColor: Colors.white,
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
     ),
     cardTheme: CardThemeData(
       elevation: 2,

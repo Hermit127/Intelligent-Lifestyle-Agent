@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../providers/user_provider.dart';
 
@@ -58,8 +59,9 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('计算失败: $e')),
+          SnackBar(content: Text(l10n.calculationFailed(e.toString()))),
         );
       }
     } finally {
@@ -90,14 +92,16 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
         // 刷新用户信息
         context.read<UserProvider>().loadProfile();
         
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已保存到健康档案')),
+          SnackBar(content: Text(l10n.savedToProfile)),
         );
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败: $e')),
+          SnackBar(content: Text(l10n.saveFailed(e.toString()))),
         );
       }
     }
@@ -105,15 +109,16 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('卡路里计算器'),
+        title: Text(l10n.calorieCalculator),
         actions: [
           if (_result != null)
             IconButton(
               icon: const Icon(Icons.save),
               onPressed: _saveToProfile,
-              tooltip: '保存到健康档案',
+              tooltip: l10n.saveToHealthProfile,
             ),
         ],
       ),
@@ -127,23 +132,23 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               // 说明卡片
               Card(
                 color: Colors.blue.shade50,
-                child: const Padding(
-                  padding: EdgeInsets.all(16),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Icon(Icons.calculate, size: 48, color: Colors.blue),
-                      SizedBox(height: 8),
+                      const Icon(Icons.calculate, size: 48, color: Colors.blue),
+                      const SizedBox(height: 8),
                       Text(
-                        '计算您的每日卡路里需求',
-                        style: TextStyle(
+                        l10n.calorieCalculatorTitle,
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        '基于科学的Mifflin-St Jeor公式',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        l10n.bmrFormula,
+                        style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     ],
                   ),
@@ -155,19 +160,19 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               TextFormField(
                 controller: _heightController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '身高（厘米）',
-                  prefixIcon: Icon(Icons.height),
-                  border: OutlineInputBorder(),
-                  hintText: '例如：175',
+                decoration: InputDecoration(
+                  labelText: l10n.heightCm,
+                  prefixIcon: const Icon(Icons.height),
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.heightHint,
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '请输入身高';
+                    return l10n.pleaseEnterHeight;
                   }
                   final height = int.tryParse(value);
                   if (height == null || height < 50 || height > 300) {
-                    return '请输入有效的身高（50-300厘米）';
+                    return l10n.invalidHeight;
                   }
                   return null;
                 },
@@ -178,19 +183,19 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               TextFormField(
                 controller: _weightController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '体重（公斤）',
-                  prefixIcon: Icon(Icons.monitor_weight),
-                  border: OutlineInputBorder(),
-                  hintText: '例如：70',
+                decoration: InputDecoration(
+                  labelText: l10n.weightKg,
+                  prefixIcon: const Icon(Icons.monitor_weight),
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.weightHint,
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '请输入体重';
+                    return l10n.pleaseEnterWeight;
                   }
                   final weight = int.tryParse(value);
                   if (weight == null || weight < 20 || weight > 500) {
-                    return '请输入有效的体重（20-500公斤）';
+                    return l10n.invalidWeight;
                   }
                   return null;
                 },
@@ -201,19 +206,19 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               TextFormField(
                 controller: _ageController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '年龄',
-                  prefixIcon: Icon(Icons.cake),
-                  border: OutlineInputBorder(),
-                  hintText: '例如：30',
+                decoration: InputDecoration(
+                  labelText: l10n.age,
+                  prefixIcon: const Icon(Icons.cake),
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.ageHint,
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return '请输入年龄';
+                    return l10n.pleaseEnterAge;
                   }
                   final age = int.tryParse(value);
                   if (age == null || age < 1 || age > 150) {
-                    return '请输入有效的年龄（1-150岁）';
+                    return l10n.invalidAge;
                   }
                   return null;
                 },
@@ -223,14 +228,15 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               // 性别选择
               DropdownButtonFormField<String>(
                 value: _gender,
-                decoration: const InputDecoration(
-                  labelText: '性别',
-                  prefixIcon: Icon(Icons.person),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.gender,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                  prefixIcon: const Icon(Icons.person),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'male', child: Text('男')),
-                  DropdownMenuItem(value: 'female', child: Text('女')),
+                items: [
+                  DropdownMenuItem(value: 'male', child: Text(l10n.male)),
+                  DropdownMenuItem(value: 'female', child: Text(l10n.female)),
                 ],
                 onChanged: (value) {
                   setState(() {
@@ -243,31 +249,32 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               // 活动水平选择
               DropdownButtonFormField<String>(
                 value: _activityLevel,
-                decoration: const InputDecoration(
-                  labelText: '活动水平',
-                  prefixIcon: Icon(Icons.directions_run),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.activityLevel,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                  prefixIcon: const Icon(Icons.directions_run),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
+                items: [
                   DropdownMenuItem(
                     value: 'sedentary',
-                    child: Text('久坐（很少运动）'),
+                    child: Text(l10n.activitySedentary, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'light',
-                    child: Text('轻度活动（每周1-3天）'),
+                    child: Text(l10n.activityLight, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'moderate',
-                    child: Text('中度活动（每周3-5天）'),
+                    child: Text(l10n.activityModerate, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'active',
-                    child: Text('高度活动（每周6-7天）'),
+                    child: Text(l10n.activityActive, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   DropdownMenuItem(
                     value: 'very_active',
-                    child: Text('非常活跃（每天运动）'),
+                    child: Text(l10n.activityVeryActive, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
                 onChanged: (value) {
@@ -294,7 +301,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                         )
                       : const Icon(Icons.calculate),
                   label: Text(
-                    _isCalculating ? '计算中...' : '计算卡路里',
+                    _isCalculating ? l10n.calculating : l10n.calculateCalories,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -319,6 +326,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   }
   
   Widget _buildResults() {
+    final l10n = AppLocalizations.of(context)!;
     // 安全地转换数值类型
     final bmr = (_result!['bmr'] is int)
         ? _result!['bmr'] as int
@@ -343,9 +351,9 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                const Text(
-                  'BMI 身体质量指数',
-                  style: TextStyle(
+                Text(
+                  l10n.bmiTitle,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -359,7 +367,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   ),
                 ),
                 Text(
-                  bmiCategory ?? '',
+                  _getLocalizedBMICategory(bmiCategory),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
@@ -378,17 +386,17 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '每日能量消耗',
-                  style: TextStyle(
+                Text(
+                  l10n.dailyEnergyExpenditure,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 16),
-                _buildMetricRow('基础代谢率 (BMR)', '$bmr kcal', '静息状态下的能量消耗'),
+                _buildMetricRow(l10n.bmr, '$bmr kcal', l10n.bmrDesc),
                 const Divider(height: 24),
-                _buildMetricRow('总日消耗 (TDEE)', '$tdee kcal', activityDesc ?? ''),
+                _buildMetricRow(l10n.tdee, '$tdee kcal', activityDesc ?? ''),
               ],
             ),
           ),
@@ -403,16 +411,16 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '推荐每日摄入',
-                    style: TextStyle(
+                  Text(
+                    l10n.recommendedDailyIntake,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 16),
                   _buildCalorieGoalRow(
-                    '减重目标',
+                    l10n.weightLossGoal,
                     (recommendedCalories['weight_loss'] is int)
                         ? recommendedCalories['weight_loss'] as int
                         : (recommendedCalories['weight_loss'] as num?)?.toInt(),
@@ -421,7 +429,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   ),
                   const Divider(height: 24),
                   _buildCalorieGoalRow(
-                    '维持体重',
+                    l10n.maintainWeight,
                     (recommendedCalories['maintenance'] is int)
                         ? recommendedCalories['maintenance'] as int
                         : (recommendedCalories['maintenance'] as num?)?.toInt(),
@@ -430,7 +438,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   ),
                   const Divider(height: 24),
                   _buildCalorieGoalRow(
-                    '增重目标',
+                    l10n.weightGainGoal,
                     (recommendedCalories['weight_gain'] is int)
                         ? recommendedCalories['weight_gain'] as int
                         : (recommendedCalories['weight_gain'] as num?)?.toInt(),
@@ -447,7 +455,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
         OutlinedButton.icon(
           onPressed: _saveToProfile,
           icon: const Icon(Icons.save),
-          label: const Text('保存到健康档案'),
+          label: Text(l10n.saveToHealthProfile),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(double.infinity, 48),
           ),
@@ -515,14 +523,38 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
     );
   }
   
+  String _getLocalizedBMICategory(String? category) {
+    final l10n = AppLocalizations.of(context)!;
+    switch (category) {
+      case 'underweight':
+      case '偏瘦':
+        return l10n.underweight;
+      case 'normal':
+      case '正常':
+        return l10n.normal;
+      case 'overweight':
+      case '偏胖':
+        return l10n.overweight;
+      case 'obese':
+      case '肥胖':
+        return l10n.obese;
+      default:
+        return category ?? '';
+    }
+  }
+  
   Color _getBMIColor(String? category) {
     switch (category) {
+      case 'underweight':
       case '偏瘦':
         return Colors.blue.shade50;
+      case 'normal':
       case '正常':
         return Colors.green.shade50;
+      case 'overweight':
       case '偏胖':
         return Colors.orange.shade50;
+      case 'obese':
       case '肥胖':
         return Colors.red.shade50;
       default:

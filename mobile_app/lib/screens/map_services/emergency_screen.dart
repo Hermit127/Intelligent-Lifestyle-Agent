@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
 /// 紧急服务推荐界面
@@ -50,7 +51,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Future<void> _searchEmergencyServices() async {
     if (_textController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请描述您的紧急情况')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.describeEmergencySituation)),
       );
       return;
     }
@@ -59,7 +60,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       await _getCurrentLocation();
       if (_currentPosition == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法获取位置信息')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.cannotGetLocation)),
         );
         return;
       }
@@ -91,7 +92,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('推荐失败: $e')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.recommendFailed(e.toString()))),
         );
       }
     } finally {
@@ -103,9 +104,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('紧急服务'),
+        title: Text(l10n.emergencyServices),
         backgroundColor: Colors.red,
       ),
       body: SingleChildScrollView(
@@ -127,13 +129,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 children: [
                   Icon(Icons.emergency, size: 48, color: Colors.red.shade700),
                   const SizedBox(height: 12),
-                  const Text(
-                    '紧急服务推荐',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    l10n.emergencyRecommendation,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '描述您的紧急情况，我会快速为您找到附近的服务点',
+                    l10n.emergencyDesc,
                     style: TextStyle(color: Colors.grey.shade700),
                     textAlign: TextAlign.center,
                   ),
@@ -147,20 +149,20 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildQuickButton('我生病了', Icons.medical_services, () {
-                  _textController.text = '我生病了，头疼发烧';
+                _buildQuickButton(l10n.imSick, Icons.medical_services, () {
+                  _textController.text = l10n.imSick;
                   _searchEmergencyServices();
                 }),
-                _buildQuickButton('手机没电', Icons.battery_alert, () {
-                  _textController.text = '手机快没电了，想买充电宝';
+                _buildQuickButton(l10n.phoneLowBattery, Icons.battery_alert, () {
+                  _textController.text = l10n.phoneLowBattery;
                   _searchEmergencyServices();
                 }),
-                _buildQuickButton('车没油了', Icons.local_gas_station, () {
-                  _textController.text = '车快没油了';
+                _buildQuickButton(l10n.carNoGas, Icons.local_gas_station, () {
+                  _textController.text = l10n.carNoGas;
                   _searchEmergencyServices();
                 }),
-                _buildQuickButton('买药', Icons.medication, () {
-                  _textController.text = '需要买药';
+                _buildQuickButton(l10n.buyMedicine, Icons.medication, () {
+                  _textController.text = l10n.buyMedicine;
                   _searchEmergencyServices();
                 }),
               ],
@@ -178,7 +180,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '当前位置: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
+                          '${l10n.currentLocation}: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
                           style: const TextStyle(fontSize: 14),
                         ),
                       ),
@@ -192,10 +194,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             TextField(
               controller: _textController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: '描述您的情况',
-                hintText: '例如：我生病了，需要找医院\n或者：手机没电了，想买充电宝',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: l10n.describeYourSituation,
+                hintText: l10n.emergencySituationHint,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -210,7 +212,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
                   : const Icon(Icons.search),
-              label: Text(_isLoading ? '搜索中...' : '查找服务'),
+              label: Text(_isLoading ? l10n.searching : l10n.findServices),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
                 padding: const EdgeInsets.symmetric(vertical: 16),

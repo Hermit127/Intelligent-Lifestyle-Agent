@@ -490,4 +490,569 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get avatarRemoved => '头像已移除';
+
+  @override
+  String get calorieCalculator => '卡路里计算器';
+
+  @override
+  String get healthProfile => '健康档案';
+
+  @override
+  String get nearbyRestaurants => '附近餐厅';
+
+  @override
+  String get emergencyServices => '紧急服务';
+
+  @override
+  String get travelHistory => '旅游规划历史';
+
+  @override
+  String get travelHistoryDesc => '查看以往的旅游规划记录';
+
+  @override
+  String get healthProfileDesc => '管理身体数据和卡路里目标';
+
+  @override
+  String get calorieCalculatorDesc => '计算每日卡路里需求';
+
+  @override
+  String get inputMode => '输入方式';
+
+  @override
+  String get photoRecognition => '拍照识别';
+
+  @override
+  String get manualInput => '手动输入';
+
+  @override
+  String get inputDishes => '输入菜品';
+
+  @override
+  String get dishesHint => '例如：\n宫保鸡丁\n清蒸鲈鱼\n西红柿炒蛋\n米饭';
+
+  @override
+  String get preferencesHintShort => '例如：少油少盐、控糖、高蛋白、素食';
+
+  @override
+  String get recommendationMode => '推荐模式';
+
+  @override
+  String get explorerMode => '尝鲜模式';
+
+  @override
+  String get explorerSubtitle => '特色创新';
+
+  @override
+  String get recommendedMode => '推荐模式';
+
+  @override
+  String get recommendedSubtitle => '基于偏好';
+
+  @override
+  String get balancedMode => '平衡模式';
+
+  @override
+  String get balancedSubtitle => '推荐';
+
+  @override
+  String get todayStatus => '今天的状态（选填）';
+
+  @override
+  String get statusHint => '例如：训练日、熬夜、工作繁忙';
+
+  @override
+  String get budgetAndCalories => '预算和热量管理（选填）';
+
+  @override
+  String get mealBudget => '本餐预算（元）';
+
+  @override
+  String get targetCalories => '目标卡路里';
+
+  @override
+  String get selectedDishes => '已选择菜品';
+
+  @override
+  String get totalCalories => '总卡路里';
+
+  @override
+  String get addToTodayCalories => '添加到今日卡路里';
+
+  @override
+  String get adding => '添加中...';
+
+  @override
+  String addCaloriesSuccess(String cal) {
+    return '✅ 已添加 $cal 卡路里到今日记录';
+  }
+
+  @override
+  String addCaloriesFailed(String error) {
+    return '添加失败: $error';
+  }
+
+  @override
+  String get pleaseEnterDishName => '请输入菜品名称';
+
+  @override
+  String get refresh => '刷新';
+
+  @override
+  String get close => '关闭';
+
+  @override
+  String get weather => '天气';
+
+  @override
+  String get target => '目标';
+
+  @override
+  String get consumed => '已摄入';
+
+  @override
+  String get remaining => '剩余';
+
+  @override
+  String get overTarget => '超出';
+
+  @override
+  String get learningModeOn => '学习模式已开启';
+
+  @override
+  String get normalMode => '普通模式';
+
+  @override
+  String get viewAnalysisProcess => '查看分析思考过程';
+
+  @override
+  String get gotIt => '知道了';
+
+  @override
+  String get todayCalories => '今日卡路里';
+
+  @override
+  String get recommendationReason => '推荐说明';
+
+  @override
+  String get budgetAnalysis => '预算分析';
+
+  @override
+  String get budget => '预算';
+
+  @override
+  String get estimatedCost => '预计花费';
+
+  @override
+  String get remainingOrOver => '剩余/超出';
+
+  @override
+  String get calorieAnalysis => '卡路里分析';
+
+  @override
+  String get dishCalorieDetail => '菜品卡路里明细';
+
+  @override
+  String get calorieCalculatorTitle => '计算您的每日卡路里需求';
+
+  @override
+  String get bmrFormula => '基于科学的Mifflin-St Jeor公式';
+
+  @override
+  String get heightCm => '身高（厘米）';
+
+  @override
+  String get heightHint => '例如：175';
+
+  @override
+  String get pleaseEnterHeight => '请输入身高';
+
+  @override
+  String get invalidHeight => '请输入有效的身高（50-300厘米）';
+
+  @override
+  String get weightKg => '体重（公斤）';
+
+  @override
+  String get weightHint => '例如：70';
+
+  @override
+  String get pleaseEnterWeight => '请输入体重';
+
+  @override
+  String get invalidWeight => '请输入有效的体重（20-500公斤）';
+
+  @override
+  String get age => '年龄';
+
+  @override
+  String get ageHint => '例如：30';
+
+  @override
+  String get pleaseEnterAge => '请输入年龄';
+
+  @override
+  String get invalidAge => '请输入有效的年龄（1-150岁）';
+
+  @override
+  String get gender => '性别';
+
+  @override
+  String get male => '男';
+
+  @override
+  String get female => '女';
+
+  @override
+  String get activityLevel => '活动水平';
+
+  @override
+  String get activitySedentary => '久坐（很少运动）';
+
+  @override
+  String get activityLight => '轻度活动（每周1-3天）';
+
+  @override
+  String get activityModerate => '中度活动（每周3-5天）';
+
+  @override
+  String get activityActive => '高度活动（每周6-7天）';
+
+  @override
+  String get activityVeryActive => '非常活跃（每天运动）';
+
+  @override
+  String get calculating => '计算中...';
+
+  @override
+  String get calculateCalories => '计算卡路里';
+
+  @override
+  String get dailyEnergyExpenditure => '每日能量消耗';
+
+  @override
+  String get bmiTitle => 'BMI 身体质量指数';
+
+  @override
+  String get bmr => '基础代谢率 (BMR)';
+
+  @override
+  String get bmrDesc => '静息状态下的能量消耗';
+
+  @override
+  String get tdee => '总日消耗 (TDEE)';
+
+  @override
+  String get recommendedDailyIntake => '推荐每日摄入';
+
+  @override
+  String get weightLossGoal => '减重目标';
+
+  @override
+  String get maintainWeight => '维持体重';
+
+  @override
+  String get weightGainGoal => '增重目标';
+
+  @override
+  String get saveToHealthProfile => '保存到健康档案';
+
+  @override
+  String calculationFailed(String error) {
+    return '计算失败: $error';
+  }
+
+  @override
+  String get savedToProfile => '已保存到健康档案';
+
+  @override
+  String saveFailed(String error) {
+    return '保存失败: $error';
+  }
+
+  @override
+  String get underweight => '偏瘦';
+
+  @override
+  String get normal => '正常';
+
+  @override
+  String get overweight => '偏胖';
+
+  @override
+  String get obese => '肥胖';
+
+  @override
+  String get voiceAssistant => '语音助手';
+
+  @override
+  String get emergencyServicesTitle => '紧急服务';
+
+  @override
+  String get emergencyRecommendation => '紧急服务推荐';
+
+  @override
+  String get emergencyDesc => '描述您的紧急情况，我会快速为您找到附近的服务点';
+
+  @override
+  String get restaurantRecommendation => '餐厅推荐';
+
+  @override
+  String get routePlanning => '路线规划';
+
+  @override
+  String get hotelRecommendation => '酒店推荐';
+
+  @override
+  String get sick => '生病';
+
+  @override
+  String get trainingDay => '训练日';
+
+  @override
+  String get dinnerParty => '聚餐';
+
+  @override
+  String get stayUpLate => '熬夜';
+
+  @override
+  String get exam => '考试';
+
+  @override
+  String get busyWork => '工作繁忙';
+
+  @override
+  String get keyFactors => '关键考虑因素';
+
+  @override
+  String get healthTips => '健康建议';
+
+  @override
+  String get estimatedIntake => '预计摄入';
+
+  @override
+  String get estimatedSpend => '预计花费';
+
+  @override
+  String get analysisInsights => '分析洞察';
+
+  @override
+  String get temperature => '温度';
+
+  @override
+  String get humidity => '湿度';
+
+  @override
+  String get windDirection => '风向';
+
+  @override
+  String get windPower => '风力';
+
+  @override
+  String get updateTime => '更新时间';
+
+  @override
+  String get unknown => '未知';
+
+  @override
+  String get needMicPermission => '需要麦克风权限';
+
+  @override
+  String get recording => '正在录音…';
+
+  @override
+  String recordFailed(String error) {
+    return '录音失败: $error';
+  }
+
+  @override
+  String get recognizing => '识别中…';
+
+  @override
+  String get noSpeechRecognized => '未识别到语音（请确保录音清晰、时长≥2秒，或直接输入文字）';
+
+  @override
+  String get sttUnavailable => '语音识别暂不可用（请检查网络或直接输入文字）';
+
+  @override
+  String stopRecordFailed(String error) {
+    return '结束录音失败: $error';
+  }
+
+  @override
+  String get responseFormatError => '响应格式异常，请重试';
+
+  @override
+  String get noActionRecognized => '未识别到操作';
+
+  @override
+  String requestFailed(String error) {
+    return '请求失败: $error';
+  }
+
+  @override
+  String get voiceInputHint => '说出或输入指令，如：打开餐饮、签到、规划北京5日游';
+
+  @override
+  String get stopAndRecognize => '停止并识别';
+
+  @override
+  String get record => '录音';
+
+  @override
+  String get send => '发送';
+
+  @override
+  String get explorerModeSelected => '已选择尝鲜模式：将推荐特色创新菜品';
+
+  @override
+  String get recommendedModeSelected => '已选择推荐模式：将严格根据您的偏好推荐';
+
+  @override
+  String get balancedModeSelected => '已选择平衡模式：综合考虑口味和营养';
+
+  @override
+  String overTargetPercent(Object p) {
+    return '已超出目标 $p%';
+  }
+
+  @override
+  String completedPercent(Object p) {
+    return '已完成 $p%';
+  }
+
+  @override
+  String reachedTargetPercent(Object p) {
+    return '已达目标的 $p%';
+  }
+
+  @override
+  String loadFailed(String error) {
+    return '加载失败: $error';
+  }
+
+  @override
+  String bmrPerDay(Object bmr) {
+    return '基础代谢: $bmr kcal/天';
+  }
+
+  @override
+  String tdeePerDay(Object tdee) {
+    return '总日消耗: $tdee kcal/天';
+  }
+
+  @override
+  String get birthDate => '出生日期';
+
+  @override
+  String get pleaseSelect => '请选择';
+
+  @override
+  String get activityIntensity => '日常活动强度';
+
+  @override
+  String get targetSettingsOptional => '目标设置（选填）';
+
+  @override
+  String get targetDailyCalories => '目标每日卡路里';
+
+  @override
+  String get targetCaloriesHelper => '如不填写，系统将根据您的活动水平自动计算';
+
+  @override
+  String get invalidCalories => '请输入有效的卡路里（800-5000）';
+
+  @override
+  String get saveHealthProfile => '保存健康档案';
+
+  @override
+  String get healthBasicInfo => '基本信息';
+
+  @override
+  String get describeEmergencySituation => '请描述您的紧急情况';
+
+  @override
+  String get cannotGetLocation => '无法获取位置信息';
+
+  @override
+  String get describeYourSituation => '描述您的情况';
+
+  @override
+  String get emergencySituationHint => '例如：我生病了，需要找医院\n或者：手机没电了，想买充电宝';
+
+  @override
+  String get searching => '搜索中...';
+
+  @override
+  String get findServices => '查找服务';
+
+  @override
+  String get currentLocation => '当前位置';
+
+  @override
+  String recommendFailed(String error) {
+    return '推荐失败: $error';
+  }
+
+  @override
+  String get imSick => '我生病了';
+
+  @override
+  String get phoneLowBattery => '手机没电';
+
+  @override
+  String get carNoGas => '车没油了';
+
+  @override
+  String get buyMedicine => '买药';
+
+  @override
+  String get enterDietaryNeeds => '请输入您的饮食需求';
+
+  @override
+  String get smartRestaurantRecommend => '智能餐厅推荐';
+
+  @override
+  String get restaurantRecommendDesc => '告诉我您想吃什么，我会为您推荐附近合适的餐厅';
+
+  @override
+  String get yourDietaryNeeds => '您的饮食需求';
+
+  @override
+  String get restaurantHint => '例如：想吃火锅，预算100左右\n或者：清淡的餐厅，适合多人聚餐';
+
+  @override
+  String get findRestaurants => '查找餐厅';
+
+  @override
+  String get recommending => '推荐中...';
+
+  @override
+  String get travelPlanning => '旅游规划';
+
+  @override
+  String get selectScheme => '选择生成方案';
+
+  @override
+  String get smartRecommend => '智能推荐';
+
+  @override
+  String get smartRecommendSubtitle => '根据天气自动选择';
+
+  @override
+  String get sunnyOnly50 => '仅晴天方案（50 Tokens）';
+
+  @override
+  String get sunnySubtitle => '适合户外活动';
+
+  @override
+  String get rainyOnly50 => '仅雨天方案（50 Tokens）';
+
+  @override
+  String get rainySubtitle => '室内活动为主';
+
+  @override
+  String get dualScheme100 => '双方案（100 Tokens）';
+
+  @override
+  String get dualSubtitle => '同时生成晴天和雨天方案';
 }
