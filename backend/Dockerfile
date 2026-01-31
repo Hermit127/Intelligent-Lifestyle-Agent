@@ -1,13 +1,12 @@
-FROM python:3.10-slim
+FROM python:3.10-slim-bookworm
 
 WORKDIR /app
 
-# 替换为阿里云镜像源 (解决 apt-get 502/超时问题)
-RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
-    sed -i 's/security.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources
-
 # 安装系统依赖（含 ffmpeg，用于语音识别 m4a→PCM 转换）
+# 使用官方源，增加重试和超时配置
 RUN apt-get update && apt-get install -y \
+    --option Acquire::Retries=3 \
+    --option Acquire::http::Timeout=60 \
     gcc \
     postgresql-client \
     tesseract-ocr \
@@ -18,8 +17,10 @@ RUN apt-get update && apt-get install -y \
 # 复制依赖文件
 COPY requirements.txt .
 
-# 安装Python依赖
-RUN pip install --no-cache-dir -r requirements.txt
+# 安装Python依赖，使用清华镜像源加速
+RUN pip install --no-cache-dir --timeout=300 \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    -r requirements.txt
 
 # 复制应用代码
 COPY . .
