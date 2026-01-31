@@ -447,6 +447,33 @@ class _DiningScreenState extends State<DiningScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              // 开始分析按钮（手动输入模式）
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton.icon(
+                  onPressed: _isAnalyzing ? null : _analyzeMenu,
+                  icon: _isAnalyzing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.analytics),
+                  label: Text(
+                    _isAnalyzing ? l10n.analyzing : l10n.startAnalysis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
             
             // 健康偏好输入 (替换原来的选择)

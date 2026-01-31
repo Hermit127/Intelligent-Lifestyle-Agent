@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/weather_service.dart';
+import '../../core/constants/api_constants.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
@@ -179,28 +181,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 padding: const EdgeInsets.all(24),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        profile?.nickname?.substring(0, 1).toUpperCase() ??
-                        profile?.username.substring(0, 1).toUpperCase() ??
-                        'U',
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                    GestureDetector(
+                      onTap: () => context.push('/user'),
+                      child: CircleAvatar(
+                        radius: 32,
+                        backgroundColor: Colors.white.withOpacity(0.2),
+                        backgroundImage: profile?.avatarUrl != null && profile!.avatarUrl!.isNotEmpty
+                            ? CachedNetworkImageProvider(ApiConstants.staticBaseUrl + profile.avatarUrl!)
+                            : null,
+                        child: profile?.avatarUrl == null || profile!.avatarUrl!.isEmpty
+                            ? Text(
+                                profile?.nickname?.substring(0, 1).toUpperCase() ??
+                                profile?.username.substring(0, 1).toUpperCase() ??
+                                'U',
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : null,
                       ),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             l10n.hello(profile?.nickname ?? profile?.username ?? l10n.user),
@@ -209,6 +218,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -219,11 +230,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 color: Colors.white.withOpacity(0.9),
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                _getGreeting(context),
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.9),
-                                  fontSize: 15,
+                              Flexible(
+                                child: Text(
+                                  _getGreeting(context),
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.9),
+                                    fontSize: 15,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
                               ),
                             ],
@@ -231,6 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 12),
                     // 天气信息
                     _buildWeatherWidget(),
                   ],
@@ -495,18 +511,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     if (_isLoadingWeather) {
       return Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.25),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Colors.white.withOpacity(0.3),
             width: 1,
           ),
         ),
         child: const SizedBox(
-          width: 18,
-          height: 18,
+          width: 16,
+          height: 16,
           child: CircularProgressIndicator(
             strokeWidth: 2,
             valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
@@ -519,33 +535,19 @@ class _HomeScreenState extends State<HomeScreen> {
       return GestureDetector(
         onTap: _loadWeather,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.25),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: Colors.white.withOpacity(0.3),
               width: 1,
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.refresh,
-                size: 18,
-                color: Colors.white.withOpacity(0.95),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                l10n.weather,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.95),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          child: Icon(
+            Icons.refresh,
+            size: 20,
+            color: Colors.white.withOpacity(0.95),
           ),
         ),
       );
@@ -560,10 +562,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _showWeatherDetail(context);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(maxWidth: 100),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.25),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Colors.white.withOpacity(0.3),
             width: 1,
@@ -576,40 +579,38 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
               weatherIcon,
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 20,
                 height: 1,
               ),
             ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$temperature°',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  weather,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 11,
-                    height: 1,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 4),
+            Text(
+              '$temperature°',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                height: 1,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              weather,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.9),
+                fontSize: 10,
+                height: 1,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ],
         ),

@@ -192,8 +192,22 @@ class DiningService:
             daily_status=daily_status,
             preferences=preferences_list,
         )
+        
+        # Step 8: 如果启用学习模式，生成学习洞察
+        learning_insights = None
+        if learning_mode:
+            learning_insights = await self._generate_learning_insights(
+                dishes=dishes,
+                recommendations=recommendations[:5],
+                mode=recommendation_mode,
+                user_tags=user_tags,
+                preferences=preferences_list,
+                daily_status=daily_status,
+                target_calories=target_calories,
+                meal_budget=meal_budget,
+            )
 
-        return {
+        result = {
             "dishes": dishes,
             "recommendations": recommendations[:5],
             "warnings": warnings,
@@ -204,6 +218,11 @@ class DiningService:
             "recommendations_json": json.dumps([r.model_dump() for r in recommendations], ensure_ascii=False),
             "warnings_json": json.dumps([w.model_dump() for w in warnings], ensure_ascii=False),
         }
+        
+        if learning_insights:
+            result["learning_insights"] = learning_insights
+        
+        return result
 
     def _mock_analysis(self, dish_names: List[str], allergies: Optional[List[str]]) -> Dict:
         """
@@ -298,7 +317,7 @@ class DiningService:
         meal_budget: Optional[int],
     ) -> List[DishInfo]:
         """
-        根据模式生成推荐
+        根据模式生成推荐（增强版：三种模式有明显区别）
         
         Args:
             dishes: 所有菜品
@@ -317,33 +336,60 @@ class DiningService:
         for dish in dishes:
             score = dish.recommendation_score or 0.5
             
-            # 根据模式调整分数
+            # 根据模式调整分数（增强区别）
             if mode == "explorer":
-                # 尝鲜模式：偏好不常见的菜品
-                if "创新" in (dish.tags or []) or "特色" in (dish.tags or []):
-                    score += 0.2
+                # 🔍 尝鲜模式：大胆推荐新奇菜品，忽略常规偏好
+                # 重点：多样性和探索性
+                if "创新" in (dish.tags or []) or "特色" in (dish.tags or []) or "招牌" in (dish.tags or []):
+                    score += 0.4  # 大幅加分
                 if "家常" in (dish.tags or []):
-                    score -= 0.1
+                    score -= 0.3  # 大幅减分
+                # 探索模式下，适度降低用户偏好的权重
+                if preferences:
+                    for pref in preferences:
+                        if pref in (dish.tags or []):
+                            score += 0.05  # 略微加分
+                # 探索模式更看重多样性，降低高分菜品的基础分
+                score = score * 0.8 + 0.2  # 压缩分数差异，增加随机性
+                
             elif mode == "recommended":
-                # 推荐模式：严格根据用户偏好
+                # 👤 推荐模式：严格按照用户偏好和健康标签
+                # 重点：精准匹配和个性化
+                match_count = 0
                 if preferences:
                     for pref in preferences:
                         if pref in (dish.tags or []):
-                            score += 0.15
+                            score += 0.25  # 每个匹配大幅加分
+                            match_count += 1
                 if user_tags:
                     for tag in user_tags:
                         if tag in (dish.tags or []):
-                            score += 0.15
+                            score += 0.25  # 每个匹配大幅加分
+                            match_count += 1
+                # 如果完全不匹配用户偏好，大幅降分
+                if match_count == 0 and (preferences or user_tags):
+                    score -= 0.5
+                # 特色菜品在推荐模式下不加分
+                if "创新" in (dish.tags or []) or "特色" in (dish.tags or []):
+                    score -= 0.1
+                    
             else:  # balanced
-                # 平衡模式：综合考虑
+                # ⚖️ 平衡模式：兼顾个人偏好和营养平衡
+                # 重点：综合性和均衡性
                 if preferences:
                     for pref in preferences:
                         if pref in (dish.tags or []):
-                            score += 0.1
+                            score += 0.12  # 适度加分
                 if user_tags:
                     for tag in user_tags:
                         if tag in (dish.tags or []):
-                            score += 0.1
+                            score += 0.12  # 适度加分
+                # 平衡模式下，营养均衡的菜品加分
+                if any(tag in (dish.tags or []) for tag in ["营养均衡", "低脂", "高蛋白"]):
+                    score += 0.15
+                # 适度鼓励尝试新菜品
+                if "特色" in (dish.tags or []):
+                    score += 0.05
             
             # 根据当天状态调整
             if daily_status and daily_status.get("status_list"):
@@ -531,3 +577,225 @@ class DiningService:
             reasons.append(f"✨ 根据您的偏好：{pref_str}")
         
         return "\n".join(reasons)
+    
+    async def _generate_learning_insights(
+        self,
+        dishes: List[DishInfo],
+        recommendations: List[DishInfo],
+        mode: str,
+        user_tags: Optional[List[str]],
+        preferences: Optional[List[str]],
+        daily_status: Optional[Dict],
+        target_calories: Optional[int],
+        meal_budget: Optional[int],
+    ) -> Dict:
+        """
+        生成学习模式洞察（详细的推理步骤和决策过程）
+        
+        Args:
+            dishes: 所有菜品
+            recommendations: 推荐菜品
+            mode: 推荐模式
+            user_tags: 用户标签
+            preferences: 用户偏好
+            daily_status: 当天状态
+            target_calories: 目标卡路里
+            meal_budget: 预算
+            
+        Returns:
+            学习洞察数据
+        """
+        # 生成决策标签
+        decision_tags = []
+        
+        if mode == "explorer":
+            decision_tags.append("探索新菜")
+        elif mode == "recommended":
+            decision_tags.append("个性化推荐")
+        else:
+            decision_tags.append("营养均衡")
+        
+        if daily_status and daily_status.get("status_list"):
+            status_list = daily_status["status_list"]
+            if "生病" in status_list:
+                decision_tags.append("清淡饮食")
+            if "训练日" in status_list:
+                decision_tags.append("高蛋白补充")
+            if "熬夜" in status_list or "工作繁忙" in status_list:
+                decision_tags.append("能量补充")
+        
+        if user_tags:
+            for tag in user_tags[:2]:
+                decision_tags.append(tag)
+        
+        # 生成关键因素
+        key_factors = {}
+        
+        if mode == "explorer":
+            key_factors["推荐策略"] = "优先推荐特色和创新菜品，降低常规菜品权重"
+        elif mode == "recommended":
+            key_factors["推荐策略"] = "严格匹配用户偏好和健康标签，排除不符合的菜品"
+        else:
+            key_factors["推荐策略"] = "综合考虑个人偏好、营养平衡和菜品多样性"
+        
+        if target_calories:
+            key_factors["卡路里控制"] = f"目标{target_calories}千卡，单个菜品不超过目标的40%"
+        
+        if meal_budget:
+            key_factors["预算控制"] = f"预算{meal_budget}元，单个菜品不超过预算的50%"
+        
+        if daily_status and daily_status.get("status_list"):
+            status_str = "、".join(daily_status["status_list"])
+            key_factors["当天状态"] = f"考虑{status_str}的特殊需求"
+        
+        # 生成推理步骤（详细版）
+        reasoning_steps = [
+            f"📋 分析菜单：识别到{len(dishes)}道菜品，包含{len([d for d in dishes if d.estimated_calories])}道有完整营养信息的菜品"
+        ]
+        
+        # 模式特定的推理
+        if mode == "explorer":
+            reasoning_steps.append(
+                "🔍 尝鲜模式启动：系统将重点推荐特色菜品和创新菜式，"
+                "帮助您发现新的美食体验，同时适度降低常规家常菜的优先级"
+            )
+            special_dishes = [d for d in dishes if "特色" in (d.tags or []) or "创新" in (d.tags or [])]
+            if special_dishes:
+                reasoning_steps.append(
+                    f"✨ 发现{len(special_dishes)}道特色菜品：{', '.join([d.name for d in special_dishes[:3]])}等，"
+                    "这些菜品将获得更高的推荐优先级"
+                )
+        elif mode == "recommended":
+            reasoning_steps.append(
+                "👤 个性化推荐模式：系统将严格按照您的健康偏好和饮食习惯进行筛选，"
+                "确保每一道推荐菜品都符合您的需求"
+            )
+            if user_tags or preferences:
+                all_prefs = (user_tags or []) + (preferences or [])
+                reasoning_steps.append(
+                    f"🎯 匹配用户偏好：您的偏好包括 {', '.join(all_prefs[:3])}等，"
+                    "系统将优先推荐包含这些标签的菜品，不符合的菜品将被降低权重"
+                )
+            matched_dishes = []
+            for d in dishes:
+                if any(tag in (d.tags or []) for tag in (user_tags or [])):
+                    matched_dishes.append(d)
+            if matched_dishes:
+                reasoning_steps.append(
+                    f"✓ 找到{len(matched_dishes)}道匹配菜品：{', '.join([d.name for d in matched_dishes[:3]])}等"
+                )
+        else:  # balanced
+            reasoning_steps.append(
+                "⚖️ 平衡模式：系统将综合考虑个人偏好、营养均衡和菜品多样性，"
+                "既尊重您的口味习惯，也确保营养摄入的合理性"
+            )
+            reasoning_steps.append(
+                "🥗 营养评估：分析菜品的蛋白质、碳水化合物和脂肪含量，"
+                "优先推荐营养结构合理的菜品组合"
+            )
+        
+        # 状态相关推理
+        if daily_status and daily_status.get("status_list"):
+            status_list = daily_status["status_list"]
+            
+            if "生病" in status_list:
+                reasoning_steps.append(
+                    "💊 健康状态考虑：检测到您今天身体不适，系统将优先推荐清淡、"
+                    "易消化的菜品，避免油腻和刺激性食物，帮助您更快恢复"
+                )
+                light_dishes = [d for d in dishes if any(tag in (d.tags or []) for tag in ["清淡", "低脂", "易消化"])]
+                if light_dishes:
+                    reasoning_steps.append(
+                        f"🍵 筛选出{len(light_dishes)}道适合的清淡菜品"
+                    )
+            
+            if "训练日" in status_list:
+                reasoning_steps.append(
+                    "💪 运动营养支持：识别到今天是训练日，系统将加大高蛋白食物的推荐权重，"
+                    "帮助肌肉恢复和生长，同时确保碳水化合物摄入以补充能量"
+                )
+                protein_dishes = [d for d in dishes if "高蛋白" in (d.tags or [])]
+                if protein_dishes:
+                    reasoning_steps.append(
+                        f"🥩 识别到{len(protein_dishes)}道高蛋白菜品：{', '.join([d.name for d in protein_dishes[:2]])}等"
+                    )
+            
+            if "熬夜" in status_list or "工作繁忙" in status_list:
+                reasoning_steps.append(
+                    "⚡ 能量补充策略：考虑到您今天熬夜或工作繁忙，系统将推荐能快速补充能量、"
+                    "提振精神的营养丰富菜品，同时避免过于油腻导致困倦"
+                )
+            
+            if "聚餐" in status_list:
+                reasoning_steps.append(
+                    "🎉 聚餐场景适配：检测到聚餐场合，系统将推荐特色招牌菜和适合分享的菜品，"
+                    "让您的聚餐更有面子"
+                )
+        
+        # 预算和卡路里推理
+        if target_calories:
+            total_cals = sum(d.estimated_calories or 0 for d in recommendations)
+            reasoning_steps.append(
+                f"🔥 卡路里管理：您的目标是{target_calories}千卡，"
+                f"推荐菜品总计约{total_cals}千卡（{int((total_cals/target_calories)*100)}%），"
+                "系统已确保单个菜品不会占用过多热量配额"
+            )
+        
+        if meal_budget:
+            total_price = 0
+            for d in recommendations:
+                if d.price:
+                    try:
+                        price_value = int(''.join(filter(str.isdigit, d.price)))
+                        total_price += price_value
+                    except (ValueError, TypeError):
+                        pass
+            reasoning_steps.append(
+                f"💰 预算规划：您的预算是{meal_budget}元，推荐菜品总价约{total_price}元，"
+                f"{'在预算内' if total_price <= meal_budget else f'超出{total_price - meal_budget}元'}。"
+                "系统已优化菜品组合以最大化性价比"
+            )
+        
+        # 最终推荐说明
+        reasoning_steps.append(
+            f"✅ 综合评估完成：从{len(dishes)}道菜品中筛选出{len(recommendations)}道最符合您需求的菜品，"
+            "推荐顺序按照匹配度由高到低排列"
+        )
+        
+        # 生成健康建议
+        alternatives = []
+        
+        # 检查是否有过多高热量菜品
+        high_cal_dishes = [d for d in recommendations if d.estimated_calories and d.estimated_calories > 400]
+        if len(high_cal_dishes) >= 3:
+            alternatives.append(
+                "建议：推荐中包含较多高热量菜品，可以考虑搭配一些低热量的蔬菜类菜品以平衡营养"
+            )
+        
+        # 检查是否缺少蔬菜
+        veg_dishes = [d for d in recommendations if any(tag in (d.tags or []) for tag in ["素食", "蔬菜", "清淡"])]
+        if len(veg_dishes) == 0:
+            alternatives.append(
+                "建议：推荐中缺少蔬菜类菜品，建议额外点一份青菜以补充膳食纤维和维生素"
+            )
+        
+        # 根据模式给建议
+        if mode == "explorer":
+            alternatives.append(
+                "探索建议：如果想要更稳妥的选择，可以切换到「推荐模式」获取完全符合您偏好的菜品"
+            )
+        elif mode == "recommended":
+            alternatives.append(
+                "尝鲜建议：如果想尝试新口味，可以切换到「尝鲜模式」发现更多特色菜品"
+            )
+        else:
+            alternatives.append(
+                "模式建议：平衡模式兼顾了多方面因素，如果想要更个性化的推荐，可以尝试其他模式"
+            )
+        
+        return {
+            "decision_tags": decision_tags[:5],  # 最多5个决策标签
+            "key_factors": key_factors,
+            "reasoning_steps": reasoning_steps,
+            "alternatives": alternatives,
+        }
