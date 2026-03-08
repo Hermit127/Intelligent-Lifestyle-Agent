@@ -2,9 +2,21 @@ FROM python:3.10-slim-bookworm
 
 WORKDIR /app
 
-# 安装系统依赖（含 ffmpeg，用于语音识别 m4a→PCM 转换）
-# 使用官方源，增加重试和超时配置
-RUN apt-get update && apt-get install -y \
+# 强制覆盖软件源为阿里云镜像，并安装系统依赖
+# 合并为一个 RUN 指令以减少层数并确保换源生效
+RUN echo "Types: deb\n\
+URIs: http://mirrors.aliyun.com/debian\n\
+Suites: bookworm bookworm-updates\n\
+Components: main contrib non-free non-free-firmware\n\
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\
+\n\
+Types: deb\n\
+URIs: http://mirrors.aliyun.com/debian-security\n\
+Suites: bookworm-security\n\
+Components: main contrib non-free non-free-firmware\n\
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg" > /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --fix-missing \
     --option Acquire::Retries=3 \
     --option Acquire::http::Timeout=60 \
     gcc \
