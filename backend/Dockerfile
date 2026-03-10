@@ -1,24 +1,38 @@
-FROM python:3.10-slim
+FROM python:3.10-slim-bookworm
 
 WORKDIR /app
 
-# 替换为阿里云镜像源 (解决 apt-get 502/超时问题)
-RUN sed -i 's/deb.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources && \
-    sed -i 's/security.debian.org/mirrors.aliyun.com/g' /etc/apt/sources.list.d/debian.sources
-
-# 安装系统依赖
-RUN apt-get update && apt-get install -y \
+# 强制覆盖软件源为阿里云镜像，并安装系统依赖
+# 合并为一个 RUN 指令以减少层数并确保换源生效
+RUN echo "Types: deb\n\
+URIs: http://mirrors.aliyun.com/debian\n\
+Suites: bookworm bookworm-updates\n\
+Components: main contrib non-free non-free-firmware\n\
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\
+\n\
+Types: deb\n\
+URIs: http://mirrors.aliyun.com/debian-security\n\
+Suites: bookworm-security\n\
+Components: main contrib non-free non-free-firmware\n\
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg" > /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --fix-missing \
+    --option Acquire::Retries=3 \
+    --option Acquire::http::Timeout=60 \
     gcc \
     postgresql-client \
     tesseract-ocr \
     tesseract-ocr-chi-sim \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # 复制依赖文件
 COPY requirements.txt .
 
-# 安装Python依赖
-RUN pip install --no-cache-dir -r requirements.txt
+# 安装Python依赖，使用清华镜像源加速
+RUN pip install --no-cache-dir --timeout=300 \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    -r requirements.txt
 
 # 复制应用代码
 COPY . .
