@@ -16,6 +16,8 @@ from app.core.security import get_current_user_id
 from app.services.dining.dining_service import DiningService
 from app.core.config import settings
 from app.core.dev_bypass import get_dev_user, set_balance
+from app.services.user.user_context_service import UserContextService
+from app.services.user.ai_client import DeepSeekClient
 
 router = APIRouter()
 
@@ -134,8 +136,15 @@ async def recognize_menu(
                 "special_needs": status_record.special_needs
             }
 
+    # 构建用户个性化上下文 (RAG)
+    user_ctx = await UserContextService.build_dining_context(user_id, db)
+    user_context_snippet = user_ctx.get("prompt_snippet", "")
+
+    # 根据用户自定义 AI 配置构建客户端
+    ds_client = await DeepSeekClient.from_user_config(user_id, db)
+
     # 调用 AI 服务进行识别
-    dining_service = DiningService()
+    dining_service = DiningService(deepseek_client=ds_client)
     try:
         recognition_result = await dining_service.recognize_and_analyze(
             image_base64=request.image_base64,
@@ -147,6 +156,7 @@ async def recognize_menu(
             recommendation_mode=request.recommendation_mode or "balanced",
             meal_budget=request.meal_budget,
             target_calories=request.target_calories,
+            user_context_snippet=user_context_snippet,
         )
     except Exception as e:
         raise HTTPException(

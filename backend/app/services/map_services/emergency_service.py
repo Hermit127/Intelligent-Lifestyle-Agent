@@ -2,6 +2,7 @@
 紧急服务推荐
 识别用户突发或高需求场景，推荐周边紧急服务
 """
+import asyncio
 import json
 from typing import List, Dict, Tuple, Optional
 from datetime import datetime
@@ -47,16 +48,19 @@ class EmergencyServiceRecommendationService:
             current_time=request.current_time
         )
         
-        # 2. 搜索各类服务点
-        all_services = []
-        for service_type in scenario.service_types:
-            services = await self.amap_service.search_emergency_services(
+        # 2. Phase 1.6: 并行搜索各类服务点
+        results = await asyncio.gather(*[
+            self.amap_service.search_emergency_services(
                 location=(request.user_location.longitude, request.user_location.latitude),
                 service_type=service_type,
                 radius=request.radius,
-                only_open=False,  # 先搜索所有的，后面再优先排序
+                only_open=False,
                 limit=10
             )
+            for service_type in scenario.service_types
+        ])
+        all_services = []
+        for services in results:
             all_services.extend(services)
         
         # 3. 排序和打分

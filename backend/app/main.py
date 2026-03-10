@@ -3,6 +3,7 @@
 """
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.api.v1.api import api_router
 from app.db.session import engine
 from app.db.base import Base
+from app.services.travel.amap_service import AMapService
 
 
 @asynccontextmanager
@@ -46,6 +48,9 @@ async def lifespan(app: FastAPI):
     
     # 关闭时执行
     print("关闭应用...")
+    # 关闭 AMapService 共享 HTTP 会话（避免资源泄漏）
+    amap = AMapService()
+    await amap.close()
 
 
 # 创建 FastAPI 应用
@@ -66,6 +71,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Phase 4.1: 启用 GZip 压缩中间件
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # 配置静态文件服务
 static_dir = Path("static")

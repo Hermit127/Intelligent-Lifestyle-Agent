@@ -633,6 +633,7 @@ Token 有效期：7天（10080分钟）
 
 **查询参数**:
 - `limit` (int, 可选): 返回记录数量，默认 10
+- `offset` (int, 可选): 偏移量（分页），默认 0
 
 **响应**: `200 OK`
 ```json
@@ -680,6 +681,202 @@ Token 有效期：7天（10080分钟）
 
 **错误响应**:
 - `404 Not Found`: 规划不存在
+
+---
+
+### 4.4 获取旅游规划详情
+
+获取指定规划的完整详情。
+
+**端点**: `GET /api/v1/travel/{plan_id}`
+
+**认证**: 需要
+
+**路径参数**:
+- `plan_id` (int): 规划 ID
+
+**响应**: `200 OK` — 返回 `TravelPlanResponse` 完整结构
+
+**错误响应**:
+- `404 Not Found`: 规划不存在
+
+---
+
+### 4.5 删除旅游规划
+
+删除用户的指定旅游规划记录。
+
+**端点**: `DELETE /api/v1/travel/{plan_id}`
+
+**认证**: 需要
+
+**路径参数**:
+- `plan_id` (int): 规划 ID
+
+**响应**: `200 OK`
+```json
+{
+  "success": true,
+  "message": "规划已删除"
+}
+```
+
+**错误响应**:
+- `404 Not Found`: 规划不存在
+
+---
+
+## 4B. AI 模型配置模块 (AI Config)
+
+用户可以配置自己的 AI 模型 API Key，使用自定义模型进行智能分析和推理。所有端点均需认证。
+
+### 4B.1 获取支持的 AI 提供商列表
+
+**端点**: `GET /api/v1/ai-config/providers`
+
+**认证**: 需要
+
+**响应**: `200 OK`
+```json
+[
+  {
+    "provider": "deepseek",
+    "name": "DeepSeek",
+    "default_model": "deepseek-chat",
+    "default_api_base": "https://api.deepseek.com/v1",
+    "models": ["deepseek-chat", "deepseek-reasoner"]
+  },
+  {
+    "provider": "qwen",
+    "name": "通义千问 (Qwen)",
+    "default_model": "qwen-plus",
+    "default_api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "models": ["qwen-turbo", "qwen-plus", "qwen-max"]
+  },
+  {
+    "provider": "zhipu",
+    "name": "智谱 (GLM)",
+    "default_model": "glm-4-flash",
+    "default_api_base": "https://open.bigmodel.cn/api/paas/v4",
+    "models": ["glm-4-flash", "glm-4-air", "glm-4"]
+  },
+  {
+    "provider": "moonshot",
+    "name": "月之暗面 (Kimi)",
+    "default_model": "moonshot-v1-8k",
+    "default_api_base": "https://api.moonshot.cn/v1",
+    "models": ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"]
+  },
+  {
+    "provider": "baichuan",
+    "name": "百川智能",
+    "default_model": "Baichuan4",
+    "default_api_base": "https://api.baichuan-ai.com/v1",
+    "models": ["Baichuan4", "Baichuan3-Turbo", "Baichuan3-Turbo-128k"]
+  }
+]
+```
+
+---
+
+### 4B.2 获取用户 AI 配置列表
+
+**端点**: `GET /api/v1/ai-config`
+
+**认证**: 需要
+
+**响应**: `200 OK`
+```json
+{
+  "configs": [
+    {
+      "id": 1,
+      "provider": "deepseek",
+      "provider_name": "DeepSeek",
+      "model_name": "deepseek-chat",
+      "api_base": "https://api.deepseek.com/v1",
+      "api_key_preview": "sk-9****d999",
+      "is_active": true,
+      "created_at": "2025-01-20T10:00:00",
+      "updated_at": "2025-01-20T10:00:00"
+    }
+  ],
+  "providers": [ ... ]
+}
+```
+
+---
+
+### 4B.3 创建/覆盖 AI 配置
+
+创建 AI 模型配置。同一提供商已存在则自动覆盖。
+
+**端点**: `POST /api/v1/ai-config`
+
+**认证**: 需要
+
+**请求体**:
+```json
+{
+  "provider": "deepseek",           // 必填，提供商标识
+  "model_name": "deepseek-chat",    // 可选，为空则用提供商默认模型
+  "api_key": "sk-xxxxxxxx",         // 必填，用户的 API Key
+  "api_base": null                  // 可选，自定义 API 地址
+}
+```
+
+**响应**: `201 Created` — 返回 `AIConfigResponse`
+
+**错误响应**:
+- `400 Bad Request`: 不支持的提供商
+
+---
+
+### 4B.4 更新 AI 配置
+
+**端点**: `PUT /api/v1/ai-config/{config_id}`
+
+**认证**: 需要
+
+**请求体** (所有字段可选):
+```json
+{
+  "provider": "qwen",
+  "model_name": "qwen-max",
+  "api_key": "sk-new-key",
+  "api_base": null
+}
+```
+
+**响应**: `200 OK` — 返回 `AIConfigResponse`
+
+---
+
+### 4B.5 激活指定 AI 配置
+
+将指定配置设为活跃状态（其他配置自动停用）。活跃的配置将用于所有 AI 推理请求。
+
+**端点**: `PUT /api/v1/ai-config/{config_id}/activate`
+
+**认证**: 需要
+
+**响应**: `200 OK` — 返回 `AIConfigResponse`
+
+---
+
+### 4B.6 删除 AI 配置
+
+**端点**: `DELETE /api/v1/ai-config/{config_id}`
+
+**认证**: 需要
+
+**响应**: `200 OK`
+```json
+{
+  "success": true,
+  "message": "配置已删除"
+}
+```
 
 ---
 
@@ -876,6 +1073,13 @@ curl -X POST "http://localhost:8000/api/v1/user/avatar" \
 ---
 
 ## 10. 更新日志
+
+### v1.1.0 (2025-07)
+- 新增：用户个性化上下文知识库（RAG），将用户过敏原、饮食偏好、健康档案、历史记录注入 AI 推理
+- 新增：旅游规划删除接口 `DELETE /api/v1/travel/{plan_id}`
+- 新增：旅游规划历史分页支持（offset 参数）
+- 新增：AI 模型配置模块，支持 DeepSeek、通义千问、智谱GLM、月之暗面Kimi、百川智能
+- 新增：用户可使用自己的 API Key 接入自定义 AI 模型
 
 ### v1.0.0 (2025-01-20)
 - 初始版本发布

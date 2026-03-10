@@ -4,6 +4,7 @@ from app.models.dining import MenuAnalysis, Dish
 from app.models.travel import TravelPlan
 from app.models.template import PlanTemplate
 from app.models.calorie_tracking import DailyCalorieRecord, MealRecord
+from app.models.ai_config import UserAIConfig
 
 __all__ = [
     "User",
@@ -15,4 +16,5 @@ __all__ = [
     "PlanTemplate",
     "DailyCalorieRecord",
     "MealRecord",
+    "UserAIConfig",
 ]

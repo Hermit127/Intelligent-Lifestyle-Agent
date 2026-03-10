@@ -170,11 +170,29 @@ class QwenVLClient:
             return ""
 
 class DeepSeekClient:
-    """DeepSeek-V3 推理客户端"""
+    """DeepSeek-V3 推理客户端（支持兼容 OpenAI 格式的多种提供商）"""
 
-    def __init__(self):
-        self.api_key = settings.DEEPSEEK_API_KEY
-        self.api_base = settings.DEEPSEEK_API_BASE
+    def __init__(self, api_key: Optional[str] = None, api_base: Optional[str] = None, model: Optional[str] = None):
+        self.api_key = api_key or settings.DEEPSEEK_API_KEY
+        self.api_base = api_base or settings.DEEPSEEK_API_BASE
+        self.model = model or "deepseek-chat"
+
+    @staticmethod
+    async def from_user_config(user_id: int, db) -> "DeepSeekClient":
+        """根据用户激活的 AI 配置构建客户端，若无配置则用系统默认。"""
+        from sqlalchemy import select
+        from app.models.ai_config import UserAIConfig
+
+        result = await db.execute(
+            select(UserAIConfig).where(
+                UserAIConfig.user_id == user_id,
+                UserAIConfig.is_active.is_(True),
+            ).limit(1)
+        )
+        cfg = result.scalar_one_or_none()
+        if cfg:
+            return DeepSeekClient(api_key=cfg.api_key, api_base=cfg.api_base, model=cfg.model_name)
+        return DeepSeekClient()
 
     async def chat_completion(
         self,
@@ -203,7 +221,7 @@ class DeepSeekClient:
         }
 
         payload = {
-            "model": "deepseek-chat",
+            "model": self.model,
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
@@ -266,7 +284,7 @@ class DeepSeekClient:
             "Content-Type": "application/json",
         }
         payload = {
-            "model": "deepseek-chat",
+            "model": self.model,
             "messages": messages,
             "tools": tools,
             "tool_choice": tool_choice,
@@ -514,6 +532,7 @@ class DeepSeekClient:
         preferences: Optional[List[str]] = None,
         daily_status: Optional[Dict] = None,
         include_calories_per_100g: bool = True,
+        user_context_snippet: Optional[str] = None,
     ) -> Dict[str, Dict[str, Any]]:
         """
         增强版菜品分析（包含每100g卡路里）
@@ -541,8 +560,14 @@ class DeepSeekClient:
         if daily_status and daily_status.get("status_list"):
             status_text = ", ".join(daily_status["status_list"])
 
+        # 用户个性化知识库上下文
+        context_block = ""
+        if user_context_snippet:
+            context_block = f"\n{user_context_snippet}\n\n"
+
         prompt = (
             "请分析以下菜品的详细营养信息，并严格只输出一个 JSON 对象（不要 Markdown、不要代码块、不要解释文字）。\n\n"
+            f"{context_block}"
             f"菜品列表：\n{dish_block}\n\n"
             f"用户过敏原：{allergy_text}\n"
             f"用户偏好：{pref_text}\n"

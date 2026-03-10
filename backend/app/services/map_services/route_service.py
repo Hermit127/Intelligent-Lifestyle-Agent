@@ -2,6 +2,7 @@
 路线规划服务
 根据用户位置和目的地，推荐最优出行路线
 """
+import asyncio
 from typing import List, Tuple, Optional
 from app.services.travel.amap_service import AMapService
 from app.schemas.map_services import (
@@ -169,7 +170,7 @@ class RoutePlanService:
         
         recommendations = []
         
-        # 根据距离选择合适的出行方式
+        # Phase 1.5: 根据距离选择合适的出行方式并并行请求
         if distance_km <= 1:
             # 短距离：推荐步行
             walking_route = await self._plan_single_mode(origin, destination, "walking")
@@ -182,8 +183,11 @@ class RoutePlanService:
                 ))
         
         elif distance_km <= 3:
-            # 中短距离：推荐骑行和步行
-            bicycling_route = await self._plan_single_mode(origin, destination, "bicycling")
+            # 中短距离：并行请求骑行和步行
+            bicycling_task = self._plan_single_mode(origin, destination, "bicycling")
+            walking_task = self._plan_single_mode(origin, destination, "walking")
+            bicycling_route, walking_route = await asyncio.gather(bicycling_task, walking_task)
+            
             if bicycling_route:
                 recommendations.append(RouteRecommendation(
                     mode="bicycling",
@@ -191,8 +195,6 @@ class RoutePlanService:
                     recommendation_reason=f"距离适中（{distance_km:.1f}公里），骑行最方便",
                     priority=100
                 ))
-            
-            walking_route = await self._plan_single_mode(origin, destination, "walking")
             if walking_route:
                 recommendations.append(RouteRecommendation(
                     mode="walking",
@@ -202,16 +204,25 @@ class RoutePlanService:
                 ))
         
         elif distance_km <= 10:
-            # 中距离：推荐公交、驾车、骑行
+            # 中距离：并行请求公交、骑行（驾车路线已有）
+            tasks = []
+            task_labels = []
             if city:
-                transit_route = await self._plan_single_mode(origin, destination, "transit", city)
-                if transit_route:
-                    recommendations.append(RouteRecommendation(
-                        mode="transit",
-                        route=transit_route,
-                        recommendation_reason=f"距离{distance_km:.1f}公里，建议乘坐公共交通",
-                        priority=100
-                    ))
+                tasks.append(self._plan_single_mode(origin, destination, "transit", city))
+                task_labels.append("transit")
+            tasks.append(self._plan_single_mode(origin, destination, "bicycling"))
+            task_labels.append("bicycling")
+
+            results = await asyncio.gather(*tasks)
+            route_map = dict(zip(task_labels, results))
+
+            if route_map.get("transit"):
+                recommendations.append(RouteRecommendation(
+                    mode="transit",
+                    route=route_map["transit"],
+                    recommendation_reason=f"距离{distance_km:.1f}公里，建议乘坐公共交通",
+                    priority=100
+                ))
             
             driving_detail = self._convert_to_route_detail(driving_route)
             recommendations.append(RouteRecommendation(
@@ -221,17 +232,16 @@ class RoutePlanService:
                 priority=90
             ))
             
-            bicycling_route = await self._plan_single_mode(origin, destination, "bicycling")
-            if bicycling_route:
+            if route_map.get("bicycling"):
                 recommendations.append(RouteRecommendation(
                     mode="bicycling",
-                    route=bicycling_route,
+                    route=route_map["bicycling"],
                     recommendation_reason="骑行可以欣赏沿途风景",
                     priority=70
                 ))
         
         else:
-            # 长距离：推荐公交和驾车
+            # 长距离：并行请求公交（驾车路线已有）
             if city:
                 transit_route = await self._plan_single_mode(origin, destination, "transit", city)
                 if transit_route:

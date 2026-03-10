@@ -12,9 +12,9 @@ class DiningService:
 餐饮助手服务
 """
 
-    def __init__(self):
+    def __init__(self, deepseek_client: Optional["DeepSeekClient"] = None):
         self.qwen_client = QwenVLClient()
-        self.deepseek_client = DeepSeekClient()
+        self.deepseek_client = deepseek_client or DeepSeekClient()
 
     async def recognize_and_analyze(
         self,
@@ -27,6 +27,7 @@ class DiningService:
         recommendation_mode: str = "balanced",
         meal_budget: Optional[int] = None,
         target_calories: Optional[int] = None,
+        user_context_snippet: Optional[str] = None,
     ) -> Dict:
         """
         识别菜单并分析
@@ -98,6 +99,7 @@ class DiningService:
                 preferences=preferences_list,
                 daily_status=daily_status,
                 include_calories_per_100g=True,  # 新增：返回每100g卡路里
+                user_context_snippet=user_context_snippet,
             )
         except Exception as e:
             print(f"DeepSeek 调用失败: {e}")
