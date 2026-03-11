@@ -15,6 +15,8 @@ from app.models.travel import TravelPlan
 from app.models.user import User, TokenRecord
 from app.schemas.travel import TravelPlanResponse
 from app.services.travel.travel_service import TravelService
+from app.services.user.user_context_service import UserContextService
+from app.services.user.ai_client import DeepSeekClient
 
 
 async def create_travel_plan_for_user(
@@ -47,7 +49,13 @@ async def create_travel_plan_for_user(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=f"Token 余额不足，需要 {settings.TOKEN_TRAVEL_PLANNING} Tokens",
         )
-    svc = TravelService()
+    # 根据用户自定义 AI 配置构建客户端
+    ds_client = await DeepSeekClient.from_user_config(user_id, db)
+    svc = TravelService(deepseek_client=ds_client)
+    # 构建用户个性化上下文 (RAG)
+    user_ctx = await UserContextService.build_travel_context(user_id, db)
+    user_context_snippet = user_ctx.get("prompt_snippet", "")
+
     plan_result = await svc.generate_plan(
         voice_input=voice_input,
         text_input=text_input,
@@ -59,6 +67,7 @@ async def create_travel_plan_for_user(
         learning_mode=learning_mode,
         plan_type=plan_type or "auto",
         attraction_mode=attraction_mode or "balanced",
+        user_context_snippet=user_context_snippet,
     )
     token_cost = settings.TOKEN_TRAVEL_PLANNING
     if plan_result.get("has_dual_plan", False):

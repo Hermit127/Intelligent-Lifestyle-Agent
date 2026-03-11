@@ -60,14 +60,16 @@ async def create_travel_plan(
 @router.get("/history", response_model=List[TravelPlanHistory])
 async def get_travel_history(
     limit: int = 10,
+    offset: int = 0,
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
-    """获取旅游规划历史"""
+    """获取旅游规划历史（支持分页）"""
     result = await db.execute(
         select(TravelPlan)
         .where(TravelPlan.user_id == user_id)
         .order_by(desc(TravelPlan.created_at))
+        .offset(offset)
         .limit(limit)
     )
     plans = result.scalars().all()
@@ -166,3 +168,28 @@ async def mark_as_saved_locally(
     await db.commit()
     
     return {"success": True, "message": "已标记为本地保存"}
+
+
+@router.delete("/{plan_id}")
+async def delete_travel_plan(
+    plan_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    """删除旅游规划记录"""
+    result = await db.execute(
+        select(TravelPlan)
+        .where(TravelPlan.id == plan_id, TravelPlan.user_id == user_id)
+    )
+    plan = result.scalar_one_or_none()
+
+    if not plan:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="规划不存在"
+        )
+
+    await db.delete(plan)
+    await db.commit()
+
+    return {"success": True, "message": "规划已删除"}

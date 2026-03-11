@@ -2,15 +2,23 @@
 高德地图服务
 处理地图、POI搜索、路线规划等功能
 """
+import asyncio
+import time
 import aiohttp
+from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Tuple
-# datetime imports handled by typing
 from app.core.config import settings
 
 
 class AMapService:
     """高德地图服务类"""
-    
+
+    # 类级别缓存：城市信息（进程生命周期内有效）
+    _city_info_cache: Dict[str, tuple] = {}
+    _CITY_CACHE_TTL = 86400  # 24小时
+    # 类级别共享 HTTP 会话（所有实例复用同一个 TCP 连接池）
+    _session: Optional[aiohttp.ClientSession] = None
+
     def __init__(self):
         self.api_key = settings.AMAP_API_KEY
         self.base_url = "https://restapi.amap.com/v3"
@@ -20,6 +28,19 @@ class AMapService:
         if not self.api_key:
             print("警告: 高德地图API密钥未配置，地图相关功能将不可用")
             print("请在.env文件中配置: AMAP_API_KEY=your_key")
+
+    @asynccontextmanager
+    async def _get_session_ctx(self):
+        """获取共享 HTTP 会话（上下文管理器，退出时不关闭）"""
+        if AMapService._session is None or AMapService._session.closed:
+            AMapService._session = aiohttp.ClientSession()
+        yield AMapService._session
+
+    async def close(self):
+        """关闭共享 HTTP 会话，应在 FastAPI shutdown 时调用"""
+        if AMapService._session and not AMapService._session.closed:
+            await AMapService._session.close()
+            AMapService._session = None
         
     async def get_city_info(self, city_name: str) -> Optional[Dict]:
         """
@@ -34,6 +55,14 @@ class AMapService:
         if not self.api_key:
             print("高德地图API密钥未配置，跳过城市信息查询")
             return None
+
+        # Phase 5.1: 检查城市信息缓存
+        cached = AMapService._city_info_cache.get(city_name)
+        if cached:
+            value, ts = cached
+            if time.time() - ts < AMapService._CITY_CACHE_TTL:
+                return value
+            del AMapService._city_info_cache[city_name]
             
         url = f"{self.base_url}/config/district"
         params = {
@@ -44,7 +73,7 @@ class AMapService:
         }
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -53,7 +82,7 @@ class AMapService:
                         center = district.get("center", "").split(",")
                         
                         if len(center) == 2:
-                            return {
+                            result = {
                                 "city_name": district.get("name"),
                                 "adcode": district.get("adcode"),
                                 "center": {
@@ -62,6 +91,9 @@ class AMapService:
                                 },
                                 "level": district.get("level")
                             }
+                            # 缓存结果
+                            AMapService._city_info_cache[city_name] = (result, time.time())
+                            return result
         except Exception as e:
             print(f"获取城市信息失败: {e}")
             
@@ -104,7 +136,7 @@ class AMapService:
         pois = []
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -156,19 +188,22 @@ class AMapService:
         attractions = []
         
         if attraction_mode == "explorer":
-            # 尝鲜模式：搜索小众景点、新景点
+            # 尝鲜模式：搜索小众景点、新景点（并行）
             keywords_list = [
                 "小众景点", "网红打卡", "特色景点", 
                 "创意园区", "艺术空间", "文创园"
             ]
             
-            for keyword in keywords_list[:3]:  # 限制搜索次数
-                pois = await self.search_pois(
+            results = await asyncio.gather(*[
+                self.search_pois(
                     city=city,
                     keywords=keyword,
                     poi_type="风景名胜;旅游景点",
                     limit=5
                 )
+                for keyword in keywords_list[:3]
+            ])
+            for pois in results:
                 attractions.extend(pois)
                 
         elif attraction_mode == "normal":
@@ -177,13 +212,16 @@ class AMapService:
                 # 将用户偏好映射到搜索关键词
                 preference_keywords = self._map_preferences_to_keywords(user_preferences)
                 
-                for keyword in preference_keywords[:3]:
-                    pois = await self.search_pois(
+                results = await asyncio.gather(*[
+                    self.search_pois(
                         city=city,
                         keywords=keyword,
                         poi_type="风景名胜;旅游景点",
                         limit=5
                     )
+                    for keyword in preference_keywords[:3]
+                ])
+                for pois in results:
                     attractions.extend(pois)
             else:
                 # 没有偏好时搜索热门景点
@@ -196,23 +234,21 @@ class AMapService:
                 attractions.extend(pois)
                 
         else:  # balanced
-            # 平衡模式：一半热门，一半小众
-            # 1. 搜索热门景点
-            popular_pois = await self.search_pois(
+            # 平衡模式：一半热门，一半小众（并行）
+            popular_task = self.search_pois(
                 city=city,
                 keywords="必去景点",
                 poi_type="风景名胜",
                 limit=limit // 2
             )
-            attractions.extend(popular_pois)
-            
-            # 2. 搜索小众景点
-            niche_pois = await self.search_pois(
+            niche_task = self.search_pois(
                 city=city,
                 keywords="小众景点",
                 poi_type="风景名胜;旅游景点",
                 limit=limit // 2
             )
+            popular_pois, niche_pois = await asyncio.gather(popular_task, niche_task)
+            attractions.extend(popular_pois)
             attractions.extend(niche_pois)
         
         # 去重（基于POI ID）
@@ -250,33 +286,36 @@ class AMapService:
         
         return keywords
     
-    async def get_weather(self, city: str) -> Optional[Dict]:
+    async def get_weather(self, city: str, adcode: Optional[str] = None) -> Optional[Dict]:
         """
         获取实时天气
         
         Args:
             city: 城市名称（需要先获取adcode）
+            adcode: 城市adcode（可选，传入则跳过get_city_info调用）
             
         Returns:
             天气信息字典
         """
         if not self.api_key:
             return None
-            
-        # 先获取城市adcode
-        city_info = await self.get_city_info(city)
-        if not city_info:
-            return None
+
+        # 如果已传入adcode则直接使用，避免重复调用get_city_info
+        if not adcode:
+            city_info = await self.get_city_info(city)
+            if not city_info:
+                return None
+            adcode = city_info["adcode"]
         
         url = f"{self.base_url}/weather/weatherInfo"
         params = {
             "key": self.api_key,
-            "city": city_info["adcode"],
+            "city": adcode,
             "extensions": "base"  # base=实时，all=预报
         }
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -341,7 +380,7 @@ class AMapService:
             params["waypoints"] = waypoints_str
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=150)) as response:
                     data = await response.json()
                     
@@ -582,7 +621,7 @@ class AMapService:
         print(f"🍽️ 餐厅搜索参数: location={location}, keywords={keyword_str}, radius={radius}")
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -731,7 +770,7 @@ class AMapService:
         hotels = []
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -858,7 +897,7 @@ class AMapService:
         services = []
         
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
                     
@@ -1034,7 +1073,7 @@ class AMapService:
             路线信息字典
         """
         try:
-            async with aiohttp.ClientSession() as session:
+            async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=150)) as response:
                     data = await response.json()
                     

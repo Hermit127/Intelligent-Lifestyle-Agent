@@ -1,6 +1,7 @@
 """
 智能出行服务
 """
+import asyncio
 import json
 from datetime import date, timedelta
 from typing import Optional, List, Dict
@@ -24,8 +25,8 @@ class TravelService:
 旅游规划服务
 """
 
-    def __init__(self):
-        self.deepseek_client = DeepSeekClient()
+    def __init__(self, deepseek_client=None):
+        self.deepseek_client = deepseek_client or DeepSeekClient()
         self.weather_client = AMapWeatherClient()
         self.amap_service = AMapService()  # 高德地图服务
 
@@ -41,6 +42,7 @@ class TravelService:
         learning_mode: bool = False,
         plan_type: str = "auto",
         attraction_mode: str = "balanced",  # 新增景点推荐模式
+        user_context_snippet: Optional[str] = None,  # 用户个性化上下文
     ) -> Dict:
         """
         生成旅游规划
@@ -88,25 +90,36 @@ class TravelService:
         
         print(f"📅 规划日期: {start_date} 至 {end_date} (共{days}天)")
 
-        # Step 1: 获取城市信息和实时天气
+        # Step 1: 并行获取城市信息和天气预报（Phase 1.1）
         city_info = None
         real_time_weather = None
+        weather_forecast = None
         try:
-            city_info = await self.amap_service.get_city_info(destination)
-            weather_data = await self.amap_service.get_weather(destination)
+            city_info_task = self.amap_service.get_city_info(destination)
+            forecast_task = self.weather_client.get_weather_forecast(
+                destination, start_date, end_date
+            )
+            city_info, weather_forecast = await asyncio.gather(
+                city_info_task, forecast_task, return_exceptions=True
+            )
+            # 处理可能的异常
+            if isinstance(city_info, Exception):
+                print(f"获取城市信息失败: {city_info}")
+                city_info = None
+            if isinstance(weather_forecast, Exception):
+                print(f"天气查询失败: {weather_forecast}")
+                weather_forecast = None
+        except Exception as e:
+            print(f"获取城市信息和天气预报失败: {e}")
+        
+        # 利用已获取的 adcode 获取实时天气（Phase 2.2: 避免重复调用 get_city_info）
+        try:
+            adcode = city_info["adcode"] if city_info else None
+            weather_data = await self.amap_service.get_weather(destination, adcode=adcode)
             if weather_data:
                 real_time_weather = RealTimeWeather(**weather_data)
         except Exception as e:
-            print(f"获取城市信息和实时天气失败: {e}")
-        
-        # Step 2: 获取天气预报
-        weather_forecast = None
-        try:
-            weather_forecast = await self.weather_client.get_weather_forecast(
-                destination, start_date, end_date
-            )
-        except Exception as e:
-            print(f"天气查询失败: {e}")
+            print(f"获取实时天气失败: {e}")
         
         # Step 3: 根据景点推荐模式搜索景点信息
         attractions_raw = []
@@ -143,26 +156,30 @@ class TravelService:
         
         try:
             if should_generate_dual:
-                # 生成双方案
-                sunny_plan = await self._generate_itinerary(
-                    destination=destination,
-                    start_date=start_date,
-                    end_date=end_date,
-                    preferences=preferences,
-                    user_input=user_input,
-                    attractions=attractions_raw,
-                    weather_type="sunny",
-                    weather_forecast=weather_forecast,
-                )
-                rainy_plan = await self._generate_itinerary(
-                    destination=destination,
-                    start_date=start_date,
-                    end_date=end_date,
-                    preferences=preferences,
-                    user_input=user_input,
-                    attractions=attractions_raw,
-                    weather_type="rainy",
-                    weather_forecast=weather_forecast,
+                # Phase 1.2: 并行生成双方案
+                sunny_plan, rainy_plan = await asyncio.gather(
+                    self._generate_itinerary(
+                        destination=destination,
+                        start_date=start_date,
+                        end_date=end_date,
+                        preferences=preferences,
+                        user_input=user_input,
+                        attractions=attractions_raw,
+                        weather_type="sunny",
+                        weather_forecast=weather_forecast,
+                        user_context_snippet=user_context_snippet,
+                    ),
+                    self._generate_itinerary(
+                        destination=destination,
+                        start_date=start_date,
+                        end_date=end_date,
+                        preferences=preferences,
+                        user_input=user_input,
+                        attractions=attractions_raw,
+                        weather_type="rainy",
+                        weather_forecast=weather_forecast,
+                        user_context_snippet=user_context_snippet,
+                    )
                 )
                 # 默认展示晴天方案
                 itinerary = sunny_plan
@@ -178,6 +195,7 @@ class TravelService:
                     attractions=attractions_raw,
                     weather_type="rainy",
                     weather_forecast=weather_forecast,
+                    user_context_snippet=user_context_snippet,
                 )
                 current_plan_type = "rainy"
             else:
@@ -191,6 +209,7 @@ class TravelService:
                     attractions=attractions_raw,
                     weather_type="sunny",
                     weather_forecast=weather_forecast,
+                    user_context_snippet=user_context_snippet,
                 )
                 current_plan_type = "sunny"
         except Exception as e:
@@ -407,6 +426,7 @@ class TravelService:
         attractions: List[Dict],
         weather_type: str = "sunny",
         weather_forecast: Optional[Dict] = None,
+        user_context_snippet: Optional[str] = None,
     ) -> List[DayItinerary]:
         """
 生成详细行程
@@ -421,9 +441,14 @@ class TravelService:
         # 生成天气约束提示
         weather_constraint = self._generate_weather_constraint(weather_type, weather_forecast)
 
+        # 用户个性化上下文
+        context_block = ""
+        if user_context_snippet:
+            context_block = f"\n{user_context_snippet}\n"
+
         prompt = f"""
 请为用户生成 {destination} 的 {days} 天旅游行程规划。
-
+{context_block}
 用户需求：{user_input}
 偏好：{', '.join(preferences) if preferences else '常规游览'}
 景点参考：
@@ -653,30 +678,28 @@ class TravelService:
         # 1. 分析并匹配决策标签（规则匹配，免费）
         decision_tags = self._analyze_decision_tags(user_input, preferences, itinerary)
         
-        # 2. 生成推理步骤（AI增强）
-        reasoning_steps = await self._generate_reasoning_steps(
-            destination=destination,
-            preferences=preferences, 
-            decision_tags=decision_tags,
-            user_input=user_input,
-            itinerary=itinerary
-        )
-        
-        # 3. 提取关键决策因素（AI增强）
-        key_factors = await self._extract_key_factors_ai(
-            user_input=user_input,
-            destination=destination,
-            preferences=preferences, 
-            decision_tags=decision_tags,
-            itinerary=itinerary
-        )
-        
-        # 4. 生成备选方案（AI增强）
-        alternatives = await self._generate_alternatives_ai(
-            user_input=user_input,
-            decision_tags=decision_tags, 
-            destination=destination,
-            itinerary=itinerary
+        # Phase 1.4: 并行执行三个 AI 增强步骤（彼此独立）
+        reasoning_steps, key_factors, alternatives = await asyncio.gather(
+            self._generate_reasoning_steps(
+                destination=destination,
+                preferences=preferences, 
+                decision_tags=decision_tags,
+                user_input=user_input,
+                itinerary=itinerary
+            ),
+            self._extract_key_factors_ai(
+                user_input=user_input,
+                destination=destination,
+                preferences=preferences, 
+                decision_tags=decision_tags,
+                itinerary=itinerary
+            ),
+            self._generate_alternatives_ai(
+                user_input=user_input,
+                decision_tags=decision_tags, 
+                destination=destination,
+                itinerary=itinerary
+            )
         )
         
         return {
