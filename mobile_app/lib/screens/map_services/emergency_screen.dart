@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 
 /// 紧急服务推荐界面
@@ -39,6 +41,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
         final position = await Geolocator.getCurrentPosition();
+        if (!mounted) return;
         setState(() {
           _currentPosition = position;
         });
@@ -66,6 +69,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       }
     }
 
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -83,6 +87,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       );
 
       if (result != null && result['success'] == true) {
+        if (!mounted) return;
         setState(() {
           _result = result;
         });
@@ -96,6 +101,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         );
       }
     } finally {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -105,10 +111,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.emergencyServices),
-        backgroundColor: Colors.red,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -119,15 +125,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.red.shade100, Colors.red.shade50],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.red.shade300, width: 2),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.emergency, size: 48, color: Colors.red.shade700),
+                  const Icon(Icons.emergency, size: 48, color: Color(0xFF0F2B44)),
                   const SizedBox(height: 12),
                   Text(
                     l10n.emergencyRecommendation,
@@ -136,7 +143,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   const SizedBox(height: 8),
                   Text(
                     l10n.emergencyDesc,
-                    style: TextStyle(color: Colors.grey.shade700),
+                    style: const TextStyle(color: Color(0xFF1F4666)),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -214,7 +221,6 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   : const Icon(Icons.search),
               label: Text(_isLoading ? l10n.searching : l10n.findServices),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),
@@ -236,16 +242,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.red.shade50,
+          color: const Color(0xFFEAF4FB).withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.red.shade200),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: Colors.red.shade700),
+            Icon(icon, size: 18, color: const Color(0xFF1F4666)),
             const SizedBox(width: 8),
-            Text(label, style: TextStyle(color: Colors.red.shade700)),
+            Text(label, style: const TextStyle(color: Color(0xFF1F4666))),
           ],
         ),
       ),

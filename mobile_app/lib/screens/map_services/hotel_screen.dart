@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 
 /// 酒店推荐界面
@@ -28,6 +30,7 @@ class _HotelScreenState extends State<HotelScreen> {
   }
 
   Future<void> _loadRecommendations() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -40,6 +43,7 @@ class _HotelScreenState extends State<HotelScreen> {
       );
 
       if (result != null && result['success'] == true) {
+        if (!mounted) return;
         setState(() {
           _result = result;
         });
@@ -53,6 +57,7 @@ class _HotelScreenState extends State<HotelScreen> {
         );
       }
     } finally {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -61,10 +66,10 @@ class _HotelScreenState extends State<HotelScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: const Text('酒店推荐'),
-        backgroundColor: Colors.purple,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -75,14 +80,16 @@ class _HotelScreenState extends State<HotelScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.purple.shade100, Colors.purple.shade50],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.hotel, size: 48, color: Colors.purple.shade700),
+                  const Icon(Icons.hotel, size: 48, color: Color(0xFF0F2B44)),
                   const SizedBox(height: 12),
                   const Text(
                     '智能酒店推荐',
@@ -91,7 +98,7 @@ class _HotelScreenState extends State<HotelScreen> {
                   const SizedBox(height: 8),
                   Text(
                     '基于您的旅游规划，为您推荐最合适的住宿',
-                    style: TextStyle(color: Colors.grey.shade700),
+                    style: const TextStyle(color: Color(0xFF1F4666)),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -126,7 +133,7 @@ class _HotelScreenState extends State<HotelScreen> {
         // 推荐摘要
         if (summary != null)
           Card(
-            color: Colors.purple.shade50,
+            color: const Color(0xFFEAF4FB).withValues(alpha: 0.72),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(

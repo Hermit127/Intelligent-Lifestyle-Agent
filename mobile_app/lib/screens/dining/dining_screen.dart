@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/learning_mode_provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
 
@@ -68,6 +69,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Future<void> _loadTodayCalories() async {
+    if (!mounted) return;
     setState(() {
       _isLoadingCalories = true;
     });
@@ -110,6 +112,8 @@ class _DiningScreenState extends State<DiningScreen> {
         maxHeight: 1080,
         imageQuality: 85,
       );
+
+      if (!mounted) return;
       
       if (image != null) {
         setState(() {
@@ -128,6 +132,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
   
   Future<void> _analyzeMenu() async {
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     
     // 检查输入
@@ -210,6 +215,8 @@ class _DiningScreenState extends State<DiningScreen> {
         mealBudget: budget,
         targetCalories: targetCals,
       );
+
+      if (!mounted) return;
       
       if (result != null && result['success'] == true) {
         setState(() {
@@ -243,6 +250,7 @@ class _DiningScreenState extends State<DiningScreen> {
         );
       }
     } finally {
+      if (!mounted) return;
       setState(() {
         _isAnalyzing = false;
       });
@@ -252,6 +260,7 @@ class _DiningScreenState extends State<DiningScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.intelligentDining),
@@ -275,18 +284,11 @@ class _DiningScreenState extends State<DiningScreen> {
             // 功能说明
             Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.orange.withOpacity(0.15),
-                    Colors.orange.withOpacity(0.05),
-                  ],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: Colors.orange.withOpacity(0.3),
-                  width: 1.5,
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
                 ),
               ),
               padding: const EdgeInsets.all(24),
@@ -295,13 +297,13 @@ class _DiningScreenState extends State<DiningScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.2),
+                      color: const Color(0xFFD4EEF8).withValues(alpha: 0.92),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.restaurant_menu,
                       size: 48,
-                      color: Colors.orange,
+                      color: Color(0xFF0F2B44),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -310,15 +312,13 @@ class _DiningScreenState extends State<DiningScreen> {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F2B44),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     l10n.scanMenuDesc,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(color: Color(0xFF1F4666), fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -328,7 +328,7 @@ class _DiningScreenState extends State<DiningScreen> {
             
             // 输入模式选择
             Card(
-              color: Colors.blue.shade50,
+              color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -336,7 +336,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.input, size: 20, color: Colors.blue),
+                        const Icon(Icons.input, size: 20, color: Color(0xFF1F4666)),
                         const SizedBox(width: 8),
                         Text(
                           l10n.inputMode,
@@ -437,10 +437,7 @@ class _DiningScreenState extends State<DiningScreen> {
                       const SizedBox(height: 8),
                       Text(
                         '💡 提示：每行输入一个菜品名称',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF2A567A)),
                       ),
                     ],
                   ),
@@ -1521,6 +1518,7 @@ class _DiningScreenState extends State<DiningScreen> {
   
   Widget _buildTodayCaloriesCard() {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     // 安全地转换数值类型
     final tdee = (_todayCalories!['tdee'] is int) 
         ? _todayCalories!['tdee'] as int 
@@ -1544,7 +1542,8 @@ class _DiningScreenState extends State<DiningScreen> {
     final isOverTarget = consumed > target;
     
     return Card(
-      color: isOverTarget ? Colors.red.shade50 : Colors.blue.shade50,
+      color: (isOverTarget ? const Color(0xFFFFE8EC) : const Color(0xFFE7F3FB))
+          .withValues(alpha: cardOpacity),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 
 /// 餐厅推荐界面
@@ -39,6 +41,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
         final position = await Geolocator.getCurrentPosition();
+        if (!mounted) return;
         setState(() {
           _currentPosition = position;
         });
@@ -63,6 +66,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       return;
     }
 
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -76,6 +80,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       );
 
       if (result != null && result['success'] == true) {
+        if (!mounted) return;
         setState(() {
           _result = result;
         });
@@ -89,6 +94,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
         );
       }
     } finally {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -98,10 +104,10 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.restaurantRecommendation),
-        backgroundColor: Colors.orange,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -112,14 +118,16 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.orange.shade100, Colors.orange.shade50],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.restaurant, size: 48, color: Colors.orange.shade700),
+                  const Icon(Icons.restaurant, size: 48, color: Color(0xFF0F2B44)),
                   const SizedBox(height: 12),
                   Text(
                     l10n.smartRestaurantRecommend,
@@ -128,7 +136,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                   const SizedBox(height: 8),
                   Text(
                     l10n.restaurantRecommendDesc,
-                    style: TextStyle(color: Colors.grey.shade700),
+                    style: const TextStyle(color: Color(0xFF1F4666)),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -181,7 +189,6 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                   : const Icon(Icons.search),
               label: Text(_isLoading ? l10n.recommending : l10n.findRestaurants),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
                 padding: const EdgeInsets.symmetric(vertical: 16),
               ),
             ),

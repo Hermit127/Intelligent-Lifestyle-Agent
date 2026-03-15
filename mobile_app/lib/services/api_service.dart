@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -17,8 +19,11 @@ class ApiService {
       baseUrl: ApiConstants.baseUrl,
       connectTimeout: const Duration(seconds: 300),  // 增加到300秒（5分钟）
       receiveTimeout: const Duration(seconds: 300),  // 增加到300秒（5分钟）
+      // Android 模拟器 + Docker Desktop 下偶发复用连接被中断，关闭持久连接可提升稳定性。
+      persistentConnection: false,
       headers: {
         'Content-Type': 'application/json',
+        'Connection': 'close',
       },
     ));
     
@@ -35,7 +40,31 @@ class ApiService {
         debugPrint('✅ 响应: ${response.statusCode} ${response.requestOptions.path}');
         return handler.next(response);
       },
-      onError: (error, handler) {
+      onError: (error, handler) async {
+        final requestOptions = error.requestOptions;
+        final retryCount = (requestOptions.extra['retry_count'] as int?) ?? 0;
+        final message = (error.message ?? '').toLowerCase();
+        final isTransientConnectionError =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.unknown;
+        final isKnownIntermittent =
+            message.contains('connection closed before full header was received') ||
+            message.contains('connection refused') ||
+            error.error is HttpException ||
+            error.error is SocketException;
+
+        if (isTransientConnectionError && isKnownIntermittent && retryCount < 1) {
+          requestOptions.extra['retry_count'] = retryCount + 1;
+          debugPrint('♻️ 瞬时网络抖动，重试一次: ${requestOptions.method} ${requestOptions.path}');
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+          try {
+            final response = await _dio.fetch<dynamic>(requestOptions);
+            return handler.resolve(response);
+          } catch (_) {
+            // 重试失败则走原始错误输出
+          }
+        }
+
         debugPrint('❌ 错误: ${error.response?.statusCode} ${error.message}');
         return handler.next(error);
       },

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../providers/user_provider.dart';
 
 /// 卡路里计算器页面
@@ -110,6 +111,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.calorieCalculator),
@@ -131,7 +133,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             children: [
               // 说明卡片
               Card(
-                color: Colors.blue.shade50,
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

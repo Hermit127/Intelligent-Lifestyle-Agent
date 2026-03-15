@@ -11,20 +11,23 @@ import 'providers/user_provider.dart';
 import 'providers/token_provider.dart';
 import 'providers/language_provider.dart';
 import 'providers/learning_mode_provider.dart';
+import 'providers/ui_settings_provider.dart';
 import 'l10n/app_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // 初始化 Hive
-  await Hive.initFlutter();
-  
-  // 加载环境变量
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (e) {
-    debugPrint('未找到 .env 文件: $e');
-  }
+
+  // 并行初始化，减少冷启动等待。
+  await Future.wait([
+    Hive.initFlutter(),
+    (() async {
+      try {
+        await dotenv.load(fileName: ".env");
+      } catch (e) {
+        debugPrint('未找到 .env 文件: $e');
+      }
+    })(),
+  ]);
   
   runApp(const MyApp());
 }
@@ -41,6 +44,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TokenProvider()),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
         ChangeNotifierProvider(create: (_) => LearningModeProvider()),
+        ChangeNotifierProvider(create: (_) => UiSettingsProvider()),
       ],
       child: Builder(
         builder: (context) {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/learning_mode_provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
 
@@ -215,6 +216,7 @@ class _TravelScreenState extends State<TravelScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.intelligentTravel),
@@ -234,18 +236,11 @@ class _TravelScreenState extends State<TravelScreen> {
             // 功能说明
             Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.blue.withOpacity(0.15),
-                    Colors.blue.withOpacity(0.05),
-                  ],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: Colors.blue.withOpacity(0.3),
-                  width: 1.5,
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
                 ),
               ),
               padding: const EdgeInsets.all(24),
@@ -254,13 +249,13 @@ class _TravelScreenState extends State<TravelScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.2),
+                      color: const Color(0xFFD4EEF8).withValues(alpha: 0.92),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.luggage,
                       size: 48,
-                      color: Colors.blue,
+                      color: Color(0xFF0F2B44),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -269,15 +264,13 @@ class _TravelScreenState extends State<TravelScreen> {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F2B44),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     l10n.describeTravelNeedsDesc,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(color: Color(0xFF1F4666), fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
                 ],

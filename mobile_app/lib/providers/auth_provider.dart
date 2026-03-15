@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,7 +43,7 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> checkLoginStatus() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('access_token');
+      final token = _token ?? prefs.getString('access_token');
       
       if (token == null) {
         return false;
@@ -49,7 +51,9 @@ class AuthProvider extends ChangeNotifier {
       
       // 设置 token 并尝试获取用户信息验证
       _apiService.setToken(token);
-      final userInfo = await _apiService.getUserProfile();
+      final userInfo = await _apiService
+          .getUserProfile()
+          .timeout(const Duration(seconds: 5), onTimeout: () => null);
       
       if (userInfo != null) {
         _token = token;
@@ -119,10 +123,16 @@ class AuthProvider extends ChangeNotifier {
         await prefs.setString('access_token', _token!);
         
         // 获取用户信息
-        final userInfo = await _apiService.getUserProfile();
-        if (userInfo != null) {
-          _userId = userInfo['id'];
-          await prefs.setInt('user_id', _userId!);
+        try {
+          final userInfo = await _apiService
+              .getUserProfile()
+              .timeout(const Duration(seconds: 3), onTimeout: () => null);
+          if (userInfo != null) {
+            _userId = userInfo['id'];
+            await prefs.setInt('user_id', _userId!);
+          }
+        } catch (e) {
+          debugPrint('登录后获取用户信息超时或失败: $e');
         }
         
         _isLoading = false;

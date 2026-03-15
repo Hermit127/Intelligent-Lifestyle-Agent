@@ -8,6 +8,7 @@ import '../../core/constants/api_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 
 /// 用户中心页面
@@ -42,6 +43,7 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
     final authProvider = context.watch<AuthProvider>();
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     final profile = userProvider.profile;
     
     return Scaffold(
@@ -63,18 +65,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
               // 用户信息卡片
               Container(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Theme.of(context).primaryColor.withOpacity(0.15),
-                      Theme.of(context).primaryColor.withOpacity(0.05),
-                    ],
-                  ),
+                  color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: Theme.of(context).primaryColor.withOpacity(0.2),
-                    width: 1.5,
+                    color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                    width: 1.2,
                   ),
                 ),
                 padding: const EdgeInsets.all(24),
@@ -122,11 +117,11 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.email_outlined, size: 16, color: Colors.grey.shade600),
+                          const Icon(Icons.email_outlined, size: 16, color: Color(0xFF1F4666)),
                           const SizedBox(width: 4),
                           Text(
                             profile!.email!,
-                            style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                            style: const TextStyle(color: Color(0xFF1F4666), fontSize: 14),
                           ),
                         ],
                       ),

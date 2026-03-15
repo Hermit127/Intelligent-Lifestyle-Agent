@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../screens/splash_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/register_screen.dart';
@@ -18,6 +20,7 @@ import '../../screens/map_services/restaurant_screen.dart';
 import '../../screens/map_services/hotel_screen.dart';
 import '../../screens/map_services/emergency_screen.dart';
 import '../../screens/map_services/route_screen.dart';
+import '../../widgets/app_shell_backdrop.dart';
 import '../../widgets/voice_fab.dart';
 
 /// 应用路由配置
@@ -58,13 +61,88 @@ class AppRouter {
         ),
         // 已登录后的壳层：全局语音 FAB + 子路由
         ShellRoute(
-          builder: (context, state, child) => Stack(
-            alignment: Alignment.bottomRight,
-            children: [
-              child,
-              const VoiceFab(),
-            ],
-          ),
+          builder: (context, state, child) {
+            final baseTheme = Theme.of(context);
+            final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
+            const primaryText = Color(0xFF0F2B44);
+            const secondaryText = Color(0xFF1F4666);
+            final shellTheme = baseTheme.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              textTheme: baseTheme.textTheme.apply(
+                bodyColor: primaryText,
+                displayColor: primaryText,
+              ),
+              iconTheme: const IconThemeData(color: secondaryText),
+              appBarTheme: baseTheme.appBarTheme.copyWith(
+                backgroundColor: Colors.white.withValues(alpha: (cardOpacity * 0.45).clamp(0.16, 0.48)),
+                foregroundColor: primaryText,
+                elevation: 0,
+                surfaceTintColor: Colors.transparent,
+              ),
+              dialogTheme: baseTheme.dialogTheme.copyWith(
+                backgroundColor: const Color(0xFFE7F2FA).withValues(alpha: 0.90),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              cardTheme: baseTheme.cardTheme.copyWith(
+                color: const Color(0xFFE5F1FA).withValues(alpha: cardOpacity),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62))),
+                ),
+              ),
+              inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
+                filled: true,
+                fillColor: const Color(0xFFEAF4FB).withValues(alpha: (cardOpacity + 0.08).clamp(0.40, 0.94)),
+                hintStyle: const TextStyle(color: secondaryText),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.52)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.50)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFF9DE7F4), width: 1.2),
+                ),
+              ),
+              chipTheme: baseTheme.chipTheme.copyWith(
+                backgroundColor: const Color(0xFFEAF4FB).withValues(alpha: (cardOpacity + 0.05).clamp(0.40, 0.92)),
+                selectedColor: const Color(0xFFD4EEF8).withValues(alpha: (cardOpacity + 0.22).clamp(0.55, 0.97)),
+                labelStyle: const TextStyle(color: primaryText, fontWeight: FontWeight.w600),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.46)),
+              ),
+              elevatedButtonTheme: ElevatedButtonThemeData(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFD4EEF8).withValues(alpha: (cardOpacity + 0.16).clamp(0.50, 0.96)),
+                  foregroundColor: primaryText,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.40)),
+                  ),
+                ),
+              ),
+            );
+
+            return Stack(
+              fit: StackFit.expand,
+              alignment: Alignment.bottomRight,
+              children: [
+                Positioned.fill(child: AppShellBackdrop(location: state.matchedLocation)),
+                Theme(data: shellTheme, child: child),
+                const Positioned(
+                  right: 20,
+                  bottom: 24,
+                  child: VoiceFab(),
+                ),
+              ],
+            );
+          },
           routes: [
             GoRoute(
               path: '/home',
@@ -106,39 +184,35 @@ class AppRouter {
               path: '/user/health',
               builder: (context, state) => HealthProfileScreen(extra: state.extra),
             ),
+            // 地图服务 - 餐厅推荐
+            GoRoute(
+              path: '/restaurant',
+              builder: (context, state) => const RestaurantScreen(),
+            ),
+            // 地图服务 - 酒店推荐
+            GoRoute(
+              path: '/hotel-recommend',
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>?;
+                final destination = extra?['destination'] as String? ?? '';
+                final itinerary = extra?['itinerary'] as List<dynamic>? ?? [];
+                return HotelScreen(
+                  destination: destination,
+                  itinerary: itinerary,
+                );
+              },
+            ),
+            // 地图服务 - 紧急服务
+            GoRoute(
+              path: '/emergency',
+              builder: (context, state) => const EmergencyScreen(),
+            ),
+            // 地图服务 - 路线规划
+            GoRoute(
+              path: '/route',
+              builder: (context, state) => const RouteScreen(),
+            ),
           ],
-        ),
-        
-        // 地图服务 - 餐厅推荐
-        GoRoute(
-          path: '/restaurant',
-          builder: (context, state) => const RestaurantScreen(),
-        ),
-        
-        // 地图服务 - 酒店推荐
-        GoRoute(
-          path: '/hotel-recommend',
-          builder: (context, state) {
-            final extra = state.extra as Map<String, dynamic>?;
-            final destination = extra?['destination'] as String? ?? '';
-            final itinerary = extra?['itinerary'] as List<dynamic>? ?? [];
-            return HotelScreen(
-              destination: destination,
-              itinerary: itinerary,
-            );
-          },
-        ),
-        
-        // 地图服务 - 紧急服务
-        GoRoute(
-          path: '/emergency',
-          builder: (context, state) => const EmergencyScreen(),
-        ),
-        
-        // 地图服务 - 路线规划
-        GoRoute(
-          path: '/route',
-          builder: (context, state) => const RouteScreen(),
         ),
       ],
     );

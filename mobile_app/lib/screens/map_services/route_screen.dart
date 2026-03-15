@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:provider/provider.dart';
+import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 
 /// 路线规划界面
@@ -47,6 +49,7 @@ class _RouteScreenState extends State<RouteScreen> {
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
         final position = await Geolocator.getCurrentPosition();
+        if (!mounted) return;
         setState(() {
           _currentPosition = position;
         });
@@ -82,6 +85,7 @@ class _RouteScreenState extends State<RouteScreen> {
     final destLat = 39.9042; // 示例：天安门
     final destLng = 116.4074;
 
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -98,6 +102,7 @@ class _RouteScreenState extends State<RouteScreen> {
       );
 
       if (result != null && result['success'] == true) {
+        if (!mounted) return;
         setState(() {
           _result = result;
         });
@@ -111,6 +116,7 @@ class _RouteScreenState extends State<RouteScreen> {
         );
       }
     } finally {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -119,10 +125,10 @@ class _RouteScreenState extends State<RouteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       appBar: AppBar(
         title: const Text('路线规划'),
-        backgroundColor: Colors.green,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -133,14 +139,16 @@ class _RouteScreenState extends State<RouteScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.green.shade100, Colors.green.shade50],
-                ),
+                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 children: [
-                  Icon(Icons.route, size: 48, color: Colors.green.shade700),
+                  const Icon(Icons.route, size: 48, color: Color(0xFF0F2B44)),
                   const SizedBox(height: 12),
                   const Text(
                     '智能路线规划',
@@ -149,7 +157,7 @@ class _RouteScreenState extends State<RouteScreen> {
                   const SizedBox(height: 8),
                   Text(
                     '输入目的地，为您规划最佳出行路线',
-                    style: TextStyle(color: Colors.grey.shade700),
+                    style: const TextStyle(color: Color(0xFF1F4666)),
                     textAlign: TextAlign.center,
                   ),
                 ],

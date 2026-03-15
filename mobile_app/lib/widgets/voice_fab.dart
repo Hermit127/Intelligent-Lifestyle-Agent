@@ -16,13 +16,10 @@ class VoiceFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 20, bottom: 24),
-      child: FloatingActionButton(
-        onPressed: () => _openVoiceSheet(context),
-        heroTag: 'voice_fab',
-        child: const Icon(Icons.mic),
-      ),
+    return FloatingActionButton(
+      onPressed: () => _openVoiceSheet(context),
+      heroTag: 'voice_fab',
+      child: const Icon(Icons.mic),
     );
   }
 
