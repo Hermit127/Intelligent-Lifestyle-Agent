@@ -43,6 +43,7 @@ mobile_app/build/
 mobile_app/.pub-cache/
 mobile_app/.pub/
 mobile_app/.metadata
+mobile_app/lib/l10n/app_localizations*.dart
 
 # Flutter - Android
 mobile_app/android/.gradle/
