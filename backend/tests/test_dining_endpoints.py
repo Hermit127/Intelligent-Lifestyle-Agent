@@ -54,6 +54,9 @@ class _ScalarsResult:
     def scalars(self):
         return _Scalars(self._values)
 
+    def scalar_one_or_none(self):
+        return self._values[0] if self._values else None
+
 
 class FakeAsyncSession:
     def __init__(self, user: FakeUser | None = None, analyses=None):
@@ -65,10 +68,29 @@ class FakeAsyncSession:
 
     async def execute(self, _query):
         self._execute_calls += 1
-        # recognize_menu() 会先查 User；get_analysis_history() 会查 MenuAnalysis 列表
-        if self._execute_calls == 1 and self._user is not None:
+        q = str(_query).lower()
+
+        # 历史记录查询
+        if "menu_analys" in q:
+            return _ScalarsResult(self._analyses)
+
+        # 每日状态查询
+        if "daily_status" in q:
+            return _ScalarsResult([])
+
+        # 用户查询（endpoint 与 UserContextService 都会查）
+        if "user" in q and self._user is not None:
             return _ScalarResult(self._user)
-        return _ScalarsResult(self._analyses)
+
+        # 回退：仅用于 history 用例
+        if self._analyses and self._user is None:
+            return _ScalarsResult(self._analyses)
+
+        if self._user is not None:
+            return _ScalarResult(self._user)
+
+        # 每日状态等其他查询返回空集合
+        return _ScalarsResult([])
 
     def add(self, obj):
         self.added.append(obj)
@@ -78,6 +100,9 @@ class FakeAsyncSession:
 
 
 class FakeDiningService:
+    def __init__(self, *args, **kwargs):
+        pass
+
     async def recognize_and_analyze(
         self,
         image_base64: str,
@@ -116,12 +141,30 @@ class FakeDiningService:
         }
 
 
+async def _fake_build_dining_context(_user_id, _db):
+    return {"prompt_snippet": ""}
+
+
+async def _fake_from_user_config(_user_id, _db):
+    return None
+
+
 @pytest.mark.asyncio
 async def test_recognize_menu_deducts_tokens_and_saves_records(monkeypatch):
     # monkeypatch 掉 endpoint 内部 new DiningService()
     import app.api.v1.endpoints.dining as dining_endpoint
 
     monkeypatch.setattr(dining_endpoint, "DiningService", FakeDiningService)
+    monkeypatch.setattr(
+        dining_endpoint.UserContextService,
+        "build_dining_context",
+        staticmethod(_fake_build_dining_context),
+    )
+    monkeypatch.setattr(
+        dining_endpoint.DeepSeekClient,
+        "from_user_config",
+        staticmethod(_fake_from_user_config),
+    )
 
     user = FakeUser(id=1, token_balance=100, allergies=json.dumps(["花生"]))
     db = FakeAsyncSession(user=user)
@@ -147,6 +190,16 @@ async def test_recognize_menu_insufficient_tokens(monkeypatch):
     import app.api.v1.endpoints.dining as dining_endpoint
 
     monkeypatch.setattr(dining_endpoint, "DiningService", FakeDiningService)
+    monkeypatch.setattr(
+        dining_endpoint.UserContextService,
+        "build_dining_context",
+        staticmethod(_fake_build_dining_context),
+    )
+    monkeypatch.setattr(
+        dining_endpoint.DeepSeekClient,
+        "from_user_config",
+        staticmethod(_fake_from_user_config),
+    )
 
     user = FakeUser(id=1, token_balance=0, allergies=None)
     db = FakeAsyncSession(user=user)

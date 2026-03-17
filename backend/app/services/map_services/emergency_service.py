@@ -4,7 +4,7 @@
 """
 import asyncio
 import json
-from typing import List, Dict, Tuple, Optional
+from typing import List, Dict, Tuple, Optional, Any
 from datetime import datetime
 from openai import AsyncOpenAI
 from app.core.config import settings
@@ -20,6 +20,8 @@ from app.schemas.map_services import (
 
 class EmergencyServiceRecommendationService:
     """紧急服务推荐服务类"""
+
+    VALID_SERVICE_TYPES = {"hospital", "pharmacy", "convenience_store", "gas_station"}
     
     def __init__(self):
         self.amap_service = AMapService()
@@ -47,27 +49,53 @@ class EmergencyServiceRecommendationService:
             user_input=request.user_input,
             current_time=request.current_time
         )
+
+        forced_types = [t for t in (request.force_service_types or []) if t in self.VALID_SERVICE_TYPES]
+        excluded_types = {t for t in (request.exclude_service_types or []) if t in self.VALID_SERVICE_TYPES}
+        scenario_forbidden = {t for t in (scenario.forbidden_service_types or []) if t in self.VALID_SERVICE_TYPES}
+
+        if forced_types:
+            target_service_types = [t for t in forced_types if t not in excluded_types and t not in scenario_forbidden]
+        else:
+            target_service_types = [
+                t for t in scenario.service_types
+                if t in self.VALID_SERVICE_TYPES and t not in excluded_types and t not in scenario_forbidden
+            ]
+
+        if not target_service_types:
+            target_service_types = [scenario.primary_service_type] if scenario.primary_service_type in self.VALID_SERVICE_TYPES else ["convenience_store"]
+
+        is_night = self._is_night_time(request.current_time)
+        require_open = bool(request.strict_filtering and (is_night or scenario.time_sensitive))
         
-        # 2. Phase 1.6: 并行搜索各类服务点
+        # 2. 并行搜索各类服务点
         results = await asyncio.gather(*[
             self.amap_service.search_emergency_services(
                 location=(request.user_location.longitude, request.user_location.latitude),
                 service_type=service_type,
                 radius=request.radius,
-                only_open=False,
-                limit=10
+                only_open=require_open,
+                limit=10,
+                current_time=request.current_time,
             )
-            for service_type in scenario.service_types
+            for service_type in target_service_types
         ])
         all_services = []
         for services in results:
             all_services.extend(services)
+
+        filtered_services, filter_stats = self._filter_and_deduplicate_services(
+            services=all_services,
+            allowed_types=set(target_service_types),
+            require_open=require_open,
+            strict_filtering=request.strict_filtering,
+        )
         
         # 3. 排序和打分
         ranked_services = self._rank_emergency_services(
-            services=all_services,
+            services=filtered_services,
             scenario=scenario,
-            is_night=self._is_night_time(request.current_time)
+            is_night=is_night,
         )
         
         # 4. 生成推荐理由
@@ -86,7 +114,8 @@ class EmergencyServiceRecommendationService:
             services=ranked_services[:10],  # 最多返回10个
             emergency_tips=emergency_tips,
             total_count=len(ranked_services),
-            search_radius=request.radius
+            search_radius=request.radius,
+            filter_stats=filter_stats,
         )
     
     async def _identify_emergency_scenario(
@@ -124,11 +153,16 @@ class EmergencyServiceRecommendationService:
 4. keywords: 关键词数组（从用户输入中提取的关键词）
 5. time_sensitive: 是否时间敏感（true/false）
 6. description: 场景描述（一句话概括用户的情况）
+7. primary_service_type: 主服务类型（必须属于service_types）
+8. forbidden_service_types: 禁止服务类型数组（可为空）
+9. confidence: 0到1的识别置信度
 
 注意：
 - 根据severity合理选择服务类型，high应该推荐医院，medium/low可以推荐药店
 - 如果是夜间，优先考虑24小时营业的场所
 - service_types至少要有一个
+- service_types 只能使用白名单值，不能输出其他类型
+- 只返回合法JSON，不要markdown代码块
 
 只返回JSON，不要其他解释。"""
 
@@ -143,27 +177,13 @@ class EmergencyServiceRecommendationService:
             )
             
             content = response.choices[0].message.content.strip()
-            
-            # 提取JSON
-            if "```json" in content:
-                content = content.split("```json")[1].split("```")[0].strip()
-            elif "```" in content:
-                content = content.split("```")[1].split("```")[0].strip()
-            
-            scenario_data = json.loads(content)
-            return EmergencyScenario(**scenario_data)
+            scenario_data = self._extract_json(content)
+            normalized = self._normalize_scenario_data(scenario_data, user_input=user_input)
+            return EmergencyScenario(**normalized)
             
         except Exception as e:
             print(f"识别紧急场景失败: {e}")
-            # 返回默认场景（便利店）
-            return EmergencyScenario(
-                scenario_type="其他需求",
-                severity="medium",
-                service_types=["convenience_store"],
-                keywords=[user_input],
-                time_sensitive=False,
-                description=user_input
-            )
+            return self._rule_based_scenario(user_input)
     
     def _rank_emergency_services(
         self,
@@ -379,8 +399,167 @@ class EmergencyServiceRecommendationService:
                     hour = int(time_str.split(":")[0])
                 else:
                     return False
-            except:
+            except Exception:
                 return False
         
         # 22:00-6:00 为夜间
         return hour >= 22 or hour < 6
+
+    def _extract_json(self, content: str) -> Dict[str, Any]:
+        text = (content or "").strip()
+        if "```json" in text:
+            text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+        elif "```" in text:
+            text = text.split("```", 1)[1].split("```", 1)[0].strip()
+        elif "{" in text and "}" in text:
+            text = text[text.find("{"): text.rfind("}") + 1]
+        return json.loads(text)
+
+    def _normalize_scenario_data(self, data: Dict[str, Any], user_input: str) -> Dict[str, Any]:
+        if not isinstance(data, dict):
+            raise ValueError("scenario data must be object")
+
+        service_types = [
+            str(x).strip() for x in (data.get("service_types") or [])
+            if str(x).strip() in self.VALID_SERVICE_TYPES
+        ]
+        if not service_types:
+            service_types = ["convenience_store"]
+
+        primary = str(data.get("primary_service_type") or "").strip()
+        if primary not in service_types:
+            primary = service_types[0]
+
+        forbidden = [
+            str(x).strip() for x in (data.get("forbidden_service_types") or [])
+            if str(x).strip() in self.VALID_SERVICE_TYPES and str(x).strip() not in service_types
+        ]
+
+        severity = str(data.get("severity") or "medium").strip().lower()
+        if severity not in {"high", "medium", "low"}:
+            severity = "medium"
+
+        confidence = data.get("confidence")
+        try:
+            confidence = float(confidence)
+        except Exception:
+            confidence = 0.6
+        confidence = min(max(confidence, 0.0), 1.0)
+
+        keywords = [str(x).strip() for x in (data.get("keywords") or []) if str(x).strip()]
+        if not keywords:
+            keywords = [user_input[:12]]
+
+        return {
+            "scenario_type": str(data.get("scenario_type") or "其他需求").strip() or "其他需求",
+            "severity": severity,
+            "service_types": service_types,
+            "keywords": keywords,
+            "time_sensitive": bool(data.get("time_sensitive", False)),
+            "description": str(data.get("description") or user_input).strip() or user_input,
+            "primary_service_type": primary,
+            "forbidden_service_types": forbidden,
+            "confidence": confidence,
+        }
+
+    def _rule_based_scenario(self, user_input: str) -> EmergencyScenario:
+        text = (user_input or "").lower()
+        if any(k in text for k in ["发烧", "头疼", "头痛", "受伤", "胸痛", "昏迷"]):
+            return EmergencyScenario(
+                scenario_type="身体不适",
+                severity="high",
+                service_types=["hospital", "pharmacy"],
+                keywords=["医疗", "急救"],
+                time_sensitive=True,
+                description=user_input,
+                primary_service_type="hospital",
+                forbidden_service_types=["gas_station"],
+                confidence=0.7,
+            )
+        if any(k in text for k in ["没电", "充电", "充电宝"]):
+            return EmergencyScenario(
+                scenario_type="设备供电",
+                severity="medium",
+                service_types=["convenience_store"],
+                keywords=["充电", "便利店"],
+                time_sensitive=True,
+                description=user_input,
+                primary_service_type="convenience_store",
+                forbidden_service_types=["gas_station", "hospital"],
+                confidence=0.68,
+            )
+        if any(k in text for k in ["没油", "加油", "油量", "燃油"]):
+            return EmergencyScenario(
+                scenario_type="车辆补给",
+                severity="medium",
+                service_types=["gas_station"],
+                keywords=["加油站"],
+                time_sensitive=True,
+                description=user_input,
+                primary_service_type="gas_station",
+                forbidden_service_types=["hospital", "pharmacy"],
+                confidence=0.72,
+            )
+        return EmergencyScenario(
+            scenario_type="其他需求",
+            severity="medium",
+            service_types=["convenience_store"],
+            keywords=[user_input[:12] if user_input else "应急"],
+            time_sensitive=False,
+            description=user_input,
+            primary_service_type="convenience_store",
+            forbidden_service_types=[],
+            confidence=0.55,
+        )
+
+    def _filter_and_deduplicate_services(
+        self,
+        services: List[Dict],
+        allowed_types: set,
+        require_open: bool,
+        strict_filtering: bool,
+    ) -> Tuple[List[Dict], Dict[str, Any]]:
+        if not strict_filtering:
+            return services, {
+                "strict_filtering": False,
+                "before_count": len(services),
+                "after_count": len(services),
+                "filtered_reasons": {},
+            }
+
+        reasons = {"type_mismatch": 0, "closed_or_unknown": 0, "duplicate": 0}
+        dedup_map: Dict[str, Dict] = {}
+
+        for item in services:
+            service_type = str(item.get("service_type", "")).strip()
+            if service_type not in allowed_types:
+                reasons["type_mismatch"] += 1
+                continue
+
+            open_status = item.get("open_status", {}) or {}
+            is_open = bool(open_status.get("is_open", False))
+            if require_open and not is_open:
+                reasons["closed_or_unknown"] += 1
+                continue
+
+            poi_id = str(item.get("id") or "")
+            if not poi_id:
+                continue
+
+            existing = dedup_map.get(poi_id)
+            if existing:
+                reasons["duplicate"] += 1
+                if int(item.get("distance", 999999)) < int(existing.get("distance", 999999)):
+                    dedup_map[poi_id] = item
+                continue
+            dedup_map[poi_id] = item
+
+        filtered = list(dedup_map.values())
+        return filtered, {
+            "strict_filtering": True,
+            "before_count": len(services),
+            "after_count": len(filtered),
+            "filtered_reasons": reasons,
+            "allowed_types": sorted(list(allowed_types)),
+            "require_open": require_open,
+        }

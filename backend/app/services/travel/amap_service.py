@@ -6,6 +6,7 @@ import asyncio
 import time
 import aiohttp
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Optional, List, Dict, Tuple
 from app.core.config import settings
 
@@ -650,7 +651,7 @@ class AMapService:
                                 try:
                                     rating_float = float(rating) if rating else 0
                                     cost_int = int(cost) if cost else 0
-                                except:
+                                except Exception:
                                     rating_float = 0
                                     cost_int = 0
                                 
@@ -792,7 +793,7 @@ class AMapService:
                                 try:
                                     rating_float = float(rating) if rating else 0
                                     cost_int = int(cost) if cost else 0
-                                except:
+                                except Exception:
                                     rating_float = 0
                                     cost_int = 0
                                 
@@ -851,7 +852,8 @@ class AMapService:
         service_type: str,
         radius: int = 5000,
         only_open: bool = False,
-        limit: int = 10
+        limit: int = 10,
+        current_time: Optional[str] = None,
     ) -> List[Dict]:
         """
         搜索周边紧急服务
@@ -908,7 +910,10 @@ class AMapService:
                             poi_location = poi.get("location", "").split(",")
                             
                             if len(poi_location) == 2:
-                                open_status = self._parse_open_status(poi.get("biz_ext", {}))
+                                open_status = self._parse_open_status(
+                                    poi.get("biz_ext", {}),
+                                    current_time=current_time,
+                                )
                                 
                                 # 如果只要营业中的，过滤掉未营业的
                                 if only_open and not open_status.get("is_open", False):
@@ -945,7 +950,7 @@ class AMapService:
         
         return services[:limit]
     
-    def _parse_open_status(self, biz_ext: Dict) -> Dict:
+    def _parse_open_status(self, biz_ext: Dict, current_time: Optional[str] = None) -> Dict:
         """
         解析营业状态
         
@@ -957,20 +962,71 @@ class AMapService:
         """
         open_time = biz_ext.get("open_time", "")
         
-        # 简单解析营业状态
+        # 解析营业状态：支持多时间段与跨天区间
         is_open = False
-        open_hours = ""
-        
+        open_hours = open_time or ""
+        is_24h = False
+        confidence = "low"
+
+        now_hour = datetime.now().hour
+        now_minute = datetime.now().minute
+        if current_time and ":" in current_time:
+            try:
+                token = current_time.split()[0] if " " in current_time else current_time
+                parts = token.split(":")
+                now_hour = int(parts[0])
+                now_minute = int(parts[1]) if len(parts) > 1 else 0
+            except Exception:
+                pass
+
+        now_total = now_hour * 60 + now_minute
+
         if open_time:
-            open_hours = open_time
-            # 这里可以根据当前时间判断是否营业中
-            # 简化处理：如果有营业时间信息，认为可能营业
-            is_open = True
+            normalized = (
+                open_time
+                .replace("；", ";")
+                .replace("，", ",")
+                .replace("~", "-")
+                .replace("至", "-")
+            )
+            lower = normalized.lower()
+            if "24小时" in normalized or "24h" in lower or "00:00-24:00" in normalized:
+                is_open = True
+                is_24h = True
+                confidence = "high"
+            else:
+                import re
+                ranges = re.findall(r"(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})", normalized)
+                if ranges:
+                    confidence = "high"
+                for start, end in ranges:
+                    try:
+                        sh, sm = [int(x) for x in start.split(":")]
+                        eh, em = [int(x) for x in end.split(":")]
+                        s_total = sh * 60 + sm
+                        e_total = eh * 60 + em
+
+                        if s_total == e_total:
+                            is_open = True
+                            break
+                        if e_total > s_total:
+                            if s_total <= now_total <= e_total:
+                                is_open = True
+                                break
+                        else:
+                            # 跨天区间，例如 22:00-02:00
+                            if now_total >= s_total or now_total <= e_total:
+                                is_open = True
+                                break
+                    except Exception:
+                        continue
         
         return {
             "is_open": is_open,
             "open_hours": open_hours,
-            "open_time_detail": open_time
+            "open_time_detail": open_time,
+            "is_24h": is_24h,
+            "confidence": confidence,
         }
     
     async def calculate_walking_route(

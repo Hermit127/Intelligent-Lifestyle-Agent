@@ -2,7 +2,6 @@
 地图服务相关 Schema
 包含餐厅推荐、酒店推荐、路线规划、紧急服务等
 """
-from datetime import datetime
 from typing import Optional, List, Dict
 from pydantic import BaseModel, Field
 
@@ -24,6 +23,9 @@ class DiningIntent(BaseModel):
     party_size: Optional[int] = None  # 用餐人数
     meal_time: Optional[str] = None  # 用餐时间（breakfast/lunch/dinner）
     special_requirements: Optional[List[str]] = None  # 特殊需求（如"包间"、"停车场"）
+    core_terms: Optional[List[str]] = None  # 核心匹配词（用于严格过滤）
+    exclude_terms: Optional[List[str]] = None  # 排除词（用于严格过滤）
+    confidence: Optional[float] = None  # 意图解析置信度（0-1）
 
 
 class Restaurant(BaseModel):
@@ -43,6 +45,7 @@ class Restaurant(BaseModel):
     open_status: Optional[Dict] = None  # 营业状态
     recommendation_score: float = 0.0  # 推荐分数
     recommendation_reason: Optional[str] = None  # 推荐理由
+    matched_terms: Optional[List[str]] = None  # 与用户需求命中的词
 
 
 class RestaurantRecommendationRequest(BaseModel):
@@ -51,6 +54,10 @@ class RestaurantRecommendationRequest(BaseModel):
     user_location: Location = Field(..., description="用户当前位置")
     radius: int = Field(3000, description="搜索半径（米）")
     limit: int = Field(10, description="返回结果数量")
+    explicit_cuisine_type: Optional[str] = Field(None, description="前端结构化菜系约束，如'火锅'")
+    must_match_keywords: Optional[List[str]] = Field(None, description="必须命中的关键词列表")
+    exclude_keywords: Optional[List[str]] = Field(None, description="排除关键词列表")
+    strict_filtering: bool = Field(True, description="是否启用严格过滤")
 
 
 class RestaurantRecommendationResponse(BaseModel):
@@ -61,6 +68,7 @@ class RestaurantRecommendationResponse(BaseModel):
     total_count: int  # 总结果数
     search_radius: int  # 实际搜索半径
     recommendation_summary: Optional[str] = None  # 推荐摘要
+    filter_stats: Optional[Dict] = None  # 过滤统计（过滤前后数量/剔除原因）
 
 
 # ===== 酒店推荐相关 =====
@@ -177,6 +185,9 @@ class EmergencyScenario(BaseModel):
     keywords: List[str]  # 关键词
     time_sensitive: bool = False  # 是否时间敏感
     description: str  # 场景描述
+    primary_service_type: Optional[str] = None  # 主服务类型
+    forbidden_service_types: Optional[List[str]] = None  # 明确禁止的服务类型
+    confidence: Optional[float] = None  # 场景识别置信度（0-1）
 
 
 class EmergencyService(BaseModel):
@@ -199,6 +210,9 @@ class EmergencyServiceRequest(BaseModel):
     user_location: Location = Field(..., description="用户当前位置")
     current_time: Optional[str] = Field(None, description="当前时间（用于判断营业状态）")
     radius: int = Field(5000, description="搜索半径（米）")
+    force_service_types: Optional[List[str]] = Field(None, description="强制服务类型列表")
+    exclude_service_types: Optional[List[str]] = Field(None, description="排除服务类型列表")
+    strict_filtering: bool = Field(True, description="是否启用严格过滤")
 
 
 class EmergencyServiceResponse(BaseModel):
@@ -209,3 +223,4 @@ class EmergencyServiceResponse(BaseModel):
     emergency_tips: List[str]  # 紧急提示
     total_count: int
     search_radius: int
+    filter_stats: Optional[Dict] = None  # 过滤统计（过滤前后数量/剔除原因）

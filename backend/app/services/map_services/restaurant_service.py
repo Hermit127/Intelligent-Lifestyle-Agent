@@ -3,7 +3,7 @@
 基于用户自然语言输入，解析饮食意图并推荐合适的餐厅
 """
 import json
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional, Any
 from openai import AsyncOpenAI
 from app.core.config import settings
 from app.services.travel.amap_service import AMapService
@@ -18,6 +18,20 @@ from app.schemas.map_services import (
 
 class RestaurantRecommendationService:
     """餐厅推荐服务类"""
+
+    CUISINE_SYNONYMS = {
+        "火锅": ["火锅", "串串", "麻辣烫", "冒菜", "涮"],
+        "日料": ["日料", "寿司", "刺身", "居酒屋", "拉面"],
+        "川菜": ["川菜", "川味", "麻辣", "水煮", "回锅"],
+        "粤菜": ["粤菜", "广式", "烧腊", "点心"],
+        "烧烤": ["烧烤", "烤串", "烤肉", "BBQ"],
+        "西餐": ["西餐", "牛排", "意面", "披萨"],
+    }
+
+    MEAL_EXCLUDE_TERMS = ["奶茶", "果茶", "饮品", "甜品", "咖啡", "蛋糕", "冰淇淋"]
+    VALID_BUDGET = {"low", "medium", "high"}
+    VALID_TASTE = {"light", "heavy", "normal"}
+    VALID_MEAL_TIME = {"breakfast", "lunch", "dinner"}
     
     def __init__(self):
         self.amap_service = AMapService()
@@ -44,6 +58,17 @@ class RestaurantRecommendationService:
         
         # 1. 解析用户意图
         intent = await self._parse_dining_intent(request.user_input)
+
+        # 接收前端结构化约束，覆盖或补充模型解析结果
+        if request.explicit_cuisine_type:
+            intent.cuisine_type = request.explicit_cuisine_type.strip()
+        if request.must_match_keywords:
+            base_terms = self._normalize_terms(intent.core_terms)
+            intent.core_terms = self._dedupe_terms(base_terms + self._normalize_terms(request.must_match_keywords))
+        if request.exclude_keywords:
+            base_excludes = self._normalize_terms(intent.exclude_terms)
+            intent.exclude_terms = self._dedupe_terms(base_excludes + self._normalize_terms(request.exclude_keywords))
+
         print(f"🤖 AI解析意图: cuisine_type={intent.cuisine_type}, keywords={intent.keywords}, budget={intent.budget_range}")
         
         # 2. 构造搜索参数并搜索
@@ -55,24 +80,33 @@ class RestaurantRecommendationService:
         )
         
         print(f"📊 搜索到 {len(restaurants)} 个餐厅")
-        
-        # 3. 综合排序和过滤
-        ranked_restaurants = self._rank_restaurants(
+
+        # 3. 严格过滤（排序前）
+        filtered_restaurants, filter_stats = self._apply_hard_filters(
             restaurants=restaurants,
+            intent=intent,
+            strict_filtering=request.strict_filtering,
+        )
+
+        print(f"🧹 严格过滤后剩余 {len(filtered_restaurants)} 个餐厅")
+        
+        # 4. 综合排序
+        ranked_restaurants = self._rank_restaurants(
+            restaurants=filtered_restaurants,
             intent=intent,
             limit=request.limit
         )
         
         print(f"⭐ 排序后返回 {len(ranked_restaurants)} 个餐厅")
         
-        # 4. 生成推荐理由
+        # 5. 生成推荐理由
         for restaurant in ranked_restaurants:
             restaurant.recommendation_reason = self._generate_recommendation_reason(
                 restaurant=restaurant,
                 intent=intent
             )
         
-        # 5. 生成推荐摘要
+        # 6. 生成推荐摘要
         summary = self._generate_summary(intent, ranked_restaurants)
         
         return RestaurantRecommendationResponse(
@@ -81,7 +115,8 @@ class RestaurantRecommendationService:
             restaurants=ranked_restaurants,
             total_count=len(ranked_restaurants),
             search_radius=request.radius,
-            recommendation_summary=summary
+            recommendation_summary=summary,
+            filter_stats=filter_stats,
         )
     
     async def _parse_dining_intent(self, user_input: str) -> DiningIntent:
@@ -106,6 +141,14 @@ class RestaurantRecommendationService:
 5. party_size: 用餐人数（如果提到"多人"、"聚餐"等，估计一个数字，否则为null）
 6. meal_time: 用餐时间（"breakfast"/"lunch"/"dinner"，如果未提及则为null）
 7. special_requirements: 特殊需求列表（如["包间"、"停车场"]，如果没有则为空数组）
+8. core_terms: 严格筛选核心词列表（至少包含菜系词或主需求词）
+9. exclude_terms: 明确排除词列表（用户表达“不想要/不要/排除”的内容）
+10. confidence: 0到1之间的置信度
+
+重要约束：
+- 若用户明确提到菜系（如火锅），core_terms必须包含该词或等价词。
+- 若用户需求是正餐类（火锅/川菜/烧烤等），exclude_terms默认加入["奶茶","饮品","甜品"]，除非用户明确要这些。
+- 只返回合法JSON对象，不要markdown，不要代码块，不要解释文本。
 
 只返回JSON，不要其他解释。"""
 
@@ -120,20 +163,13 @@ class RestaurantRecommendationService:
             )
             
             content = response.choices[0].message.content.strip()
-            
-            # 提取JSON（可能包含markdown代码块）
-            if "```json" in content:
-                content = content.split("```json")[1].split("```")[0].strip()
-            elif "```" in content:
-                content = content.split("```")[1].split("```")[0].strip()
-            
-            intent_data = json.loads(content)
-            return DiningIntent(**intent_data)
+            intent_data = self._extract_json(content)
+            normalized = self._normalize_intent_data(intent_data)
+            return DiningIntent(**normalized)
             
         except Exception as e:
             print(f"解析用户意图失败: {e}")
-            # 返回默认意图
-            return DiningIntent(keywords=[user_input])
+            return self._build_rule_based_intent(user_input)
     
     async def _search_restaurants_by_intent(
         self,
@@ -160,6 +196,10 @@ class RestaurantRecommendationService:
             keywords.append(intent.cuisine_type)
         if intent.keywords:
             keywords.extend(intent.keywords)
+        if intent.core_terms:
+            keywords.extend(intent.core_terms)
+
+        keywords = self._dedupe_terms(keywords)[:6]
         
         keyword_str = " ".join(keywords) if keywords else None
         
@@ -249,7 +289,8 @@ class RestaurantRecommendationService:
                 cuisine_type=intent.cuisine_type,
                 business_area=r.get("business_area"),
                 open_status=r.get("open_status"),
-                recommendation_score=score
+                recommendation_score=score,
+                matched_terms=r.get("matched_terms", []),
             )
             
             scored_restaurants.append(restaurant)
@@ -300,8 +341,203 @@ class RestaurantRecommendationService:
         # 菜系匹配
         if intent.cuisine_type:
             reasons.append(f"符合您要的{intent.cuisine_type}")
+
+        if restaurant.matched_terms:
+            reasons.append(f"命中关键词: {'/'.join(restaurant.matched_terms[:3])}")
         
         return "；".join(reasons) if reasons else "综合推荐"
+
+    def _extract_json(self, content: str) -> Dict[str, Any]:
+        """从模型响应中提取JSON对象。"""
+        text = (content or "").strip()
+        if "```json" in text:
+            text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+        elif "```" in text:
+            text = text.split("```", 1)[1].split("```", 1)[0].strip()
+        elif "{" in text and "}" in text:
+            text = text[text.find("{"): text.rfind("}") + 1]
+        return json.loads(text)
+
+    def _normalize_terms(self, terms: Optional[List[str]]) -> List[str]:
+        if not terms:
+            return []
+        out = []
+        for t in terms:
+            if t is None:
+                continue
+            s = str(t).strip()
+            if s:
+                out.append(s)
+        return out
+
+    def _dedupe_terms(self, terms: List[str]) -> List[str]:
+        seen = set()
+        out = []
+        for t in terms:
+            key = t.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(t)
+        return out
+
+    def _normalize_intent_data(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(data, dict):
+            raise ValueError("intent data must be object")
+
+        cuisine_type = data.get("cuisine_type")
+        if cuisine_type is not None:
+            cuisine_type = str(cuisine_type).strip() or None
+
+        keywords = self._normalize_terms(data.get("keywords"))
+        core_terms = self._normalize_terms(data.get("core_terms"))
+        exclude_terms = self._normalize_terms(data.get("exclude_terms"))
+
+        if not core_terms:
+            if cuisine_type:
+                core_terms.append(cuisine_type)
+            core_terms.extend(keywords[:2])
+
+        taste_preference = data.get("taste_preference")
+        if taste_preference is not None:
+            taste_preference = str(taste_preference).strip().lower() or None
+            if taste_preference not in self.VALID_TASTE:
+                taste_preference = None
+
+        budget_range = data.get("budget_range")
+        if budget_range is not None:
+            budget_range = str(budget_range).strip().lower() or None
+            if budget_range not in self.VALID_BUDGET:
+                budget_range = None
+
+        meal_time = data.get("meal_time")
+        if meal_time is not None:
+            meal_time = str(meal_time).strip().lower() or None
+            if meal_time not in self.VALID_MEAL_TIME:
+                meal_time = None
+
+        party_size = data.get("party_size")
+        if isinstance(party_size, str) and party_size.strip().isdigit():
+            party_size = int(party_size.strip())
+        if not isinstance(party_size, int) or party_size <= 0:
+            party_size = None
+
+        confidence = data.get("confidence")
+        try:
+            confidence = float(confidence)
+        except Exception:
+            confidence = 0.6
+        confidence = min(max(confidence, 0.0), 1.0)
+
+        # 正餐类默认排除饮品/甜品，降低误召回
+        if cuisine_type and cuisine_type in {"火锅", "川菜", "粤菜", "烧烤", "西餐", "日料"}:
+            exclude_terms = self._dedupe_terms(exclude_terms + self.MEAL_EXCLUDE_TERMS)
+
+        return {
+            "cuisine_type": cuisine_type,
+            "keywords": self._dedupe_terms(keywords),
+            "taste_preference": taste_preference,
+            "budget_range": budget_range,
+            "party_size": party_size,
+            "meal_time": meal_time,
+            "special_requirements": self._normalize_terms(data.get("special_requirements")),
+            "core_terms": self._dedupe_terms(core_terms),
+            "exclude_terms": exclude_terms,
+            "confidence": confidence,
+        }
+
+    def _build_rule_based_intent(self, user_input: str) -> DiningIntent:
+        """当模型解析失败时，使用规则兜底，避免返回过宽泛结果。"""
+        text = (user_input or "").strip()
+        cuisine_type = None
+        core_terms: List[str] = []
+        exclude_terms: List[str] = []
+
+        for cuisine, terms in self.CUISINE_SYNONYMS.items():
+            if any(term.lower() in text.lower() for term in terms):
+                cuisine_type = cuisine
+                core_terms.extend(terms[:2])
+                break
+
+        if "不要" in text or "不想" in text or "排除" in text:
+            for t in self.MEAL_EXCLUDE_TERMS:
+                if t in text:
+                    exclude_terms.append(t)
+
+        if cuisine_type in {"火锅", "川菜", "粤菜", "烧烤", "西餐", "日料"}:
+            exclude_terms = self._dedupe_terms(exclude_terms + self.MEAL_EXCLUDE_TERMS)
+
+        if not core_terms and text:
+            core_terms = [text[:8]]
+
+        return DiningIntent(
+            cuisine_type=cuisine_type,
+            keywords=self._dedupe_terms([cuisine_type] if cuisine_type else []),
+            core_terms=self._dedupe_terms(core_terms),
+            exclude_terms=self._dedupe_terms(exclude_terms),
+            confidence=0.55,
+        )
+
+    def _expand_terms(self, terms: List[str]) -> List[str]:
+        expanded: List[str] = []
+        for term in terms:
+            expanded.append(term)
+            synonyms = self.CUISINE_SYNONYMS.get(term, [])
+            expanded.extend(synonyms)
+        return self._dedupe_terms(expanded)
+
+    def _apply_hard_filters(
+        self,
+        restaurants: List[Dict],
+        intent: DiningIntent,
+        strict_filtering: bool,
+    ) -> Tuple[List[Dict], Dict[str, Any]]:
+        if not strict_filtering:
+            return restaurants, {
+                "strict_filtering": False,
+                "before_count": len(restaurants),
+                "after_count": len(restaurants),
+                "filtered_reasons": {},
+            }
+
+        base_terms = self._normalize_terms(intent.core_terms) + self._normalize_terms(intent.keywords)
+        if intent.cuisine_type:
+            base_terms.append(intent.cuisine_type)
+        include_terms = self._expand_terms(self._dedupe_terms(base_terms))
+        exclude_terms = self._dedupe_terms(self._normalize_terms(intent.exclude_terms))
+
+        filtered: List[Dict] = []
+        reasons: Dict[str, int] = {"exclude_term_hit": 0, "core_term_miss": 0}
+
+        for item in restaurants:
+            text = " ".join([
+                str(item.get("name", "")),
+                str(item.get("type", "")),
+                str(item.get("address", "")),
+                str(item.get("business_area", "")),
+            ]).lower()
+
+            if exclude_terms and any(t.lower() in text for t in exclude_terms):
+                reasons["exclude_term_hit"] += 1
+                continue
+
+            matched_terms = [t for t in include_terms if t.lower() in text]
+            if include_terms and not matched_terms:
+                reasons["core_term_miss"] += 1
+                continue
+
+            row = dict(item)
+            row["matched_terms"] = self._dedupe_terms(matched_terms)
+            filtered.append(row)
+
+        return filtered, {
+            "strict_filtering": True,
+            "before_count": len(restaurants),
+            "after_count": len(filtered),
+            "filtered_reasons": reasons,
+            "include_terms": include_terms,
+            "exclude_terms": exclude_terms,
+        }
     
     def _generate_summary(
         self,
