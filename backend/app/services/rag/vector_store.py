@@ -47,6 +47,7 @@ def _ensure_connection() -> bool:
                 alias="default",
                 host=settings.MILVUS_HOST,
                 port=str(settings.MILVUS_PORT),
+                timeout=3,
             )
         connections.get_connection_addr("default")
         return True
