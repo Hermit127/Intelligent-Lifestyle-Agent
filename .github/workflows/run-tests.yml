@@ -30,6 +30,20 @@ jobs:
           sleep 2
         done
 
+    - name: 等待 Milvus 就绪
+      run: |
+        echo "Waiting for Milvus to become healthy..."
+        for i in $(seq 1 60); do
+          STATUS=$(docker inspect --format='{{.State.Health.Status}}' lifestyle_test_milvus 2>/dev/null || echo "not_found")
+          if [ "$STATUS" = "healthy" ]; then
+            echo "✅ Milvus is healthy!"
+            break
+          fi
+          echo "Milvus status: $STATUS ($i/60)"
+          sleep 5
+        done
+        docker compose -f docker-compose.test.yml exec -T test_milvus curl -sf http://localhost:9091/healthz && echo "Milvus healthz OK" || echo "⚠️ Milvus healthz failed"
+
     - name: 执行测试 (含覆盖率)
       working-directory: ./
       run: |

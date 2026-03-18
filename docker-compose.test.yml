@@ -8,6 +8,8 @@ services:
     depends_on:
       test_db:
         condition: service_healthy
+      test_milvus:
+        condition: service_healthy
     environment:
       DATABASE_HOST: test_db
       DATABASE_PORT: 5432
@@ -49,12 +51,19 @@ services:
   test_milvus:
     image: milvusdb/milvus:v2.4.4
     container_name: lifestyle_test_milvus
+    command: ["milvus", "run", "standalone"]
     environment:
       ETCD_ENDPOINTS: test_milvus_etcd:2379
       MINIO_ADDRESS: test_milvus_minio:9000
     depends_on:
       - test_milvus_etcd
       - test_milvus_minio
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9091/healthz || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
 
   # --- 3. 数据库服务 ---
   test_db:
