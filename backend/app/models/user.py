@@ -26,6 +26,9 @@ class User(Base):
     # 健康档案
     allergies = Column(Text, nullable=True)  # JSON 格式存储过敏源列表
     dietary_preferences = Column(Text, nullable=True)  # JSON 格式存储饮食偏好
+    health_goals = Column(Text, nullable=True)  # JSON 格式存储控糖/减脂等目标
+    medical_restrictions = Column(Text, nullable=True)  # JSON 格式存储糖尿病/痛风等医学约束
+    forbidden_foods = Column(Text, nullable=True)  # JSON 格式存储明确禁食项
     
     # 身体数据（用于卡路里计算）
     height_cm = Column(Integer, nullable=True)  # 身高（厘米）
@@ -35,6 +38,9 @@ class User(Base):
     activity_level = Column(String(20), nullable=True)  # sedentary/light/moderate/active/very_active
     target_calories = Column(Integer, nullable=True)  # 目标每日卡路里（如果用户自定义）
     
+    # 全局偏好模式: conservative / standard / exploratory
+    preferred_mode = Column(String(20), nullable=True, default="standard")
+
     # 签到相关
     last_signin_date = Column(DateTime, nullable=True)
     signin_streak = Column(Integer, default=0)
@@ -48,6 +54,11 @@ class User(Base):
     token_records = relationship("TokenRecord", back_populates="user")
     menu_analyses = relationship("MenuAnalysis", back_populates="user")
     travel_plans = relationship("TravelPlan", back_populates="user")
+    learning_sessions = relationship("LearningSession", back_populates="user")
+    preference_memories = relationship("PreferenceMemory", back_populates="user")
+    preference_facts = relationship("PreferenceFact", back_populates="user")
+    preference_update_logs = relationship("PreferenceUpdateLog", back_populates="user")
+    rag_vector_documents = relationship("RagVectorDocument", back_populates="user")
     daily_status_records = relationship("DailyStatusRecord", back_populates="user")
     calorie_records = relationship("DailyCalorieRecord", back_populates="user")
 

@@ -98,25 +98,18 @@ class FakeAsyncSession:
     async def commit(self):
         self.committed = True
 
+    async def refresh(self, obj):
+        pass
 
-class FakeDiningService:
+    async def rollback(self):
+        pass
+
+
+class FakeTaskOrchestrator:
     def __init__(self, *args, **kwargs):
         pass
 
-    async def recognize_and_analyze(
-        self,
-        image_base64: str,
-        user_allergies=None,
-        user_tags=None,
-        dietary_preferences=None,
-        learning_mode=False,
-        daily_status=None,
-        recommendation_mode="balanced",
-        meal_budget=None,
-        target_calories=None,
-        **kwargs,
-    ):
-        # 返回结构必须与 endpoint 契约一致
+    async def execute(self, **kwargs):
         dishes = [
             {
                 "name": "宫保鸡丁",
@@ -130,41 +123,27 @@ class FakeDiningService:
             }
         ]
         warnings = [{"dish_name": "宫保鸡丁", "allergens": ["花生"], "severity": "high"}]
-        recommendations = dishes
         return {
-            "dishes": dishes,
-            "recommendations": recommendations,
-            "warnings": warnings,
-            "dishes_json": json.dumps(dishes, ensure_ascii=False),
-            "recommendations_json": json.dumps(recommendations, ensure_ascii=False),
-            "warnings_json": json.dumps(warnings, ensure_ascii=False),
+            "data": {
+                "protocol_version": "v1",
+                "planning": {"domain": "dining", "mode": "standard"},
+                "reasoning": {"mode": "standard"},
+                "dishes": dishes,
+                "recommendations": dishes,
+                "warnings": warnings,
+                "blocked_dishes": [],
+                "dishes_json": json.dumps(dishes, ensure_ascii=False),
+                "recommendations_json": json.dumps(dishes, ensure_ascii=False),
+                "warnings_json": json.dumps(warnings, ensure_ascii=False),
+            }
         }
-
-
-async def _fake_build_dining_context(_user_id, _db):
-    return {"prompt_snippet": ""}
-
-
-async def _fake_from_user_config(_user_id, _db):
-    return None
 
 
 @pytest.mark.asyncio
 async def test_recognize_menu_deducts_tokens_and_saves_records(monkeypatch):
-    # monkeypatch 掉 endpoint 内部 new DiningService()
     import app.api.v1.endpoints.dining as dining_endpoint
 
-    monkeypatch.setattr(dining_endpoint, "DiningService", FakeDiningService)
-    monkeypatch.setattr(
-        dining_endpoint.UserContextService,
-        "build_dining_context",
-        staticmethod(_fake_build_dining_context),
-    )
-    monkeypatch.setattr(
-        dining_endpoint.DeepSeekClient,
-        "from_user_config",
-        staticmethod(_fake_from_user_config),
-    )
+    monkeypatch.setattr(dining_endpoint, "TaskOrchestrator", FakeTaskOrchestrator)
 
     user = FakeUser(id=1, token_balance=100, allergies=json.dumps(["花生"]))
     db = FakeAsyncSession(user=user)
@@ -189,17 +168,7 @@ async def test_recognize_menu_deducts_tokens_and_saves_records(monkeypatch):
 async def test_recognize_menu_insufficient_tokens(monkeypatch):
     import app.api.v1.endpoints.dining as dining_endpoint
 
-    monkeypatch.setattr(dining_endpoint, "DiningService", FakeDiningService)
-    monkeypatch.setattr(
-        dining_endpoint.UserContextService,
-        "build_dining_context",
-        staticmethod(_fake_build_dining_context),
-    )
-    monkeypatch.setattr(
-        dining_endpoint.DeepSeekClient,
-        "from_user_config",
-        staticmethod(_fake_from_user_config),
-    )
+    monkeypatch.setattr(dining_endpoint, "TaskOrchestrator", FakeTaskOrchestrator)
 
     user = FakeUser(id=1, token_balance=0, allergies=None)
     db = FakeAsyncSession(user=user)

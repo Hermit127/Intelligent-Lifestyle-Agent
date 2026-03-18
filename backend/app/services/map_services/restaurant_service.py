@@ -6,6 +6,7 @@ import json
 from typing import List, Dict, Tuple, Optional, Any
 from openai import AsyncOpenAI
 from app.core.config import settings
+from app.services.context.weather_context_service import WeatherContext, WeatherContextService
 from app.services.travel.amap_service import AMapService
 from app.schemas.map_services import (
     DiningIntent,
@@ -70,6 +71,10 @@ class RestaurantRecommendationService:
             intent.exclude_terms = self._dedupe_terms(base_excludes + self._normalize_terms(request.exclude_keywords))
 
         print(f"🤖 AI解析意图: cuisine_type={intent.cuisine_type}, keywords={intent.keywords}, budget={intent.budget_range}")
+        weather_context = await self._build_weather_context(
+            request.user_location.longitude,
+            request.user_location.latitude,
+        )
         
         # 2. 构造搜索参数并搜索
         restaurants = await self._search_restaurants_by_intent(
@@ -94,6 +99,7 @@ class RestaurantRecommendationService:
         ranked_restaurants = self._rank_restaurants(
             restaurants=filtered_restaurants,
             intent=intent,
+            weather_context=weather_context,
             limit=request.limit
         )
         
@@ -103,11 +109,12 @@ class RestaurantRecommendationService:
         for restaurant in ranked_restaurants:
             restaurant.recommendation_reason = self._generate_recommendation_reason(
                 restaurant=restaurant,
-                intent=intent
+                intent=intent,
+                weather_context=weather_context,
             )
         
         # 6. 生成推荐摘要
-        summary = self._generate_summary(intent, ranked_restaurants)
+        summary = self._generate_summary(intent, ranked_restaurants, weather_context)
         
         return RestaurantRecommendationResponse(
             success=True,
@@ -227,6 +234,7 @@ class RestaurantRecommendationService:
         self,
         restaurants: List[Dict],
         intent: DiningIntent,
+        weather_context: Optional[WeatherContext],
         limit: int
     ) -> List[Restaurant]:
         """
@@ -253,6 +261,8 @@ class RestaurantRecommendationService:
                 score += 20
             elif distance_km <= 3:
                 score += 10
+            if weather_context and weather_context.is_rainy and distance_km <= 1:
+                score += 18 * weather_context.dining_weights.get("nearby_restaurant_boost", 1.0)
             
             # 评分分数（满分5分，转换为40分）
             if r.get("rating_float", 0) > 0:
@@ -261,6 +271,8 @@ class RestaurantRecommendationService:
             # 营业状态分数
             if r.get("open_status", {}).get("is_open", False):
                 score += 20
+            if weather_context and weather_context.is_rainy and r.get("open_status", {}).get("is_open", False):
+                score += 8 * weather_context.dining_weights.get("indoor_restaurant_boost", 1.0)
             
             # 价格匹配度
             if intent.budget_range:
@@ -303,7 +315,8 @@ class RestaurantRecommendationService:
     def _generate_recommendation_reason(
         self,
         restaurant: Restaurant,
-        intent: DiningIntent
+        intent: DiningIntent,
+        weather_context: Optional[WeatherContext] = None,
     ) -> str:
         """
         生成推荐理由
@@ -337,6 +350,8 @@ class RestaurantRecommendationService:
         # 营业状态
         if restaurant.open_status and restaurant.open_status.get("is_open"):
             reasons.append("营业中")
+        if weather_context and weather_context.is_rainy and restaurant.distance <= 1000:
+            reasons.append("雨天优先就近安排")
         
         # 菜系匹配
         if intent.cuisine_type:
@@ -542,7 +557,8 @@ class RestaurantRecommendationService:
     def _generate_summary(
         self,
         intent: DiningIntent,
-        restaurants: List[Restaurant]
+        restaurants: List[Restaurant],
+        weather_context: Optional[WeatherContext] = None,
     ) -> str:
         """
         生成推荐摘要
@@ -570,4 +586,23 @@ class RestaurantRecommendationService:
         avg_distance = sum(r.distance for r in restaurants[:3]) / min(3, len(restaurants))
         summary_parts.append(f"平均距离{int(avg_distance)}米")
         
-        return "，".join(summary_parts)
+        summary = "，".join(summary_parts)
+        if weather_context and weather_context.is_rainy:
+            summary += "，已按雨天近距离/室内优先加权"
+        elif weather_context and weather_context.is_hot:
+            summary += "，已按高温场景偏向清淡补水型选择"
+        elif weather_context and weather_context.is_cold:
+            summary += "，已按低温场景偏向热食和汤品"
+        return summary
+
+    async def _build_weather_context(self, longitude: float, latitude: float) -> Optional[WeatherContext]:
+        geo = await self.amap_service.reverse_geocode((longitude, latitude))
+        if not geo:
+            return None
+        weather = await self.amap_service.get_weather(
+            city=geo.get("city_name") or "",
+            adcode=geo.get("adcode"),
+        )
+        if not weather:
+            return None
+        return WeatherContextService.build(real_time_weather=weather)

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/learning_mode_provider.dart';
+import '../../providers/preference_mode_provider.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
@@ -49,8 +50,7 @@ class _DiningScreenState extends State<DiningScreen> {
   ];
   final Set<String> _selectedTags = {};
   
-  // 新增：推荐模式
-  String _recommendationMode = 'balanced'; // explorer/recommended/balanced
+  String _recommendationMode = 'standard'; // exploratory/conservative/standard
   
   // 新增：当天状态
   final Set<String> _dailyStatus = {};
@@ -543,7 +543,7 @@ class _DiningScreenState extends State<DiningScreen> {
                             icon: '🔍',
                             label: l10n.explorerMode,
                             subtitle: l10n.explorerSubtitle,
-                            value: 'explorer',
+                            value: 'exploratory',
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -552,7 +552,7 @@ class _DiningScreenState extends State<DiningScreen> {
                             icon: '👤',
                             label: l10n.recommendedMode,
                             subtitle: l10n.recommendedSubtitle,
-                            value: 'recommended',
+                            value: 'conservative',
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -561,7 +561,7 @@ class _DiningScreenState extends State<DiningScreen> {
                             icon: '⚖️',
                             label: l10n.balancedMode,
                             subtitle: l10n.balancedSubtitle,
-                            value: 'balanced',
+                            value: 'standard',
                           ),
                         ),
                       ],
@@ -1211,16 +1211,17 @@ class _DiningScreenState extends State<DiningScreen> {
         final l10n = AppLocalizations.of(context)!;
         String message = '';
         switch (value) {
-          case 'explorer':
+          case 'exploratory':
             message = l10n.explorerModeSelected;
             break;
-          case 'recommended':
+          case 'conservative':
             message = l10n.recommendedModeSelected;
             break;
-          case 'balanced':
+          case 'standard':
             message = l10n.balancedModeSelected;
             break;
         }
+        Provider.of<PreferenceModeProvider>(context, listen: false).setMode(value);
         
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

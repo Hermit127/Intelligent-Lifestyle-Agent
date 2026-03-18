@@ -16,12 +16,28 @@ from app.schemas.user import (
     CalorieCalculatorResponse,
     DailyCalorieResponse,
     CalorieTrackingUpdate,
+    MealRecordCreate,
+    MealRecordResponse,
 )
 from app.core.security import get_current_user_id
 from app.services.calorie_calculator import CalorieCalculator
 from app.core.config import settings
 
 router = APIRouter()
+
+
+def _json_list(raw_value):
+    if not raw_value:
+        return []
+    if isinstance(raw_value, list):
+        return raw_value
+    import json
+
+    try:
+        value = json.loads(raw_value)
+        return value if isinstance(value, list) else []
+    except (json.JSONDecodeError, TypeError):
+        return []
 
 
 @router.get("/profile", response_model=HealthProfileResponse)
@@ -76,6 +92,9 @@ async def get_health_profile(
         bmi=bmi,
         bmr=bmr,
         tdee=tdee,
+        health_goals=_json_list(getattr(user, "health_goals", None)),
+        medical_restrictions=_json_list(getattr(user, "medical_restrictions", None)),
+        forbidden_foods=_json_list(getattr(user, "forbidden_foods", None)),
     )
 
 
@@ -120,6 +139,15 @@ async def update_health_profile(
         user.activity_level = profile.activity_level
     if profile.target_calories is not None:
         user.target_calories = profile.target_calories
+    if hasattr(user, "health_goals") and profile.health_goals is not None:
+        import json
+        user.health_goals = json.dumps(profile.health_goals, ensure_ascii=False)
+    if hasattr(user, "medical_restrictions") and profile.medical_restrictions is not None:
+        import json
+        user.medical_restrictions = json.dumps(profile.medical_restrictions, ensure_ascii=False)
+    if hasattr(user, "forbidden_foods") and profile.forbidden_foods is not None:
+        import json
+        user.forbidden_foods = json.dumps(profile.forbidden_foods, ensure_ascii=False)
     
     await db.commit()
     await db.refresh(user)
@@ -201,6 +229,18 @@ async def track_calories(
         record.consumed_carbs_g += tracking.carbs_g
     if tracking.fat_g:
         record.consumed_fat_g += tracking.fat_g
+    if tracking.fiber_g:
+        record.consumed_fiber_g += tracking.fiber_g
+    if tracking.sodium_mg:
+        record.consumed_sodium_mg += tracking.sodium_mg
+    if tracking.sugar_g:
+        record.consumed_sugar_g += tracking.sugar_g
+    if tracking.nutrition_precision == "exact":
+        record.exact_calories_total += tracking.consumed_calories
+        record.exact_entry_count += 1
+    else:
+        record.estimated_calories_total += tracking.consumed_calories
+        record.estimated_entry_count += 1
     
     # 更新剩余量
     if record.target_calories:
@@ -219,4 +259,34 @@ async def track_calories(
         consumed_protein_g=record.consumed_protein_g,
         consumed_carbs_g=record.consumed_carbs_g,
         consumed_fat_g=record.consumed_fat_g,
+        consumed_fiber_g=record.consumed_fiber_g,
+        consumed_sodium_mg=record.consumed_sodium_mg,
+        consumed_sugar_g=record.consumed_sugar_g,
+        estimated_calories_total=record.estimated_calories_total,
+        exact_calories_total=record.exact_calories_total,
+        estimated_entry_count=record.estimated_entry_count,
+        exact_entry_count=record.exact_entry_count,
     )
+
+
+@router.post("/meals/confirm", response_model=MealRecordResponse)
+async def confirm_meal_record(
+    meal: MealRecordCreate,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """确认记录一餐，并同步写入 MealRecord 与每日追踪汇总。"""
+    if settings.DEV_BYPASS_DB:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="开发模式不支持此操作"
+        )
+
+    from app.services.health.meal_logging_service import MealLoggingService
+
+    result = await MealLoggingService().confirm_meal(
+        user_id=user_id,
+        db=db,
+        meal_payload=meal.model_dump(mode="json"),
+    )
+    return MealRecordResponse(**result["meal_record"])

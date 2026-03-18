@@ -2,7 +2,7 @@
 用户相关 Schema
 """
 from datetime import datetime
-from typing import Optional, List, Dict
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -133,16 +133,85 @@ class UserStatsResponse(BaseModel):
 
 
 # ===== 用户偏好 =====
+class PreferenceFactSchema(BaseModel):
+    id: int
+    namespace: str
+    key: str
+    value: Any
+    source_type: str
+    source_domain: Optional[str] = None
+    confidence: float = 1.0
+    priority: int = 50
+    is_hard_constraint: bool = False
+    allow_multiple: bool = True
+    effective_until: Optional[datetime] = None
+    is_active: bool = True
+    summary_text: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PreferenceFactInput(BaseModel):
+    namespace: str
+    key: str
+    value: Any
+    source_type: str = "explicit_user"
+    source_domain: Optional[str] = None
+    confidence: float = Field(1.0, ge=0.0, le=1.0)
+    priority: Optional[int] = None
+    is_hard_constraint: Optional[bool] = None
+    allow_multiple: Optional[bool] = None
+    effective_days: Optional[int] = Field(None, ge=1)
+
+
+class PreferenceMergeResult(BaseModel):
+    namespace: str
+    key: str
+    merge_action: str
+    conflict_detected: bool
+    previous_value: Optional[Any] = None
+    new_value: Optional[Any] = None
+    reason: str
+    fact_id: Optional[int] = None
+
+
+class PreferenceRetrievalHit(BaseModel):
+    collection: str
+    document_key: str
+    content: str
+    score: float
+    source: str
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ResolvedConstraintSchema(BaseModel):
+    id: int
+    namespace: str
+    key: str
+    value: Any
+    priority: int
+    source_type: str
+    is_hard_constraint: bool = False
+    effective_until: Optional[datetime] = None
+    summary_text: Optional[str] = None
+    domain: Optional[str] = None
+
+
 class UserPreferencesResponse(BaseModel):
     """用户偏好响应"""
     allergies: Optional[List[str]] = None
     dietary_preferences: Optional[List[str]] = None
+    facts: List[PreferenceFactSchema] = Field(default_factory=list)
+    retrieval_hits: List[PreferenceRetrievalHit] = Field(default_factory=list)
+    merge_results: List[PreferenceMergeResult] = Field(default_factory=list)
+    resolved_constraints: List[ResolvedConstraintSchema] = Field(default_factory=list)
 
 
 class UserPreferencesUpdate(BaseModel):
     """更新用户偏好"""
     allergies: Optional[List[str]] = None
     dietary_preferences: Optional[List[str]] = None
+    facts: Optional[List[PreferenceFactInput]] = None
 
 
 # ===== 用户设置 =====
@@ -198,6 +267,18 @@ class DailyStatusHistoryResponse(BaseModel):
     records: List[DailyStatusResponse]
 
 
+# ===== 全局偏好模式 =====
+class PreferredModeUpdate(BaseModel):
+    """更新全局偏好模式"""
+    mode: str = Field(..., description="conservative / standard / exploratory")
+
+
+class PreferredModeResponse(BaseModel):
+    """全局偏好模式响应"""
+    mode: str
+    description: str
+
+
 # ===== 健康档案 =====
 class HealthProfileUpdate(BaseModel):
     """更新健康档案"""
@@ -207,6 +288,9 @@ class HealthProfileUpdate(BaseModel):
     birth_date: Optional[str] = Field(None, description="出生日期：YYYY-MM-DD")
     activity_level: Optional[str] = Field(None, description="活动水平：sedentary/light/moderate/active/very_active")
     target_calories: Optional[int] = Field(None, ge=800, le=5000, description="目标每日卡路里")
+    health_goals: Optional[List[str]] = Field(None, description="健康目标：控糖/减脂/增肌/低盐/低嘌呤/高蛋白/控卡")
+    medical_restrictions: Optional[List[str]] = Field(None, description="医学禁忌：糖尿病/痛风/高血压等")
+    forbidden_foods: Optional[List[str]] = Field(None, description="明确禁食项")
 
 
 class HealthProfileResponse(BaseModel):
@@ -221,6 +305,9 @@ class HealthProfileResponse(BaseModel):
     bmi: Optional[float] = None
     bmr: Optional[int] = None  # 基础代谢率
     tdee: Optional[int] = None  # 总日消耗
+    health_goals: List[str] = Field(default_factory=list)
+    medical_restrictions: List[str] = Field(default_factory=list)
+    forbidden_foods: List[str] = Field(default_factory=list)
 
 
 # ===== 卡路里计算器 =====
@@ -255,6 +342,13 @@ class DailyCalorieResponse(BaseModel):
     consumed_protein_g: float = 0
     consumed_carbs_g: float = 0
     consumed_fat_g: float = 0
+    consumed_fiber_g: float = 0
+    consumed_sodium_mg: float = 0
+    consumed_sugar_g: float = 0
+    estimated_calories_total: int = 0
+    exact_calories_total: int = 0
+    estimated_entry_count: int = 0
+    exact_entry_count: int = 0
 
 
 class CalorieTrackingUpdate(BaseModel):
@@ -263,3 +357,55 @@ class CalorieTrackingUpdate(BaseModel):
     protein_g: Optional[float] = Field(None, ge=0, description="蛋白质（克）")
     carbs_g: Optional[float] = Field(None, ge=0, description="碳水化合物（克）")
     fat_g: Optional[float] = Field(None, ge=0, description="脂肪（克）")
+    fiber_g: Optional[float] = Field(None, ge=0, description="膳食纤维（克）")
+    sodium_mg: Optional[float] = Field(None, ge=0, description="钠（毫克）")
+    sugar_g: Optional[float] = Field(None, ge=0, description="糖（克）")
+    nutrition_precision: str = Field("estimated", description="estimated/exact")
+
+
+class MealDishEntry(BaseModel):
+    name: str
+    quantity: float = Field(1.0, gt=0)
+    unit: str = "份"
+    calories_kcal: Optional[float] = Field(None, ge=0)
+    protein_g: Optional[float] = Field(None, ge=0)
+    carbs_g: Optional[float] = Field(None, ge=0)
+    fat_g: Optional[float] = Field(None, ge=0)
+    fiber_g: Optional[float] = Field(None, ge=0)
+    sodium_mg: Optional[float] = Field(None, ge=0)
+    sugar_g: Optional[float] = Field(None, ge=0)
+    price: Optional[float] = Field(None, ge=0)
+    source_dish_name: Optional[str] = None
+
+
+class MealRecordCreate(BaseModel):
+    meal_type: str = Field(..., description="breakfast/lunch/dinner/snack")
+    meal_time: Optional[str] = Field(None, description="ISO datetime，默认当前时间")
+    dishes: List[MealDishEntry] = Field(default_factory=list)
+    nutrition_precision: str = Field("estimated", description="estimated/exact")
+    nutrition_source: str = Field("menu_analysis", description="menu_analysis/manual/receipt/imported")
+    source_analysis_id: Optional[int] = None
+    budget: Optional[int] = Field(None, ge=0)
+    actual_cost: Optional[int] = Field(None, ge=0)
+    notes: Optional[str] = None
+
+
+class MealRecordResponse(BaseModel):
+    id: int
+    user_id: int
+    meal_type: str
+    meal_time: str
+    dishes: List[MealDishEntry] = Field(default_factory=list)
+    total_calories: Optional[int] = None
+    protein_g: float = 0
+    carbs_g: float = 0
+    fat_g: float = 0
+    fiber_g: float = 0
+    sodium_mg: float = 0
+    sugar_g: float = 0
+    nutrition_precision: str = "estimated"
+    nutrition_source: str = "menu_analysis"
+    budget: Optional[int] = None
+    actual_cost: Optional[int] = None
+    notes: Optional[str] = None
+    created_at: datetime

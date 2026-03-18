@@ -15,6 +15,7 @@ from app.models.user import User, DailyStatusRecord
 from app.models.dining import MenuAnalysis
 from app.models.travel import TravelPlan
 from app.models.calorie_tracking import DailyCalorieRecord
+from app.services.rag.retriever import PreferenceRetriever
 
 
 class UserContextService:
@@ -28,6 +29,7 @@ class UserContextService:
     async def build_dining_context(
         user_id: int,
         db: AsyncSession,
+        query_text: Optional[str] = None,
     ) -> Dict[str, Any]:
         """为餐饮分析构建完整用户上下文。
 
@@ -50,9 +52,15 @@ class UserContextService:
         daily_status = await UserContextService._get_today_status(user_id, db)
         dining_history = await UserContextService._get_recent_dining(user_id, db, limit=5)
         calorie_today = await UserContextService._get_today_calories(user_id, db)
+        rag_context = await PreferenceRetriever().retrieve(
+            user_id=user_id,
+            db=db,
+            query_text=query_text or "dining preferences and history",
+            domain="dining",
+        )
 
         snippet = UserContextService._render_dining_snippet(
-            profile, health, daily_status, dining_history, calorie_today,
+            profile, health, daily_status, dining_history, calorie_today, rag_context,
         )
 
         return {
@@ -61,6 +69,8 @@ class UserContextService:
             "daily_status": daily_status,
             "dining_history": dining_history,
             "calorie_today": calorie_today,
+            "retrieval_hits": rag_context,
+            "resolved_constraints": rag_context.get("resolved_constraints", []),
             "prompt_snippet": snippet,
         }
 
@@ -68,6 +78,7 @@ class UserContextService:
     async def build_travel_context(
         user_id: int,
         db: AsyncSession,
+        query_text: Optional[str] = None,
     ) -> Dict[str, Any]:
         """为旅游规划构建完整用户上下文。
 
@@ -88,9 +99,17 @@ class UserContextService:
         health = UserContextService._extract_health(user)
         daily_status = await UserContextService._get_today_status(user_id, db)
         travel_history = await UserContextService._get_recent_travel(user_id, db, limit=5)
+        dining_history = await UserContextService._get_recent_dining(user_id, db, limit=5)
+        calorie_today = await UserContextService._get_today_calories(user_id, db)
+        rag_context = await PreferenceRetriever().retrieve(
+            user_id=user_id,
+            db=db,
+            query_text=query_text or "travel preferences and history",
+            domain="travel",
+        )
 
         snippet = UserContextService._render_travel_snippet(
-            profile, health, daily_status, travel_history,
+            profile, health, daily_status, travel_history, rag_context,
         )
 
         return {
@@ -98,6 +117,10 @@ class UserContextService:
             "health": health,
             "daily_status": daily_status,
             "travel_history": travel_history,
+            "dining_history": dining_history,
+            "calorie_today": calorie_today,
+            "retrieval_hits": rag_context,
+            "resolved_constraints": rag_context.get("resolved_constraints", []),
             "prompt_snippet": snippet,
         }
 
@@ -112,24 +135,24 @@ class UserContextService:
 
     @staticmethod
     def _extract_profile(user: User) -> Dict[str, Any]:
-        allergies: List[str] = []
-        if user.allergies:
+        def _json_list(raw_value: Any) -> List[str]:
+            if not raw_value:
+                return []
+            if isinstance(raw_value, list):
+                return raw_value
             try:
-                allergies = json.loads(user.allergies)
+                value = json.loads(raw_value)
+                return value if isinstance(value, list) else []
             except (json.JSONDecodeError, TypeError):
-                pass
-
-        preferences: List[str] = []
-        if user.dietary_preferences:
-            try:
-                preferences = json.loads(user.dietary_preferences)
-            except (json.JSONDecodeError, TypeError):
-                pass
+                return []
 
         return {
             "nickname": user.nickname or user.username,
-            "allergies": allergies,
-            "dietary_preferences": preferences,
+            "allergies": _json_list(user.allergies),
+            "dietary_preferences": _json_list(user.dietary_preferences),
+            "health_goals": _json_list(getattr(user, "health_goals", None)),
+            "medical_restrictions": _json_list(getattr(user, "medical_restrictions", None)),
+            "forbidden_foods": _json_list(getattr(user, "forbidden_foods", None)),
         }
 
     @staticmethod
@@ -140,6 +163,7 @@ class UserContextService:
             age = today.year - user.birth_date.year - (
                 (today.month, today.day) < (user.birth_date.month, user.birth_date.day)
             )
+        profile = UserContextService._extract_profile(user)
 
         return {
             "height_cm": user.height_cm,
@@ -148,6 +172,9 @@ class UserContextService:
             "age": age,
             "activity_level": user.activity_level,
             "target_calories": user.target_calories,
+            "health_goals": profile.get("health_goals") or [],
+            "medical_restrictions": profile.get("medical_restrictions") or [],
+            "forbidden_foods": profile.get("forbidden_foods") or [],
         }
 
     @staticmethod
@@ -264,8 +291,11 @@ class UserContextService:
         if not rec:
             return None
         return {
-            "total_calories": rec.total_calories if hasattr(rec, "total_calories") else None,
+            "total_calories": rec.consumed_calories if hasattr(rec, "consumed_calories") else None,
             "target_calories": rec.target_calories if hasattr(rec, "target_calories") else None,
+            "consumed_protein_g": rec.consumed_protein_g if hasattr(rec, "consumed_protein_g") else 0,
+            "consumed_carbs_g": rec.consumed_carbs_g if hasattr(rec, "consumed_carbs_g") else 0,
+            "consumed_fat_g": rec.consumed_fat_g if hasattr(rec, "consumed_fat_g") else 0,
         }
 
     # ------------------------------------------------------------------
@@ -276,6 +306,7 @@ class UserContextService:
     def _render_dining_snippet(
         profile: Dict, health: Dict, daily_status: Optional[Dict],
         dining_history: List[Dict], calorie_today: Optional[Dict],
+        rag_context: Dict[str, Any],
     ) -> str:
         lines: List[str] = ["【用户个性化知识库 — 仅用于内部推理，不要原样输出给用户】"]
 
@@ -336,12 +367,24 @@ class UserContextService:
                     warn = f" [⚠️触发过敏: {', '.join(rec['allergy_triggered'])}]"
                 lines.append(f"  - {rec.get('date', '?')}: {dish_str}{warn}")
 
+        hits = rag_context.get("preference_hits", [])
+        if hits:
+            lines.append("🧠 语义检索命中的偏好事实:")
+            for hit in hits[:3]:
+                lines.append(f"  - ({hit['score']:.3f}) {hit['content']}")
+        history_hits = rag_context.get("history_hits", [])
+        if history_hits:
+            lines.append("📚 语义检索命中的历史案例:")
+            for hit in history_hits[:2]:
+                lines.append(f"  - ({hit['score']:.3f}) {hit['content']}")
+
         return "\n".join(lines)
 
     @staticmethod
     def _render_travel_snippet(
         profile: Dict, health: Dict, daily_status: Optional[Dict],
         travel_history: List[Dict],
+        rag_context: Dict[str, Any],
     ) -> str:
         lines: List[str] = ["【用户个性化知识库 — 仅用于内部推理，请据此优化规划】"]
 
@@ -376,5 +419,16 @@ class UserContextService:
                 if rec.get("start_date") and rec.get("end_date"):
                     date_range = f" ({rec['start_date']}~{rec['end_date']})"
                 lines.append(f"  - {rec.get('destination', '?')}{date_range}: {rec.get('title', '')}")
+
+        hits = rag_context.get("preference_hits", [])
+        if hits:
+            lines.append("🧠 语义检索命中的偏好事实:")
+            for hit in hits[:3]:
+                lines.append(f"  - ({hit['score']:.3f}) {hit['content']}")
+        history_hits = rag_context.get("history_hits", [])
+        if history_hits:
+            lines.append("📚 语义检索命中的历史案例:")
+            for hit in history_hits[:2]:
+                lines.append(f"  - ({hit['score']:.3f}) {hit['content']}")
 
         return "\n".join(lines)

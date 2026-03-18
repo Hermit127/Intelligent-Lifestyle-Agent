@@ -236,7 +236,7 @@ class ApiService {
     required String imageBase64,
     List<String>? userTags,
     bool learningMode = false,
-    String recommendationMode = "balanced",  // 新增：推荐模式
+    String recommendationMode = "standard",
     List<String>? dailyStatus,  // 新增：当天状态
     String? mood,  // 新增：心情
     int? energyLevel,  // 新增：能量水平
@@ -289,7 +289,7 @@ class ApiService {
     List<String>? preferences,
     bool learningMode = false,
     String planType = "auto",  // auto/sunny/rainy/both
-    String attractionMode = "balanced",  // 新增：explorer/normal/balanced
+    String attractionMode = "standard",
   }) async {
     try {
       final response = await _dio.post(
@@ -664,6 +664,31 @@ class ApiService {
       return response.data as Map<String, dynamic>?;
     } catch (e) {
       debugPrint('语音助手失败: $e');
+      rethrow;
+    }
+  }
+
+  // ==================== 偏好模式 ====================
+
+  Future<Map<String, dynamic>> getPreferredMode() async {
+    try {
+      final response = await _dio.get(ApiConstants.preferredMode);
+      return response.data as Map<String, dynamic>;
+    } catch (e) {
+      debugPrint('获取偏好模式失败: $e');
+      return {'mode': 'standard', 'description': '标准模式'};
+    }
+  }
+
+  Future<Map<String, dynamic>> updatePreferredMode(String mode) async {
+    try {
+      final response = await _dio.put(
+        ApiConstants.preferredMode,
+        data: {'mode': mode},
+      );
+      return response.data as Map<String, dynamic>;
+    } catch (e) {
+      debugPrint('更新偏好模式失败: $e');
       rethrow;
     }
   }

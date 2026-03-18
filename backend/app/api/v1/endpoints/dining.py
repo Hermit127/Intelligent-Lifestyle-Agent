@@ -8,16 +8,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 
+from app.constants.modes import UnifiedMode, normalize_mode
 from app.db.session import get_db
 from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
 from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
 from app.core.security import get_current_user_id
-from app.services.dining.dining_service import DiningService
 from app.core.config import settings
 from app.core.dev_bypass import get_dev_user, set_balance
-from app.services.user.user_context_service import UserContextService
-from app.services.user.ai_client import DeepSeekClient
+from app.services.health.meal_logging_service import MealLoggingService
+from app.services.orchestrator.task_orchestrator import TaskOrchestrator
 
 router = APIRouter()
 
@@ -33,10 +33,22 @@ async def recognize_menu(
     菜单识别与分析
     - 扣除 10 Tokens
     - 支持学习模式 (learning_mode=true)
-    - 支持推荐模式选择 (recommendation_mode: explorer/recommended/balanced)
+    - 支持统一模式选择 (mode: conservative/standard/exploratory)
+    - 兼容旧参数 recommendation_mode: explorer/recommended/balanced
     - 支持当天状态输入 (daily_status, mood, energy_level)
     - 支持预算和热量管理 (meal_budget, target_calories)
     """
+    try:
+        normalized_mode = normalize_mode(
+            request.mode or request.recommendation_mode,
+            default=UnifiedMode.STANDARD,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
     # ===== Dev bypass: no DB reads/writes =====
     if settings.DEV_BYPASS_DB:
         dev_user = get_dev_user(user_id or 1)
@@ -47,28 +59,32 @@ async def recognize_menu(
                 detail=f"Token 余额不足，需要 {settings.TOKEN_MENU_RECOGNITION} Tokens。请先去签到获取 Tokens。",
             )
 
-        dining_service = DiningService()
+        orchestrator = TaskOrchestrator()
         try:
-            # 处理开发模式的每日状态
-            daily_status = None
-            if request.daily_status or request.mood or request.energy_level:
-                daily_status = {
-                    "status_list": request.daily_status or [],
-                    "mood": request.mood,
-                    "energy_level": request.energy_level,
-                }
-            
-            recognition_result = await dining_service.recognize_and_analyze(
-                image_base64=request.image_base64,
-                user_allergies=dev_user.allergies_json,
-                user_tags=request.user_tags,
-                dietary_preferences=dev_user.dietary_preferences_json,
+            orchestrated = await orchestrator.execute(
+                user_id=user_id,
+                db=db,
+                payload={
+                    **request.model_dump(mode="json"),
+                    "user_allergies": dev_user.allergies_json,
+                    "dietary_preferences": dev_user.dietary_preferences_json,
+                    "skip_user_config_query": True,
+                    "user_context_override": {
+                        "profile": {
+                            "allergies": json.loads(dev_user.allergies_json) if dev_user.allergies_json else [],
+                            "dietary_preferences": json.loads(dev_user.dietary_preferences_json) if dev_user.dietary_preferences_json else [],
+                            "health_goals": [],
+                            "medical_restrictions": [],
+                            "forbidden_foods": [],
+                        }
+                    },
+                },
+                primary_modality="image",
+                domain_hint="dining",
                 learning_mode=learning_mode,
-                daily_status=daily_status,
-                recommendation_mode=request.recommendation_mode or "balanced",
-                meal_budget=request.meal_budget,
-                target_calories=request.target_calories,
+                mode=normalized_mode.value,
             )
+            recognition_result = orchestrated["data"]
         except Exception as e:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -79,13 +95,20 @@ async def recognize_menu(
         set_balance(dev_user.user_id, new_balance)
 
         return MenuRecognitionResponse(
+            protocol_version=recognition_result.get("protocol_version", "v1"),
             success=True,
+            mode=normalized_mode,
+            planning=recognition_result["planning"],
+            reasoning=recognition_result["reasoning"],
             dishes=recognition_result["dishes"],
             recommendations=recognition_result["recommendations"],
             allergy_warnings=recognition_result["warnings"],
+            blocked_dishes=recognition_result.get("blocked_dishes", []),
             recommendation_reason=recognition_result.get("recommendation_reason"),
             budget_summary=recognition_result.get("budget_summary"),
             calorie_summary=recognition_result.get("calorie_summary"),
+            nutrition_constraints=recognition_result.get("nutrition_constraints"),
+            meal_logging_preview=recognition_result.get("meal_logging_preview"),
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
             remaining_balance=new_balance,
             learning_insights=recognition_result.get("learning_insights"),
@@ -136,28 +159,25 @@ async def recognize_menu(
                 "special_needs": status_record.special_needs
             }
 
-    # 构建用户个性化上下文 (RAG)
-    user_ctx = await UserContextService.build_dining_context(user_id, db)
-    user_context_snippet = user_ctx.get("prompt_snippet", "")
-
-    # 根据用户自定义 AI 配置构建客户端
-    ds_client = await DeepSeekClient.from_user_config(user_id, db)
-
-    # 调用 AI 服务进行识别
-    dining_service = DiningService(deepseek_client=ds_client)
+    orchestrator = TaskOrchestrator()
     try:
-        recognition_result = await dining_service.recognize_and_analyze(
-            image_base64=request.image_base64,
-            user_allergies=user.allergies,
-            user_tags=request.user_tags,
-            dietary_preferences=user.dietary_preferences,
+        orchestrated = await orchestrator.execute(
+            user_id=user_id,
+            db=db,
+            payload={
+                **request.model_dump(mode="json"),
+                "daily_status": (daily_status or {}).get("status_list") or request.daily_status,
+                "mood": (daily_status or {}).get("mood") or request.mood,
+                "energy_level": (daily_status or {}).get("energy_level") or request.energy_level,
+                "user_allergies": user.allergies,
+                "dietary_preferences": user.dietary_preferences,
+            },
+            primary_modality="image",
+            domain_hint="dining",
             learning_mode=learning_mode,
-            daily_status=daily_status,
-            recommendation_mode=request.recommendation_mode or "balanced",
-            meal_budget=request.meal_budget,
-            target_calories=request.target_calories,
-            user_context_snippet=user_context_snippet,
+            mode=normalized_mode.value,
         )
+        recognition_result = orchestrated["data"]
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -184,20 +204,39 @@ async def recognize_menu(
             dishes=recognition_result["dishes_json"],
             recommendations=recognition_result["recommendations_json"],
             allergy_warnings=recognition_result["warnings_json"],
+            nutrition_info=json.dumps(
+                {
+                    "nutrition_constraints": recognition_result.get("nutrition_constraints"),
+                    "meal_logging_preview": recognition_result.get("meal_logging_preview"),
+                },
+                ensure_ascii=False,
+            ),
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
         )
         db.add(menu_analysis)
         
         await db.commit()
+        await db.refresh(menu_analysis)
+        meal_logging_preview = MealLoggingService.bind_analysis_id(
+            recognition_result.get("meal_logging_preview"),
+            menu_analysis.id,
+        )
         
         return MenuRecognitionResponse(
+            protocol_version=recognition_result.get("protocol_version", "v1"),
             success=True,
+            mode=normalized_mode,
+            planning=recognition_result["planning"],
+            reasoning=recognition_result["reasoning"],
             dishes=recognition_result["dishes"],
             recommendations=recognition_result["recommendations"],
             allergy_warnings=recognition_result["warnings"],
+            blocked_dishes=recognition_result.get("blocked_dishes", []),
             recommendation_reason=recognition_result.get("recommendation_reason"),
             budget_summary=recognition_result.get("budget_summary"),
             calorie_summary=recognition_result.get("calorie_summary"),
+            nutrition_constraints=recognition_result.get("nutrition_constraints"),
+            meal_logging_preview=meal_logging_preview,
             tokens_used=settings.TOKEN_MENU_RECOGNITION,
             remaining_balance=user.token_balance,
             learning_insights=recognition_result.get("learning_insights"),

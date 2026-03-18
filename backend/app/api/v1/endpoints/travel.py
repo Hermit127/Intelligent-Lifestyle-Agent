@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 
+from app.constants.modes import UnifiedMode, normalize_mode
 from app.db.session import get_db
 from app.models.travel import TravelPlan
 from app.schemas.travel import TravelPlanRequest, TravelPlanResponse, TravelPlanHistory
@@ -27,11 +28,19 @@ async def create_travel_plan(
     - 扣除 50 Tokens（双方案扣除 100 Tokens）
     - 支持学习模式 (learning_mode=true)
     - 支持方案选择 (plan_type: auto/sunny/rainy/both)
-    - 支持景点推荐模式 (attraction_mode: explorer/normal/balanced)
-        * explorer: 尝鲜模式（新景点、小众景点）
-        * normal: 普通模式（根据用户偏好推荐）
-        * balanced: 平衡模式（一部分新景点一部分偏好景点）
+    - 支持统一模式 (mode: conservative/standard/exploratory)
+    - 兼容旧参数 attraction_mode: explorer/normal/balanced
     """
+    try:
+        normalized_mode = normalize_mode(
+            request.mode or request.attraction_mode,
+            default=UnifiedMode.STANDARD,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
     try:
         data = await create_travel_plan_for_user(
             user_id,
@@ -44,8 +53,9 @@ async def create_travel_plan(
             days=request.days,
             preferences=request.preferences,
             plan_type=request.plan_type or "auto",
-            attraction_mode=request.attraction_mode or "balanced",
+            mode=normalized_mode.value,
             learning_mode=learning_mode,
+            constraint_set=request.constraint_set,
         )
         return TravelPlanResponse(**data)
     except HTTPException:
@@ -120,6 +130,44 @@ async def get_travel_plan_detail(
     
     return TravelPlanResponse(
         success=True,
+        protocol_version="v1",
+        mode=UnifiedMode.STANDARD,
+        planning={
+            "protocol_version": "v1",
+            "domain": "travel",
+            "mode": UnifiedMode.STANDARD,
+            "headline": plan.title,
+            "summary": weather_info.get("summary"),
+            "sections": [
+                {
+                    "key": "itinerary",
+                    "title": "行程安排",
+                    "items": [
+                        {
+                            "id": item.get("date"),
+                            "item_type": "day_itinerary",
+                            "title": item.get("day_title", ""),
+                            "summary": item.get("weather"),
+                            "payload": item,
+                        }
+                        for item in itinerary
+                    ],
+                }
+            ],
+            "metrics": [],
+            "notices": [],
+            "extras": {},
+        },
+        reasoning={
+            "protocol_version": "v1",
+            "mode": UnifiedMode.STANDARD,
+            "granularity": "compact",
+            "summary": weather_info.get("summary"),
+            "decision_tags": ["standard"],
+            "key_factors": [],
+            "steps": [weather_info.get("summary")] if weather_info.get("summary") else [],
+            "alternatives": [],
+        },
         plan_id=plan.id,
         title=plan.title,
         destination=plan.destination,

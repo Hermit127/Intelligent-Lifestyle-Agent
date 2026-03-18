@@ -3,12 +3,39 @@
 """
 import asyncio
 import json
+import logging
 from datetime import date, timedelta
-from typing import Optional, List, Dict
-from app.services.user.ai_client import DeepSeekClient, AMapWeatherClient
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.constants.modes import UnifiedMode, normalize_mode
+from app.core.tools.base import ToolDefinition
+from app.core.tools.executor import ToolExecutor
+from app.core.tools.registry import ToolRegistry
+from app.schemas.common.planning import (
+    PlanningItem,
+    PlanningMetric,
+    PlanningPayload,
+    PlanningSection,
+    ValidationCheck,
+)
+from app.schemas.common.evidence import EvidenceItem
+from app.schemas.common.reasoning import ReasoningFactor, ReasoningLayer, ReasoningPayload
+from app.services.context.weather_context_service import WeatherContextService
+from app.services.cross_domain.linkage_service import CrossDomainLinkageService
+from app.services.generation.gier_pipeline import GIERPipeline
+from app.services.policy.mode_policy_service import ModePolicyService
+from app.services.validation.planning_validator import PlanningValidator
 from app.services.travel.amap_service import AMapService
+from app.services.travel.constraints import ConstraintSet, TravelConstraintBuilder
+from app.services.travel.itinerary_generator import ItineraryGenerator, TravelPlanCandidate
+from app.services.travel.itinerary_scorer import ItineraryScorer
+from app.services.travel.replan_service import ReplanService
+from app.services.travel.ticketing_service import TicketingService
+from app.services.user.ai_client import AMapWeatherClient, DeepSeekClient
 from app.schemas.travel import (
-    DayItinerary, 
+    DayItinerary,
     ActivityItem,
     Attraction,
     Location,
@@ -16,8 +43,57 @@ from app.schemas.travel import (
     RealTimeWeather,
     MapConfig,
     DayTimeline,
-    TimelineItem
+    TimelineItem,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+class TravelChatToolInput(BaseModel):
+    messages: List[Dict[str, Any]]
+    temperature: float = 0.7
+    max_tokens: int = 2000
+    response_format: Optional[Dict[str, Any]] = None
+
+
+class TextToolOutput(BaseModel):
+    text: str = ""
+
+
+class CityInfoToolInput(BaseModel):
+    city_name: str
+
+
+class OptionalDictToolOutput(BaseModel):
+    data: Optional[Dict[str, Any]] = None
+
+
+class WeatherForecastToolInput(BaseModel):
+    city_name: str
+    start_date: date
+    end_date: date
+
+
+class AttractionSearchToolInput(BaseModel):
+    city: str
+    mode: str = UnifiedMode.STANDARD.value
+    user_preferences: Optional[List[str]] = None
+    limit: int = 15
+
+
+class ListDictToolOutput(BaseModel):
+    items: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class RealTimeWeatherToolInput(BaseModel):
+    city: str
+    adcode: Optional[str] = None
+
+
+class ScenicRouteToolInput(BaseModel):
+    city: str
+    attractions: List[Dict[str, Any]]
 
 
 class TravelService:
@@ -29,6 +105,162 @@ class TravelService:
         self.deepseek_client = deepseek_client or DeepSeekClient()
         self.weather_client = AMapWeatherClient()
         self.amap_service = AMapService()  # 高德地图服务
+        self.ticketing_service = TicketingService()
+        self.itinerary_generator = ItineraryGenerator()
+        self.itinerary_scorer = ItineraryScorer()
+        self.replan_service = ReplanService()
+        self.cross_domain_linkage_service = CrossDomainLinkageService()
+        self.gier_pipeline = GIERPipeline.for_scene(scene="travel_final_plan", deepseek_client=self.deepseek_client)
+        self.tool_registry = self._build_tool_registry()
+        self.tool_executor = ToolExecutor(self.tool_registry, logger=logger)
+
+    def _build_tool_registry(self) -> ToolRegistry:
+        registry = ToolRegistry()
+        registry.register(
+            ToolDefinition(
+                name="travel.chat_completion",
+                input_model=TravelChatToolInput,
+                output_model=TextToolOutput,
+                handler=self._run_chat_completion,
+                timeout_seconds=180.0,
+                max_retries=2,
+                fallback_handler=self._fallback_chat_completion,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="travel.city_info",
+                input_model=CityInfoToolInput,
+                output_model=OptionalDictToolOutput,
+                handler=self._run_city_info,
+                timeout_seconds=60.0,
+                max_retries=1,
+                fallback_handler=self._fallback_optional_dict,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="travel.weather_forecast",
+                input_model=WeatherForecastToolInput,
+                output_model=OptionalDictToolOutput,
+                handler=self._run_weather_forecast,
+                timeout_seconds=60.0,
+                max_retries=1,
+                fallback_handler=self._fallback_weather_forecast,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="travel.real_time_weather",
+                input_model=RealTimeWeatherToolInput,
+                output_model=OptionalDictToolOutput,
+                handler=self._run_real_time_weather,
+                timeout_seconds=60.0,
+                max_retries=1,
+                fallback_handler=self._fallback_optional_dict,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="travel.attraction_search",
+                input_model=AttractionSearchToolInput,
+                output_model=ListDictToolOutput,
+                handler=self._run_attraction_search,
+                timeout_seconds=90.0,
+                max_retries=1,
+                fallback_handler=self._fallback_list_output,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="travel.scenic_route",
+                input_model=ScenicRouteToolInput,
+                output_model=OptionalDictToolOutput,
+                handler=self._run_scenic_route,
+                timeout_seconds=90.0,
+                max_retries=1,
+                fallback_handler=self._fallback_optional_dict,
+            )
+        )
+        return registry
+
+    async def _run_chat_completion(self, tool_input: TravelChatToolInput) -> Dict[str, str]:
+        text = await self.deepseek_client.chat_completion(
+            messages=tool_input.messages,
+            temperature=tool_input.temperature,
+            max_tokens=tool_input.max_tokens,
+            response_format=tool_input.response_format,
+        )
+        return {"text": text}
+
+    async def _fallback_chat_completion(
+        self,
+        error: Exception,
+        tool_input: TravelChatToolInput,
+    ) -> Dict[str, str]:
+        logger.warning("Using travel chat fallback due to error: %s", error)
+        return {"text": ""}
+
+    async def _run_city_info(self, tool_input: CityInfoToolInput) -> Dict[str, Any]:
+        return {"data": await self.amap_service.get_city_info(tool_input.city_name)}
+
+    async def _run_weather_forecast(self, tool_input: WeatherForecastToolInput) -> Dict[str, Any]:
+        data = await self.weather_client.get_weather_forecast(
+            tool_input.city_name,
+            tool_input.start_date,
+            tool_input.end_date,
+        )
+        return {"data": data}
+
+    async def _fallback_weather_forecast(
+        self,
+        error: Exception,
+        tool_input: WeatherForecastToolInput,
+    ) -> Dict[str, Any]:
+        logger.warning("Using weather fallback due to error: %s", error)
+        return {
+            "data": self.weather_client._get_mock_weather(
+                tool_input.city_name,
+                tool_input.start_date,
+                tool_input.end_date,
+            )
+        }
+
+    async def _run_real_time_weather(self, tool_input: RealTimeWeatherToolInput) -> Dict[str, Any]:
+        data = await self.amap_service.get_weather(tool_input.city, adcode=tool_input.adcode)
+        return {"data": data}
+
+    async def _run_attraction_search(self, tool_input: AttractionSearchToolInput) -> Dict[str, Any]:
+        items = await self.amap_service.search_attractions(
+            city=tool_input.city,
+            mode=tool_input.mode,
+            user_preferences=tool_input.user_preferences,
+            limit=tool_input.limit,
+        )
+        return {"items": items}
+
+    async def _run_scenic_route(self, tool_input: ScenicRouteToolInput) -> Dict[str, Any]:
+        data = await self.amap_service.plan_scenic_route(
+            city=tool_input.city,
+            attractions=tool_input.attractions,
+        )
+        return {"data": data}
+
+    async def _fallback_optional_dict(
+        self,
+        error: Exception,
+        tool_input: BaseModel,
+    ) -> Dict[str, Any]:
+        logger.warning("Using empty dict fallback due to error: %s", error)
+        return {"data": None}
+
+    async def _fallback_list_output(
+        self,
+        error: Exception,
+        tool_input: BaseModel,
+    ) -> Dict[str, Any]:
+        logger.warning("Using empty list fallback due to error: %s", error)
+        return {"items": []}
 
     async def generate_plan(
         self,
@@ -41,8 +273,11 @@ class TravelService:
         preferences: Optional[List[str]] = None,
         learning_mode: bool = False,
         plan_type: str = "auto",
-        attraction_mode: str = "balanced",  # 新增景点推荐模式
+        mode: str = UnifiedMode.STANDARD.value,
         user_context_snippet: Optional[str] = None,  # 用户个性化上下文
+        user_context: Optional[Dict[str, Any]] = None,
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]] = None,
+        constraint_set: Optional[Dict[str, Any]] = None,
     ) -> Dict:
         """
         生成旅游规划
@@ -61,6 +296,7 @@ class TravelService:
         """
         # 合并输入
         user_input = voice_input or text_input or ""
+        normalized_mode = normalize_mode(mode)
 
         # 如果没有明确的目的地，从输入中提取
         if not destination and user_input:
@@ -89,15 +325,34 @@ class TravelService:
             end_date = start_date + timedelta(days=days - 1)
         
         print(f"📅 规划日期: {start_date} 至 {end_date} (共{days}天)")
+        constraint_set_obj = TravelConstraintBuilder.build(
+            voice_input=voice_input,
+            text_input=text_input,
+            destination=destination,
+            start_date=start_date,
+            end_date=end_date,
+            days=days,
+            preferences=preferences,
+            structured_constraints=constraint_set,
+            user_context=user_context,
+        )
 
         # Step 1: 并行获取城市信息和天气预报（Phase 1.1）
         city_info = None
         real_time_weather = None
         weather_forecast = None
         try:
-            city_info_task = self.amap_service.get_city_info(destination)
-            forecast_task = self.weather_client.get_weather_forecast(
-                destination, start_date, end_date
+            city_info_task = self.tool_executor.execute(
+                "travel.city_info",
+                {"city_name": destination},
+            )
+            forecast_task = self.tool_executor.execute(
+                "travel.weather_forecast",
+                {
+                    "city_name": destination,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                },
             )
             city_info, weather_forecast = await asyncio.gather(
                 city_info_task, forecast_task, return_exceptions=True
@@ -106,16 +361,25 @@ class TravelService:
             if isinstance(city_info, Exception):
                 print(f"获取城市信息失败: {city_info}")
                 city_info = None
+            else:
+                city_info = city_info.data
             if isinstance(weather_forecast, Exception):
                 print(f"天气查询失败: {weather_forecast}")
                 weather_forecast = None
+            else:
+                weather_forecast = weather_forecast.data
         except Exception as e:
             print(f"获取城市信息和天气预报失败: {e}")
         
         # 利用已获取的 adcode 获取实时天气（Phase 2.2: 避免重复调用 get_city_info）
         try:
             adcode = city_info["adcode"] if city_info else None
-            weather_data = await self.amap_service.get_weather(destination, adcode=adcode)
+            weather_data = (
+                await self.tool_executor.execute(
+                    "travel.real_time_weather",
+                    {"city": destination, "adcode": adcode},
+                )
+            ).data
             if weather_data:
                 real_time_weather = RealTimeWeather(**weather_data)
         except Exception as e:
@@ -125,12 +389,17 @@ class TravelService:
         attractions_raw = []
         try:
             # 使用高德地图服务搜索景点（支持模式选择）
-            attractions_raw = await self.amap_service.search_attractions(
-                city=destination,
-                attraction_mode=attraction_mode,
-                user_preferences=preferences,
-                limit=15
-            )
+            attractions_raw = (
+                await self.tool_executor.execute(
+                    "travel.attraction_search",
+                    {
+                        "city": destination,
+                        "mode": normalized_mode.value,
+                        "user_preferences": preferences,
+                        "limit": 15,
+                    },
+                )
+            ).items
             print(f"📍 高德API搜索到 {len(attractions_raw)} 个景点:")
             for i, attr in enumerate(attractions_raw[:5], 1):  # 只打印前5个
                 print(f"  {i}. {attr.get('name', '未知')} - {attr.get('address', '')}")
@@ -138,83 +407,61 @@ class TravelService:
             print(f"高德地图搜索景点失败: {e}")
             # 返回空列表，由后续流程处理
             attractions_raw = []
+        attractions_raw = self.ticketing_service.enrich_pois(attractions_raw)
 
-        # Step 4: 根据天气和用户选择生成行程方案
+        # Step 4: 候选 POI -> 日程草案 -> 评分排序
         rain_probability = weather_forecast["overall_rain_probability"] if weather_forecast else 20
-        
-        # 判断生成方案类型
-        should_generate_dual = False
-        if plan_type == "both":
-            should_generate_dual = True
-        elif plan_type == "auto" and 40 <= rain_probability <= 60:
-            should_generate_dual = True
-        
-        sunny_plan = None
-        rainy_plan = None
-        itinerary = None
-        current_plan_type = "sunny"
-        
-        try:
-            if should_generate_dual:
-                # Phase 1.2: 并行生成双方案
-                sunny_plan, rainy_plan = await asyncio.gather(
-                    self._generate_itinerary(
-                        destination=destination,
-                        start_date=start_date,
-                        end_date=end_date,
-                        preferences=preferences,
-                        user_input=user_input,
-                        attractions=attractions_raw,
-                        weather_type="sunny",
-                        weather_forecast=weather_forecast,
-                        user_context_snippet=user_context_snippet,
-                    ),
-                    self._generate_itinerary(
-                        destination=destination,
-                        start_date=start_date,
-                        end_date=end_date,
-                        preferences=preferences,
-                        user_input=user_input,
-                        attractions=attractions_raw,
-                        weather_type="rainy",
-                        weather_forecast=weather_forecast,
-                        user_context_snippet=user_context_snippet,
-                    )
-                )
-                # 默认展示晴天方案
-                itinerary = sunny_plan
-                current_plan_type = "sunny"
-            elif plan_type == "rainy" or (plan_type == "auto" and rain_probability > 60):
-                # 仅生成雨天方案
-                itinerary = await self._generate_itinerary(
-                    destination=destination,
-                    start_date=start_date,
-                    end_date=end_date,
-                    preferences=preferences,
-                    user_input=user_input,
-                    attractions=attractions_raw,
-                    weather_type="rainy",
-                    weather_forecast=weather_forecast,
-                    user_context_snippet=user_context_snippet,
-                )
-                current_plan_type = "rainy"
-            else:
-                # 仅生成晴天方案
-                itinerary = await self._generate_itinerary(
-                    destination=destination,
-                    start_date=start_date,
-                    end_date=end_date,
-                    preferences=preferences,
-                    user_input=user_input,
-                    attractions=attractions_raw,
-                    weather_type="sunny",
-                    weather_forecast=weather_forecast,
-                    user_context_snippet=user_context_snippet,
-                )
-                current_plan_type = "sunny"
-        except Exception as e:
-            print(f"DeepSeek 规划失败: {e}")
-            itinerary = self._mock_itinerary(destination, start_date, end_date)
+        should_generate_dual = plan_type == "both" or (plan_type == "auto" and rain_probability >= 40)
+        mode_policy = ModePolicyService.get_policy(mode=normalized_mode, domain="travel")
+        weather_context = WeatherContextService.build(
+            weather_forecast=weather_forecast,
+            real_time_weather=real_time_weather.model_dump(mode="json") if real_time_weather else None,
+        )
+
+        poi_pool = self.itinerary_generator.build_poi_pool(
+            attractions_raw=attractions_raw,
+            constraint_set=constraint_set_obj,
+        )
+        candidate_plans = self.itinerary_generator.generate_candidates(
+            destination=destination,
+            start_date=start_date,
+            end_date=end_date,
+            constraint_set=constraint_set_obj,
+            poi_pool=poi_pool,
+            weather_forecast=weather_forecast,
+            include_weather_alternate=True,
+            weather_context=weather_context,
+            mode=normalized_mode.value,
+        )
+        ranked_candidates = self.itinerary_scorer.score_candidates(
+            candidates=candidate_plans,
+            constraint_set=constraint_set_obj,
+            weather_forecast=weather_forecast,
+            weather_context=weather_context,
+            mode=normalized_mode.value,
+        )
+        best_entry = self._pick_best_candidate(
+            ranked_candidates=ranked_candidates,
+            plan_type=plan_type,
+            rain_probability=rain_probability,
+        )
+        secondary_entry = self._pick_secondary_candidate(
+            ranked_candidates=ranked_candidates,
+            best_entry=best_entry,
+        )
+        alternate_entry = self._pick_alternate_weather_candidate(
+            ranked_candidates=ranked_candidates,
+            best_entry=best_entry,
+        )
+
+        best_candidate = best_entry["candidate"] if best_entry else None
+        secondary_candidate = secondary_entry["candidate"] if secondary_entry else None
+        alternate_candidate = alternate_entry["candidate"] if alternate_entry else None
+
+        itinerary = best_candidate.itinerary if best_candidate else self._mock_itinerary(destination, start_date, end_date)
+        current_plan_type = best_candidate.weather_mode if best_candidate else "sunny"
+        sunny_plan = self._extract_weather_variant_plan(candidate_plans, "sunny")
+        rainy_plan = self._extract_weather_variant_plan(candidate_plans, "rainy")
 
         # Step 5: 提取景点信息并规划路线
         attractions_list = []
@@ -226,23 +473,30 @@ class TravelService:
                 itinerary, 
                 attractions_raw
             )
+            self.ticketing_service.apply_to_itinerary(itinerary, attractions_raw)
+            self.ticketing_service.apply_to_attractions(attractions_list, attractions_raw)
             
             # 规划景点游览路线（只有当有多个景点时才规划）
             if len(attractions_list) >= 2:
-                route_data = await self.amap_service.plan_scenic_route(
-                    city=destination,
-                    attractions=[
+                route_data = (
+                    await self.tool_executor.execute(
+                        "travel.scenic_route",
                         {
-                            "name": attr.name,
-                            "location": {
-                                "longitude": attr.location.longitude,
-                                "latitude": attr.location.latitude
-                            }
-                        }
-                        for attr in attractions_list
-                        if attr.location.longitude != 0 and attr.location.latitude != 0  # 过滤无效坐标
-                    ]
-                )
+                            "city": destination,
+                            "attractions": [
+                                {
+                                    "name": attr.name,
+                                    "location": {
+                                        "longitude": attr.location.longitude,
+                                        "latitude": attr.location.latitude,
+                                    },
+                                }
+                                for attr in attractions_list
+                                if attr.location.longitude != 0 and attr.location.latitude != 0
+                            ],
+                        },
+                    )
+                ).data
                 
                 if route_data:
                     route_info = RouteInfo(**route_data)
@@ -289,40 +543,179 @@ class TravelService:
             print(f"生成时间轴失败: {e}")
             import traceback
             traceback.print_exc()
+
+        # Step 7.5: 跨域联动，补住宿区与餐厅插点
+        linkage_result = await self.cross_domain_linkage_service.build(
+            destination=destination,
+            itinerary=itinerary,
+            constraint_set=constraint_set_obj,
+            user_context=user_context,
+            weather_context=weather_context,
+        )
+        if itinerary:
+            try:
+                timeline = self._generate_timeline(itinerary, attractions_list)
+            except Exception:
+                pass
         
         # Step 8: 生成天气摘要
         weather_summary = weather_forecast["recommendation"] if weather_forecast else f"{destination}周末天气：晴转多云，气温15-25℃，适合出游"
+        best_plan_summary = self._serialize_candidate_entry(best_entry, status="selected")
+        secondary_plan_summary = self._serialize_candidate_entry(secondary_entry, status="runner_up")
+        rejected_plan_summaries = [
+            self._serialize_candidate_entry(item, status="rejected")
+            for item in ranked_candidates.get("rejected", [])
+        ]
+        primary_plan_payload = [day.model_dump() for day in itinerary]
+        alternate_weather_payload = (
+            [day.model_dump() for day in alternate_candidate.itinerary]
+            if alternate_candidate
+            else None
+        )
+        replan_result = self.replan_service.build_weather_replan(
+            primary_plan=primary_plan_payload,
+            alternate_weather_plan=alternate_weather_payload,
+            weather_forecast=weather_forecast,
+            real_time_weather=real_time_weather.model_dump() if real_time_weather else None,
+        )
 
         # Step 9: 生成学习模式洞察（如果启用）
-        learning_insights = None
+        learning_details = None
         if learning_mode:
-            learning_insights = await self._generate_learning_insights(
+            learning_details = await self._generate_learning_insights(
                 user_input=user_input,
                 destination=destination,
                 preferences=preferences,
                 itinerary=itinerary,
             )
 
+        validation_result = PlanningValidator.validate_travel_plan(
+            itinerary=itinerary,
+            weather_forecast=weather_forecast,
+            route=route_info,
+            current_plan_type=current_plan_type,
+            constraint_set=constraint_set_obj.model_dump(mode="json"),
+            daily_estimated_costs=best_candidate.daily_estimated_costs if best_candidate else [],
+            route_distance_hint_km=best_candidate.route_distance_hint_km if best_candidate else 0,
+        )
+        travel_generation = await self.gier_pipeline.run(
+            domain="travel",
+            scene="travel_final_plan",
+            instruction="修订最终旅行方案摘要，使其更诚实、更有用，并主动暴露需确认点与切换条件。",
+            seed_text=self._build_travel_display_summary(
+                destination=destination,
+                best_candidate=best_candidate,
+                weather_summary=weather_summary,
+                validation_result=validation_result,
+                current_plan_type=current_plan_type,
+            ),
+            structured_context={
+                "headline": f"{destination}{'雨天' if current_plan_type == 'rainy' else ''}周末游",
+                "summary": weather_summary,
+                "best_plan": best_plan_summary,
+                "secondary_plan": secondary_plan_summary,
+                "failed_checks": validation_result.get("failed_checks", []),
+                "weather_switch_conditions": replan_result.get("switch_conditions", []),
+                "constraint_set": constraint_set_obj.model_dump(mode="json"),
+                "weather_context": weather_context.model_dump(mode="json"),
+                "cross_domain_linkage": linkage_result,
+                "needs_confirmation_items": [
+                    "关键景点开放时间和预约要求",
+                    "实时天气是否达到切换阈值",
+                ],
+            },
+        )
+        weather_summary = travel_generation.final_text
+
+        reasoning = self._build_reasoning_payload(
+            mode=normalized_mode,
+            learning_mode=learning_mode,
+            summary=weather_summary,
+            learning_details=learning_details,
+            destination=destination,
+            preferences=preferences,
+            itinerary=itinerary,
+            route_info=route_info,
+            user_context=user_context,
+            weather_forecast=weather_forecast,
+            current_plan_type=current_plan_type,
+            validation_result=validation_result,
+            constraint_set=constraint_set_obj,
+            best_plan=best_plan_summary,
+            secondary_plan=secondary_plan_summary,
+            generation_trace=travel_generation.model_dump(mode="json"),
+        )
+        planning = self._build_planning_payload(
+            mode=normalized_mode,
+            title=f"{destination}{'雨天' if current_plan_type == 'rainy' else ''}周末游",
+            destination=destination,
+            itinerary=itinerary,
+            attractions=attractions_list,
+            timeline=timeline or [],
+            weather_summary=weather_summary,
+            weather_forecast=weather_forecast,
+            map_config=map_config,
+            route=route_info,
+            real_time_weather=real_time_weather,
+            current_plan_type=current_plan_type,
+            has_dual_plan=should_generate_dual,
+            sunny_plan=sunny_plan,
+            rainy_plan=rainy_plan,
+            validation_result=validation_result,
+            source_evidence=source_evidence,
+            user_context=user_context,
+            constraint_set=constraint_set_obj,
+            best_plan=best_plan_summary,
+            secondary_plan=secondary_plan_summary,
+            rejected_plans=rejected_plan_summaries,
+            replan_result=replan_result,
+            generation_trace=travel_generation.model_dump(mode="json"),
+        )
+        learning_insights = self._to_legacy_learning_insights(reasoning) if learning_mode else None
+
         result = {
+            "protocol_version": "v1",
+            "mode": normalized_mode.value,
+            "planning": planning,
+            "reasoning": reasoning,
             "title": f"{destination}{'雨天' if current_plan_type == 'rainy' else ''}周末游",
             "destination": destination,
             "itinerary": itinerary,
             "itinerary_json": json.dumps([day.model_dump() for day in itinerary], ensure_ascii=False),
             "weather_summary": weather_summary,
-            "weather_json": json.dumps({"summary": weather_summary}, ensure_ascii=False),
+            "weather_json": json.dumps(
+                {
+                    "summary": weather_summary,
+                    "forecast": weather_forecast,
+                    "replan": replan_result,
+                },
+                ensure_ascii=False,
+            ),
             "route_summary": (
                 f"总行程约{route_info.total_distance / 1000:.1f}公里，预计{route_info.total_duration / 3600:.1f}小时"
                 if route_info and route_info.total_distance > 0
                 else f"从当前位置到{destination}，预计行程2小时"
             ),
             "route_json": json.dumps(route_info.model_dump() if route_info else {"summary": "预计2小时"}, ensure_ascii=False),
-            "cost_estimate": "预计花费：500-800元/人",
+            "cost_estimate": self._format_cost_estimate(best_candidate, constraint_set_obj),
             "tips": [
                 "建议提前预订景点门票",
                 "携带防晒用品" if current_plan_type == "sunny" else "准备雨具和雨衣",
                 "注意交通高峰期"
             ],
-            "tickets_json": json.dumps({"links": []}, ensure_ascii=False),
+            "tickets_json": json.dumps(
+                {
+                    "resources": [
+                        {
+                            "name": item.get("name"),
+                            "ticketing": item.get("ticketing"),
+                        }
+                        for item in attractions_raw
+                        if item.get("ticketing")
+                    ]
+                },
+                ensure_ascii=False,
+            ),
             
             # 天气相关
             "weather_forecast": weather_forecast,
@@ -337,6 +730,21 @@ class TravelService:
             
             # 新增时间轴
             "timeline": timeline,
+            "is_learning_mode": learning_mode,
+            "constraint_set": constraint_set_obj.model_dump(mode="json"),
+            "best_plan": best_plan_summary,
+            "secondary_plan": secondary_plan_summary,
+            "rejected_plans": rejected_plan_summaries,
+            "primary_plan": itinerary,
+            "alternate_weather_plan": alternate_candidate.itinerary if alternate_candidate else None,
+            "switch_conditions": replan_result["switch_conditions"],
+            "weather_impacted_items": replan_result["weather_impacted_items"],
+            "generation_pipeline": travel_generation.model_dump(mode="json"),
+            "recommended_area_to_stay": linkage_result.get("recommended_area_to_stay"),
+            "meal_spot_insertions": linkage_result.get("meal_spot_insertions", []),
+            "travel_dining_balance_notes": linkage_result.get("travel_dining_balance_notes", []),
+            "mode_policy": mode_policy,
+            "weather_context": weather_context.model_dump(mode="json"),
         }
         
         if should_generate_dual:
@@ -345,9 +753,122 @@ class TravelService:
         
         if learning_insights:
             result["learning_insights"] = learning_insights
-            result["is_learning_mode"] = True
         
         return result
+
+    def _pick_best_candidate(
+        self,
+        *,
+        ranked_candidates: Dict[str, Any],
+        plan_type: str,
+        rain_probability: int,
+    ) -> Optional[Dict[str, Any]]:
+        ranked = ranked_candidates.get("all", [])
+        if not ranked:
+            return None
+        if plan_type == "rainy" or (plan_type == "auto" and rain_probability > 60):
+            preferred = [item for item in ranked if item["candidate"].weather_mode == "rainy"]
+            if preferred:
+                return preferred[0]
+        if plan_type == "sunny":
+            preferred = [item for item in ranked if item["candidate"].weather_mode == "sunny"]
+            if preferred:
+                return preferred[0]
+        return ranked[0]
+
+    def _pick_secondary_candidate(
+        self,
+        *,
+        ranked_candidates: Dict[str, Any],
+        best_entry: Optional[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        best_id = (best_entry or {}).get("candidate").candidate_id if best_entry else None
+        for item in ranked_candidates.get("accepted", []):
+            if item["candidate"].candidate_id != best_id:
+                return item
+        return None
+
+    def _pick_alternate_weather_candidate(
+        self,
+        *,
+        ranked_candidates: Dict[str, Any],
+        best_entry: Optional[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        if not best_entry:
+            return None
+        current_weather_mode = best_entry["candidate"].weather_mode
+        for item in ranked_candidates.get("all", []):
+            if item["candidate"].weather_mode != current_weather_mode:
+                return item
+        return None
+
+    @staticmethod
+    def _extract_weather_variant_plan(
+        candidates: List[TravelPlanCandidate],
+        weather_mode: str,
+    ) -> Optional[List[DayItinerary]]:
+        for candidate in candidates:
+            if candidate.weather_mode == weather_mode:
+                return candidate.itinerary
+        return None
+
+    @staticmethod
+    def _serialize_candidate_entry(
+        entry: Optional[Dict[str, Any]],
+        *,
+        status: str,
+    ) -> Optional[Dict[str, Any]]:
+        if not entry:
+            return None
+        candidate = entry["candidate"]
+        return {
+            "candidate_id": candidate.candidate_id,
+            "label": candidate.label,
+            "strategy": candidate.strategy,
+            "weather_mode": candidate.weather_mode,
+            "total_score": entry["total_score"],
+            "status": status,
+            "dimension_scores": entry["dimension_scores"],
+            "reasons": entry["reasons"],
+            "itinerary": [day.model_dump() for day in candidate.itinerary],
+            "total_estimated_cost": candidate.total_estimated_cost,
+            "route_distance_hint_km": candidate.route_distance_hint_km,
+        }
+
+    @staticmethod
+    def _format_cost_estimate(
+        best_candidate: Optional[TravelPlanCandidate],
+        constraint_set: ConstraintSet,
+    ) -> str:
+        if not best_candidate:
+            return "预计花费待确认"
+        if constraint_set.hard.daily_budget_limit is not None:
+            return (
+                f"预计日均花费 {sum(best_candidate.daily_estimated_costs) / max(len(best_candidate.daily_estimated_costs), 1):.0f} 元，"
+                f"预算上限 {constraint_set.hard.daily_budget_limit:.0f} 元/天"
+            )
+        return f"预计总花费 {best_candidate.total_estimated_cost:.0f} 元"
+
+    @staticmethod
+    def _build_travel_display_summary(
+        *,
+        destination: str,
+        best_candidate: Optional[TravelPlanCandidate],
+        weather_summary: str,
+        validation_result: Dict[str, Any],
+        current_plan_type: str,
+    ) -> str:
+        parts = [
+            f"{destination}当前优先展示{('雨天' if current_plan_type == 'rainy' else '常规')}方案。",
+            weather_summary,
+        ]
+        if best_candidate:
+            parts.append(
+                f"候选中最终采用的是{best_candidate.label}，预估总花费约 {best_candidate.total_estimated_cost:.0f} 元。"
+            )
+        if validation_result.get("failed_checks"):
+            parts.append(f"当前仍需注意：{'、'.join(validation_result['failed_checks'])}。")
+        return "".join(parts)
 
     def _extract_days_from_input(self, user_input: str) -> int:
         """
@@ -411,8 +932,15 @@ class TravelService:
             }
         ]
         try:
-            result = await self.deepseek_client.chat_completion(messages, temperature=0.3, max_tokens=50)
-            return result.strip()
+            result = await self.tool_executor.execute(
+                "travel.chat_completion",
+                {
+                    "messages": messages,
+                    "temperature": 0.3,
+                    "max_tokens": 50,
+                },
+            )
+            return result.text.strip() or "苏州"
         except Exception:
             return "苏州"  # 默认值
 
@@ -493,7 +1021,16 @@ class TravelService:
 """
 
         messages = [{"role": "user", "content": prompt}]
-        response = await self.deepseek_client.chat_completion(messages, temperature=0.7, max_tokens=2000)
+        response = (
+            await self.tool_executor.execute(
+                "travel.chat_completion",
+                {
+                    "messages": messages,
+                    "temperature": 0.7,
+                    "max_tokens": 2000,
+                },
+            )
+        ).text
 
         # 解析 JSON（增强异常处理）
         import re
@@ -840,11 +1377,16 @@ class TravelService:
         messages = [{"role": "user", "content": prompt}]
         
         try:
-            response = await self.deepseek_client.chat_completion(
-                messages, 
-                temperature=0.7, 
-                max_tokens=200  # 限制长度，控制成本
-            )
+            response = (
+                await self.tool_executor.execute(
+                    "travel.chat_completion",
+                    {
+                        "messages": messages,
+                        "temperature": 0.7,
+                        "max_tokens": 200,
+                    },
+                )
+            ).text
             
             # 解析AI返回的步骤（按行分割）
             steps = [line.strip() for line in response.strip().split('\n') if line.strip()]
@@ -902,11 +1444,16 @@ class TravelService:
         messages = [{"role": "user", "content": prompt}]
         
         try:
-            response = await self.deepseek_client.chat_completion(
-                messages, 
-                temperature=0.5, 
-                max_tokens=100
-            )
+            response = (
+                await self.tool_executor.execute(
+                    "travel.chat_completion",
+                    {
+                        "messages": messages,
+                        "temperature": 0.5,
+                        "max_tokens": 100,
+                    },
+                )
+            ).text
             
             # 解析AI返回（格式：因素名|说明）
             factors = {}
@@ -977,11 +1524,16 @@ class TravelService:
         messages = [{"role": "user", "content": prompt}]
         
         try:
-            response = await self.deepseek_client.chat_completion(
-                messages, 
-                temperature=0.7, 
-                max_tokens=120
-            )
+            response = (
+                await self.tool_executor.execute(
+                    "travel.chat_completion",
+                    {
+                        "messages": messages,
+                        "temperature": 0.7,
+                        "max_tokens": 120,
+                    },
+                )
+            ).text
             
             # 解析AI返回的建议（按行分割）
             alternatives = [
@@ -1016,6 +1568,538 @@ class TravelService:
         alternatives.append(f"出发前确认{destination}景点开放情况")
         
         return alternatives[:3]
+
+    def _build_reasoning_payload(
+        self,
+        *,
+        mode: UnifiedMode,
+        learning_mode: bool,
+        summary: str,
+        learning_details: Optional[Dict[str, Any]],
+        destination: str,
+        preferences: Optional[List[str]],
+        itinerary: List[DayItinerary],
+        route_info: Optional[RouteInfo],
+        user_context: Optional[Dict[str, Any]],
+        weather_forecast: Optional[Dict[str, Any]],
+        current_plan_type: str,
+        validation_result: Dict[str, Any],
+        constraint_set: ConstraintSet,
+        best_plan: Optional[Dict[str, Any]],
+        secondary_plan: Optional[Dict[str, Any]],
+        generation_trace: Dict[str, Any],
+    ) -> ReasoningPayload:
+        layers = self._build_learning_layers(
+            mode=mode,
+            destination=destination,
+            preferences=preferences,
+            itinerary=itinerary,
+            route_info=route_info,
+            user_context=user_context,
+            weather_forecast=weather_forecast,
+            current_plan_type=current_plan_type,
+            validation_result=validation_result,
+            constraint_set=constraint_set,
+            best_plan=best_plan,
+            secondary_plan=secondary_plan,
+            generation_trace=generation_trace,
+        )
+        if learning_details:
+            factors = [
+                ReasoningFactor(key=key, detail=value)
+                for key, value in learning_details.get("key_factors", {}).items()
+            ]
+            return ReasoningPayload(
+                mode=mode,
+                granularity="detailed" if learning_mode else "compact",
+                summary=summary,
+                decision_tags=learning_details.get("decision_tags", []),
+                key_factors=factors,
+                steps=learning_details.get("reasoning_steps", []),
+                alternatives=learning_details.get("alternatives", []),
+                layers=layers,
+            )
+
+        compact_factors = [
+            ReasoningFactor(key="destination", detail=destination),
+            ReasoningFactor(
+                key="trip_days",
+                detail=str(len(itinerary)),
+            ),
+            ReasoningFactor(
+                key="constraint_set",
+                detail=f"硬约束 {len(constraint_set.hard.must_visit_pois)} 项必去点，节奏偏好 {constraint_set.soft.pace_preference or '默认'}",
+            ),
+        ]
+        if preferences:
+            compact_factors.append(
+                ReasoningFactor(key="preferences", detail="、".join(preferences[:3]))
+            )
+        if route_info and route_info.total_distance:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="route_distance",
+                    detail=f"{route_info.total_distance / 1000:.1f} 公里",
+                )
+            )
+        if best_plan:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="best_candidate",
+                    detail=f"{best_plan.get('label')}，总分 {best_plan.get('total_score')}",
+                )
+            )
+        if secondary_plan:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="runner_up",
+                    detail=f"{secondary_plan.get('label')}，总分 {secondary_plan.get('total_score')}",
+                )
+            )
+
+        return ReasoningPayload(
+            mode=mode,
+            granularity="compact",
+            summary=summary,
+            decision_tags=[mode.value],
+            key_factors=compact_factors,
+            steps=[summary] if summary else [],
+            alternatives=[],
+            layers=layers,
+        )
+
+    def _build_planning_payload(
+        self,
+        *,
+        mode: UnifiedMode,
+        title: str,
+        destination: str,
+        itinerary: List[DayItinerary],
+        attractions: List[Attraction],
+        timeline: List[DayTimeline],
+        weather_summary: Optional[str],
+        weather_forecast: Optional[Dict[str, Any]],
+        map_config: Optional[MapConfig],
+        route: Optional[RouteInfo],
+        real_time_weather: Optional[RealTimeWeather],
+        current_plan_type: str,
+        has_dual_plan: bool,
+        sunny_plan: Optional[List[DayItinerary]],
+        rainy_plan: Optional[List[DayItinerary]],
+        validation_result: Dict[str, Any],
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]],
+        user_context: Optional[Dict[str, Any]],
+        constraint_set: ConstraintSet,
+        best_plan: Optional[Dict[str, Any]],
+        secondary_plan: Optional[Dict[str, Any]],
+        rejected_plans: List[Dict[str, Any]],
+        replan_result: Dict[str, Any],
+        generation_trace: Dict[str, Any],
+    ) -> PlanningPayload:
+        sections = [
+            PlanningSection(
+                key="itinerary",
+                title="行程安排",
+                summary=weather_summary,
+                items=[
+                    PlanningItem(
+                        id=day.date,
+                        item_type="day_itinerary",
+                        title=day.day_title,
+                        summary=day.weather,
+                        payload=day.model_dump(),
+                    )
+                    for day in itinerary
+                ],
+            )
+        ]
+        if best_plan or secondary_plan or rejected_plans:
+            candidate_items = []
+            for item in [best_plan, secondary_plan, *rejected_plans]:
+                if not item:
+                    continue
+                candidate_items.append(
+                    PlanningItem(
+                        id=item.get("candidate_id"),
+                        item_type="candidate_plan",
+                        title=item.get("label", "候选方案"),
+                        summary=f"{item.get('status')} / {item.get('total_score')}",
+                        payload=item,
+                    )
+                )
+            sections.append(
+                PlanningSection(
+                    key="candidate_plans",
+                    title="候选方案排序",
+                    summary="展示最优、次优与淘汰方案及原因",
+                    items=candidate_items,
+                )
+            )
+        sections.append(
+            PlanningSection(
+                key="weather_replan",
+                title="天气切换条件",
+                summary="说明何时切换到备用天气方案",
+                items=[
+                    PlanningItem(
+                        id=item.get("trigger"),
+                        item_type="switch_condition",
+                        title=item.get("trigger", ""),
+                        summary=str(item.get("triggered")),
+                        payload=item,
+                    )
+                    for item in replan_result.get("switch_conditions", [])
+                ],
+            )
+        )
+
+        if attractions:
+            sections.append(
+                PlanningSection(
+                    key="attractions",
+                    title="景点列表",
+                    items=[
+                        PlanningItem(
+                            id=attr.id or attr.name,
+                            item_type="attraction",
+                            title=attr.name,
+                            summary=attr.address,
+                            payload=attr.model_dump(),
+                        )
+                        for attr in attractions
+                    ],
+                )
+            )
+
+        if timeline:
+            sections.append(
+                PlanningSection(
+                    key="timeline",
+                    title="时间轴",
+                    items=[
+                        PlanningItem(
+                            id=f"{day.date}-{idx}",
+                            item_type="timeline",
+                            title=day.day_title,
+                            summary=f"{len(day.items)} 个节点",
+                            payload=day.model_dump(),
+                        )
+                        for idx, day in enumerate(timeline)
+                    ],
+                )
+            )
+
+        metrics = [
+            PlanningMetric(key="days", label="天数", value=len(itinerary)),
+            PlanningMetric(key="plan_type", label="方案", value=current_plan_type),
+        ]
+        if route and route.total_distance:
+            metrics.append(
+                PlanningMetric(
+                    key="distance",
+                    label="总路程",
+                    value=round(route.total_distance / 1000, 1),
+                    unit="公里",
+                )
+            )
+
+        extras = {
+            "destination": destination,
+            "weather_forecast": weather_forecast,
+            "map_config": map_config.model_dump() if map_config else None,
+            "route": route.model_dump() if route else None,
+            "real_time_weather": real_time_weather.model_dump() if real_time_weather else None,
+            "current_plan_type": current_plan_type,
+            "has_dual_plan": has_dual_plan,
+            "sunny_plan": [day.model_dump() for day in sunny_plan] if sunny_plan else None,
+            "rainy_plan": [day.model_dump() for day in rainy_plan] if rainy_plan else None,
+            "constraint_set": constraint_set.model_dump(mode="json"),
+            "best_plan": best_plan,
+            "secondary_plan": secondary_plan,
+            "rejected_plans": rejected_plans,
+            "weather_replan": replan_result,
+            "generation_pipeline": generation_trace,
+        }
+
+        evidence = self._build_evidence_chain(
+            source_evidence=source_evidence,
+            user_context=user_context,
+            weather_forecast=weather_forecast,
+            route=route,
+            current_plan_type=current_plan_type,
+        )
+
+        return PlanningPayload(
+            domain="travel",
+            mode=mode,
+            headline=title,
+            summary=weather_summary,
+            sections=sections,
+            metrics=metrics,
+            evidence=evidence,
+            validation_checks=[
+                ValidationCheck.model_validate(item)
+                for item in validation_result.get("validation_checks", [])
+            ],
+            failed_checks=validation_result.get("failed_checks", []),
+            adjustment_actions=validation_result.get("adjustment_actions", []),
+            needs_replan=validation_result.get("needs_replan", False),
+            extras=extras,
+        )
+
+    def _build_evidence_chain(
+        self,
+        *,
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]],
+        user_context: Optional[Dict[str, Any]],
+        weather_forecast: Optional[Dict[str, Any]],
+        route: Optional[RouteInfo],
+        current_plan_type: str,
+    ) -> List[EvidenceItem]:
+        evidence: List[EvidenceItem] = []
+        for item in source_evidence or []:
+            evidence.append(item if isinstance(item, EvidenceItem) else EvidenceItem.model_validate(item))
+
+        if weather_forecast:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="weather_forecast",
+                    modality="weather",
+                    content=weather_forecast.get("recommendation", "已查询天气"),
+                    conclusion=f"当前方案 `{current_plan_type}` 的选择参考了天气查询结果",
+                    metadata={"rain_probability": weather_forecast.get("overall_rain_probability")},
+                )
+            )
+        if route:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="route_planning",
+                    modality="map",
+                    content=f"总距离 {route.total_distance} 米，总时长 {route.total_duration} 秒",
+                    conclusion="路线紧凑度结论来自路线时长与距离校验",
+                )
+            )
+        travel_history = (user_context or {}).get("travel_history") or []
+        retrieval_hits = ((user_context or {}).get("retrieval_hits") or {}).get("preference_hits", [])
+        history_hits = ((user_context or {}).get("retrieval_hits") or {}).get("history_hits", [])
+        if travel_history:
+            evidence.append(
+                EvidenceItem(
+                    source_type="user_history",
+                    source_name="travel_history",
+                    modality="profile",
+                    content=f"命中最近 {len(travel_history)} 次旅行历史",
+                    conclusion="部分景点/节奏偏好参考了历史旅行记录",
+                )
+            )
+        for hit in retrieval_hits[:3]:
+            evidence.append(
+                EvidenceItem(
+                    source_type="rag_hit",
+                    source_name="preference_retriever",
+                    modality="memory",
+                    content=hit.get("content", ""),
+                    conclusion=f"命中偏好事实，分数 {hit.get('score', 0):.3f}",
+                    metadata={"score": hit.get("score"), "collection": hit.get("collection")},
+                )
+            )
+        for hit in history_hits[:2]:
+            evidence.append(
+                EvidenceItem(
+                    source_type="rag_hit",
+                    source_name="history_retriever",
+                    modality="memory",
+                    content=hit.get("content", ""),
+                    conclusion=f"命中历史案例，分数 {hit.get('score', 0):.3f}",
+                    metadata={"score": hit.get("score"), "collection": hit.get("collection")},
+                )
+            )
+        return evidence
+
+    def _build_learning_layers(
+        self,
+        *,
+        mode: UnifiedMode,
+        destination: str,
+        preferences: Optional[List[str]],
+        itinerary: List[DayItinerary],
+        route_info: Optional[RouteInfo],
+        user_context: Optional[Dict[str, Any]],
+        weather_forecast: Optional[Dict[str, Any]],
+        current_plan_type: str,
+        validation_result: Dict[str, Any],
+        constraint_set: ConstraintSet,
+        best_plan: Optional[Dict[str, Any]],
+        secondary_plan: Optional[Dict[str, Any]],
+        generation_trace: Dict[str, Any],
+    ) -> Dict[str, ReasoningLayer]:
+        requirement_items = [
+            ReasoningFactor(key="explicit_destination", detail=destination),
+            ReasoningFactor(key="explicit_trip_days", detail=f"{len(itinerary)} 天"),
+        ]
+        if preferences:
+            requirement_items.append(
+                ReasoningFactor(key="explicit_preferences", detail="、".join(preferences[:4]))
+            )
+        requirement_items.append(
+            ReasoningFactor(
+                key="implicit_goal",
+                detail="默认兼顾可玩性、移动成本和天气适配",
+            )
+        )
+        requirement_items.append(
+            ReasoningFactor(
+                key="hard_constraints",
+                detail=(
+                    f"必去点 {len(constraint_set.hard.must_visit_pois)} 个，"
+                    f"同行人群 {','.join(constraint_set.hard.traveler_groups) or '未指定'}，"
+                    f"预算上限 {constraint_set.hard.daily_budget_limit or '未指定'}"
+                ),
+            )
+        )
+        requirement_items.append(
+            ReasoningFactor(
+                key="missing_assumption",
+                detail="若未给出更细粒度约束，则按常规周末出游节奏规划",
+            )
+        )
+
+        retrieval_items = [
+            ReasoningFactor(
+                key="external_data",
+                detail="读取城市信息、天气、景点 POI、路线规划结果",
+            )
+        ]
+        travel_history = (user_context or {}).get("travel_history") or []
+        profile = (user_context or {}).get("profile") or {}
+        daily_status = (user_context or {}).get("daily_status") or {}
+        if profile:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="user_profile",
+                    detail=f"读取用户档案与健康信息，昵称/偏好已注入规划上下文",
+                )
+            )
+        if travel_history:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="history_hit",
+                    detail=f"命中最近 {len(travel_history)} 次旅行历史",
+                )
+            )
+        if daily_status:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="daily_status",
+                    detail="已读取当天状态用于调节行程强度与节奏",
+                )
+            )
+        if not weather_forecast:
+            retrieval_items.append(
+                ReasoningFactor(key="missing_weather", detail="缺少天气预报时回退到常规天气假设")
+            )
+
+        decision_items = [
+            ReasoningFactor(
+                key="candidate_generation",
+                detail="先基于目的地生成候选景点，再据此组合单日行程",
+            ),
+            ReasoningFactor(
+                key="filter_reason",
+                detail="优先保留与偏好、天气和出行强度更匹配的活动",
+            ),
+            ReasoningFactor(
+                key="weight_explanation",
+                detail="综合权重包括天气风险、景点相关性、路线顺序和模式倾向",
+            ),
+            ReasoningFactor(
+                key="mode_influence",
+                detail=(
+                    "保守模式偏热门与稳妥，标准模式平衡热门与个性化，探索模式提升小众景点权重"
+                ),
+            ),
+        ]
+        if current_plan_type:
+            decision_items.append(
+                ReasoningFactor(key="current_plan_type", detail=f"当前展示方案：{current_plan_type}")
+            )
+        if best_plan:
+            decision_items.append(
+                ReasoningFactor(
+                    key="best_candidate",
+                    detail=f"{best_plan.get('label')} 以 {best_plan.get('total_score')} 分入选",
+                )
+            )
+        if secondary_plan:
+            decision_items.append(
+                ReasoningFactor(
+                    key="secondary_candidate",
+                    detail=f"{secondary_plan.get('label')} 作为次优保留",
+                )
+            )
+
+        validation_items = [
+            ReasoningFactor(
+                key="validation_source_count",
+                detail=f"共执行 {len(validation_result.get('validation_checks', []))} 项外部校验",
+            )
+        ]
+        for item in validation_result.get("validation_checks", []):
+            validation_items.append(
+                ReasoningFactor(
+                    key=item.get("key", "validation"),
+                    detail=f"[{item.get('status', 'unknown')}] {item.get('detail', '')}",
+                )
+            )
+        validation_items.append(
+            ReasoningFactor(
+                key="needs_replan",
+                detail="需要重规划" if validation_result.get("needs_replan") else "当前结果无需重规划",
+            )
+        )
+        if generation_trace.get("enabled"):
+            validation_items.append(
+                ReasoningFactor(
+                    key="gier_pipeline",
+                    detail=(
+                        f"GIER 已执行 {generation_trace.get('revision_rounds_used', 0)} 轮修订，"
+                        f"最终评分 {((generation_trace.get('critique') or {}).get('overall_score'))}"
+                    ),
+                )
+            )
+
+        return {
+            "requirement_analysis": ReasoningLayer(
+                title="需求分析层",
+                summary="拆解显式需求、默认目标和缺失假设",
+                items=requirement_items,
+            ),
+            "resource_retrieval": ReasoningLayer(
+                title="资源检索层",
+                summary="说明使用了哪些外部数据与历史信息",
+                items=retrieval_items,
+            ),
+            "decision_making": ReasoningLayer(
+                title="逻辑决策层",
+                summary="展示方案生成、筛选与模式影响",
+                items=decision_items,
+            ),
+            "validation": ReasoningLayer(
+                title="结果校验层",
+                summary="对天气、路线等约束进行结果检查",
+                items=validation_items,
+            ),
+        }
+
+    def _to_legacy_learning_insights(self, reasoning: ReasoningPayload) -> Dict[str, Any]:
+        return {
+            "decision_tags": reasoning.decision_tags,
+            "reasoning_steps": reasoning.steps,
+            "key_factors": {factor.key: factor.detail for factor in reasoning.key_factors},
+            "alternatives": reasoning.alternatives,
+        }
     
     def _extract_attractions_from_itinerary(
         self,

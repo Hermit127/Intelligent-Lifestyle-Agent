@@ -1,9 +1,14 @@
 """
 旅游规划相关 Schema
 """
-from datetime import datetime, date
-from typing import Optional, List, Dict
-from pydantic import BaseModel
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.constants.modes import UnifiedMode
+from app.schemas.common.planning import PlanningPayload
+from app.schemas.common.reasoning import ReasoningPayload
 
 
 # ===== 地图相关 =====
@@ -26,6 +31,10 @@ class Attraction(BaseModel):
     visit_order: Optional[int] = None  # 游览顺序
     visit_time: Optional[str] = None  # 建议游览时间
     duration: Optional[str] = None  # 建议停留时长
+    opening_hours: Optional[str] = None
+    reservation_required: Optional[bool] = None
+    reference_price: Optional[str] = None
+    external_link: Optional[str] = None
 
 
 class RoutePolyline(BaseModel):
@@ -69,7 +78,7 @@ class MapConfig(BaseModel):
     """地图配置"""
     center: Location  # 地图中心点
     zoom: int = 12  # 缩放级别
-    markers: List[Attraction] = []  # 标记点
+    markers: List[Attraction] = Field(default_factory=list)  # 标记点
     route: Optional[RouteInfo] = None  # 路线信息
     weather: Optional[RealTimeWeather] = None  # 实时天气
 
@@ -105,6 +114,10 @@ class ActivityItem(BaseModel):
     # 新增地图相关字段
     location_coords: Optional[Location] = None  # 位置坐标
     attraction_id: Optional[str] = None  # 景点ID
+    opening_hours: Optional[str] = None
+    reservation_required: Optional[bool] = None
+    reference_price: Optional[str] = None
+    external_link: Optional[str] = None
 
 
 class DayItinerary(BaseModel):
@@ -143,24 +156,56 @@ class TravelPlanRequest(BaseModel):
     days: Optional[int] = None  # 旅游天数(优先级高于日期计算)
     preferences: Optional[List[str]] = None  # 亲子游、美食、文化等
     plan_type: Optional[str] = "auto"  # auto/sunny/rainy/both
-    # 新增景点推荐模式
-    attraction_mode: Optional[str] = "balanced"  # explorer/normal/balanced
-    # explorer: 尝鲜模式（新景点、小众景点）
-    # normal: 普通模式（根据用户偏好）
-    # balanced: 平衡模式（一部分新景点一部分偏好景点）
+    mode: Optional[str] = "standard"  # conservative/standard/exploratory
+    attraction_mode: Optional[str] = None  # 兼容旧参数：explorer/normal/balanced
+    constraint_set: Optional[Dict[str, Any]] = None
 
 
 class LearningInsights(BaseModel):
     """学习模式的洞察信息"""
-    decision_tags: List[str] = []
-    reasoning_steps: List[str] = []
-    key_factors: Dict[str, str] = {}
-    alternatives: List[str] = []
+    decision_tags: List[str] = Field(default_factory=list)
+    reasoning_steps: List[str] = Field(default_factory=list)
+    key_factors: Dict[str, str] = Field(default_factory=dict)
+    alternatives: List[str] = Field(default_factory=list)
+
+
+class PlanCandidateSummary(BaseModel):
+    candidate_id: str
+    label: str
+    strategy: str
+    weather_mode: str
+    total_score: float
+    status: str
+    dimension_scores: Dict[str, float] = Field(default_factory=dict)
+    reasons: List[str] = Field(default_factory=list)
+    itinerary: List[DayItinerary] = Field(default_factory=list)
+    total_estimated_cost: Optional[float] = None
+    route_distance_hint_km: Optional[float] = None
+
+
+class WeatherSwitchCondition(BaseModel):
+    trigger: str
+    threshold: Any
+    current_value: Any = None
+    triggered: bool = False
+    reason: str
+
+
+class WeatherImpactedItem(BaseModel):
+    date: Optional[str] = None
+    time: Optional[str] = None
+    original_item: Optional[str] = None
+    replacement_item: Optional[str] = None
+    reason: Optional[str] = None
 
 
 class TravelPlanResponse(BaseModel):
     """旅游规划响应"""
+    protocol_version: str = "v1"
     success: bool
+    mode: UnifiedMode
+    planning: PlanningPayload
+    reasoning: ReasoningPayload
     plan_id: int
     title: str
     destination: str
@@ -191,6 +236,18 @@ class TravelPlanResponse(BaseModel):
     
     # 新增时间轴
     timeline: Optional[List[DayTimeline]] = None  # 时间轴数据
+    constraint_set: Optional[Dict[str, Any]] = None
+    best_plan: Optional[PlanCandidateSummary] = None
+    secondary_plan: Optional[PlanCandidateSummary] = None
+    rejected_plans: List[PlanCandidateSummary] = Field(default_factory=list)
+    primary_plan: Optional[List[DayItinerary]] = None
+    alternate_weather_plan: Optional[List[DayItinerary]] = None
+    switch_conditions: List[WeatherSwitchCondition] = Field(default_factory=list)
+    weather_impacted_items: List[WeatherImpactedItem] = Field(default_factory=list)
+    recommended_area_to_stay: Optional[Dict[str, Any]] = None
+    meal_spot_insertions: List[Dict[str, Any]] = Field(default_factory=list)
+    travel_dining_balance_notes: List[str] = Field(default_factory=list)
+    weather_context: Optional[Dict[str, Any]] = None
 
 
 # ===== 行程历史 =====

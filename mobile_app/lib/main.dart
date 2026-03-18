@@ -11,6 +11,7 @@ import 'providers/user_provider.dart';
 import 'providers/token_provider.dart';
 import 'providers/language_provider.dart';
 import 'providers/learning_mode_provider.dart';
+import 'providers/preference_mode_provider.dart';
 import 'providers/ui_settings_provider.dart';
 import 'l10n/app_localizations.dart';
 
@@ -44,6 +45,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => TokenProvider()),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
         ChangeNotifierProvider(create: (_) => LearningModeProvider()),
+        ChangeNotifierProvider(create: (_) => PreferenceModeProvider()),
         ChangeNotifierProvider(create: (_) => UiSettingsProvider()),
       ],
       child: Builder(

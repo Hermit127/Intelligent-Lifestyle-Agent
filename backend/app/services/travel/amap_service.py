@@ -8,6 +8,9 @@ import aiohttp
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional, List, Dict, Tuple
+from urllib.parse import quote
+
+from app.constants.modes import UnifiedMode, normalize_mode
 from app.core.config import settings
 
 
@@ -99,6 +102,38 @@ class AMapService:
             print(f"获取城市信息失败: {e}")
             
         return None
+
+    async def reverse_geocode(self, location: Tuple[float, float]) -> Optional[Dict]:
+        """Reverse geocode coordinates to city / adcode metadata."""
+        if not self.api_key:
+            return None
+
+        url = f"{self.base_url}/geocode/regeo"
+        params = {
+            "key": self.api_key,
+            "location": f"{location[0]},{location[1]}",
+            "extensions": "base",
+        }
+        try:
+            async with self._get_session_ctx() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
+                    data = await response.json()
+                    regeocode = data.get("regeocode") or {}
+                    address_component = regeocode.get("addressComponent") or {}
+                    city = address_component.get("city") or address_component.get("province")
+                    if isinstance(city, list):
+                        city = city[0] if city else None
+                    adcode = address_component.get("adcode")
+                    if not city and not adcode:
+                        return None
+                    return {
+                        "city_name": city,
+                        "adcode": adcode,
+                        "formatted_address": regeocode.get("formatted_address"),
+                    }
+        except Exception as exc:
+            print(f"逆地理编码失败: {exc}")
+        return None
     
     async def search_pois(
         self, 
@@ -146,6 +181,7 @@ class AMapService:
                             location = poi.get("location", "").split(",")
                             
                             if len(location) == 2:
+                                biz_ext = poi.get("biz_ext", {}) if isinstance(poi.get("biz_ext", {}), dict) else {}
                                 pois.append({
                                     "id": poi.get("id"),
                                     "name": poi.get("name"),
@@ -156,8 +192,14 @@ class AMapService:
                                         "latitude": float(location[1])
                                     },
                                     "tel": poi.get("tel", ""),
-                                    "rating": poi.get("biz_ext", {}).get("rating", ""),
-                                    "cost": poi.get("biz_ext", {}).get("cost", "")
+                                    "rating": biz_ext.get("rating", ""),
+                                    "cost": biz_ext.get("cost", ""),
+                                    "open_status": self._parse_open_status(biz_ext),
+                                    "amap_link": self._build_amap_marker_link(
+                                        poi.get("name"),
+                                        float(location[0]),
+                                        float(location[1]),
+                                    ),
                                 })
         except Exception as e:
             print(f"搜索POI失败: {e}")
@@ -167,7 +209,7 @@ class AMapService:
     async def search_attractions(
         self,
         city: str,
-        attraction_mode: str = "balanced",
+        mode: str = UnifiedMode.STANDARD.value,
         user_preferences: Optional[List[str]] = None,
         limit: int = 15
     ) -> List[Dict]:
@@ -176,20 +218,21 @@ class AMapService:
         
         Args:
             city: 城市名称
-            attraction_mode: 景点推荐模式
-                - "explorer": 尝鲜模式（新景点、小众景点）
-                - "normal": 普通模式（根据用户偏好）
-                - "balanced": 平衡模式（一部分新景点一部分偏好景点）
+            mode: 景点推荐模式
+                - "conservative": 稳妥模式（热门景点、偏好优先）
+                - "standard": 标准模式（热门与个性化混合）
+                - "exploratory": 探索模式（小众、新鲜）
             user_preferences: 用户偏好标签
             limit: 返回结果数量
             
         Returns:
             景点列表
         """
+        normalized_mode = normalize_mode(mode)
         attractions = []
-        
-        if attraction_mode == "explorer":
-            # 尝鲜模式：搜索小众景点、新景点（并行）
+
+        if normalized_mode == UnifiedMode.EXPLORATORY:
+            # 探索模式：搜索小众景点、新景点（并行）
             keywords_list = [
                 "小众景点", "网红打卡", "特色景点", 
                 "创意园区", "艺术空间", "文创园"
@@ -206,13 +249,11 @@ class AMapService:
             ])
             for pois in results:
                 attractions.extend(pois)
-                
-        elif attraction_mode == "normal":
-            # 普通模式：根据用户偏好推荐
+
+        elif normalized_mode == UnifiedMode.CONSERVATIVE:
+            # 保守模式：优先热门景点，其次偏好匹配
             if user_preferences:
-                # 将用户偏好映射到搜索关键词
                 preference_keywords = self._map_preferences_to_keywords(user_preferences)
-                
                 results = await asyncio.gather(*[
                     self.search_pois(
                         city=city,
@@ -224,31 +265,34 @@ class AMapService:
                 ])
                 for pois in results:
                     attractions.extend(pois)
-            else:
-                # 没有偏好时搜索热门景点
-                pois = await self.search_pois(
-                    city=city,
-                    keywords="景点",
-                    poi_type="风景名胜",
-                    limit=limit
-                )
-                attractions.extend(pois)
-                
-        else:  # balanced
-            # 平衡模式：一半热门，一半小众（并行）
+            popular_pois = await self.search_pois(
+                city=city,
+                keywords="必去景点",
+                poi_type="风景名胜",
+                limit=limit
+            )
+            attractions.extend(popular_pois)
+
+        else:  # standard
+            # 标准模式：热门与个性化/小众平衡（并行）
             popular_task = self.search_pois(
                 city=city,
                 keywords="必去景点",
                 poi_type="风景名胜",
-                limit=limit // 2
+                limit=max(1, limit // 2),
             )
-            niche_task = self.search_pois(
+            secondary_keyword = "小众景点"
+            if user_preferences:
+                mapped = self._map_preferences_to_keywords(user_preferences)
+                if mapped:
+                    secondary_keyword = mapped[0]
+            secondary_task = self.search_pois(
                 city=city,
-                keywords="小众景点",
+                keywords=secondary_keyword,
                 poi_type="风景名胜;旅游景点",
-                limit=limit // 2
+                limit=max(1, limit // 2),
             )
-            popular_pois, niche_pois = await asyncio.gather(popular_task, niche_task)
+            popular_pois, niche_pois = await asyncio.gather(popular_task, secondary_task)
             attractions.extend(popular_pois)
             attractions.extend(niche_pois)
         
@@ -1028,6 +1072,15 @@ class AMapService:
             "is_24h": is_24h,
             "confidence": confidence,
         }
+
+    @staticmethod
+    def _build_amap_marker_link(name: Optional[str], longitude: float, latitude: float) -> Optional[str]:
+        if not name or not longitude or not latitude:
+            return None
+        return (
+            "https://uri.amap.com/marker"
+            f"?position={longitude},{latitude}&name={quote(str(name))}&src=intelligent-lifestyle-agent"
+        )
     
     async def calculate_walking_route(
         self,

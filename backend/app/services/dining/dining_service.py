@@ -2,9 +2,62 @@
 智能餐饮服务
 """
 import json
-from typing import Optional, List, Dict
-from app.services.user.ai_client import QwenVLClient, DeepSeekClient
+import logging
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.constants.modes import UnifiedMode, normalize_mode
+from app.core.tools.base import ToolDefinition
+from app.core.tools.executor import ToolExecutor
+from app.core.tools.registry import ToolRegistry
+from app.schemas.common.planning import (
+    PlanningItem,
+    PlanningMetric,
+    PlanningNotice,
+    PlanningPayload,
+    PlanningSection,
+    ValidationCheck,
+)
+from app.schemas.common.evidence import EvidenceItem
+from app.schemas.common.reasoning import ReasoningFactor, ReasoningLayer, ReasoningPayload
+from app.services.generation.gier_pipeline import GIERPipeline
 from app.schemas.dining import DishInfo, AllergyWarning, NutritionEstimate
+from app.schemas.learning import LearningInsights
+from app.services.context.weather_context_service import WeatherContext, WeatherContextService
+from app.services.dining.explanation_service import ExplanationService
+from app.services.dining.health_profile_parser import HealthProfileParser, NutritionConstraints
+from app.services.dining.multi_objective_ranker import MultiObjectiveRanker
+from app.services.dining.safety_filter import SafetyFilter
+from app.services.health.meal_logging_service import MealLoggingService
+from app.services.policy.mode_policy_service import ModePolicyService
+from app.services.validation.planning_validator import PlanningValidator
+from app.services.user.ai_client import DeepSeekClient, QwenVLClient
+
+
+logger = logging.getLogger(__name__)
+
+
+class MenuOCRToolInput(BaseModel):
+    image_base64: str
+    prompt: str
+
+
+class TextToolOutput(BaseModel):
+    text: str = ""
+
+
+class DishAnalysisToolInput(BaseModel):
+    dish_names: List[str]
+    allergies: Optional[List[str]] = None
+    preferences: Optional[List[str]] = None
+    daily_status: Optional[Dict[str, Any]] = None
+    include_calories_per_100g: bool = True
+    user_context_snippet: Optional[str] = None
+
+
+class DishAnalysisToolOutput(BaseModel):
+    data: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
 
 
 class DiningService:
@@ -15,6 +68,71 @@ class DiningService:
     def __init__(self, deepseek_client: Optional["DeepSeekClient"] = None):
         self.qwen_client = QwenVLClient()
         self.deepseek_client = deepseek_client or DeepSeekClient()
+        self.safety_filter = SafetyFilter()
+        self.health_profile_parser = HealthProfileParser()
+        self.ranker = MultiObjectiveRanker()
+        self.explanation_service = ExplanationService()
+        self.meal_logging_service = MealLoggingService()
+        self.gier_pipeline = GIERPipeline.for_scene(scene="dining_recommendation_explanation", deepseek_client=self.deepseek_client)
+        self.tool_registry = self._build_tool_registry()
+        self.tool_executor = ToolExecutor(self.tool_registry, logger=logger)
+
+    def _build_tool_registry(self) -> ToolRegistry:
+        registry = ToolRegistry()
+        registry.register(
+            ToolDefinition(
+                name="dining.menu_ocr",
+                input_model=MenuOCRToolInput,
+                output_model=TextToolOutput,
+                handler=self._run_menu_ocr,
+                timeout_seconds=180.0,
+                max_retries=2,
+                fallback_handler=self._fallback_menu_ocr,
+            )
+        )
+        registry.register(
+            ToolDefinition(
+                name="dining.dish_analysis",
+                input_model=DishAnalysisToolInput,
+                output_model=DishAnalysisToolOutput,
+                handler=self._run_dish_analysis,
+                timeout_seconds=180.0,
+                max_retries=2,
+                fallback_handler=self._fallback_dish_analysis,
+            )
+        )
+        return registry
+
+    async def _run_menu_ocr(self, tool_input: MenuOCRToolInput) -> Dict[str, str]:
+        text = await self.qwen_client.recognize_image(tool_input.image_base64, tool_input.prompt)
+        return {"text": text}
+
+    async def _fallback_menu_ocr(
+        self,
+        error: Exception,
+        tool_input: MenuOCRToolInput,
+    ) -> Dict[str, str]:
+        logger.warning("Using OCR fallback due to error: %s", error)
+        return {"text": "宫保鸡丁 | 38元\n麻婆豆腐 | 28元\n清蒸鲈鱼 | 68元\n蒜蓉西兰花 | 18元"}
+
+    async def _run_dish_analysis(self, tool_input: DishAnalysisToolInput) -> Dict[str, Any]:
+        analysis = await self.deepseek_client.analyze_dishes_enhanced(
+            dish_names=tool_input.dish_names,
+            allergies=tool_input.allergies,
+            preferences=tool_input.preferences,
+            daily_status=tool_input.daily_status,
+            include_calories_per_100g=tool_input.include_calories_per_100g,
+            user_context_snippet=tool_input.user_context_snippet,
+        )
+        return {"data": analysis}
+
+    async def _fallback_dish_analysis(
+        self,
+        error: Exception,
+        tool_input: DishAnalysisToolInput,
+    ) -> Dict[str, Any]:
+        logger.warning("Using dish analysis fallback due to error: %s", error)
+        return {"data": self._mock_analysis(tool_input.dish_names, tool_input.allergies)}
 
     async def recognize_and_analyze(
         self,
@@ -22,12 +140,17 @@ class DiningService:
         user_allergies: Optional[str] = None,
         user_tags: Optional[List[str]] = None,
         dietary_preferences: Optional[str] = None,
+        forbidden_items: Optional[List[str]] = None,
         learning_mode: bool = False,
         daily_status: Optional[Dict] = None,
-        recommendation_mode: str = "balanced",
+        mode: str = UnifiedMode.STANDARD.value,
         meal_budget: Optional[int] = None,
         target_calories: Optional[int] = None,
         user_context_snippet: Optional[str] = None,
+        user_context: Optional[Dict[str, Any]] = None,
+        recognized_menu_text: Optional[str] = None,
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]] = None,
+        weather_context: Optional[Dict[str, Any]] = None,
     ) -> Dict:
         """
         识别菜单并分析
@@ -39,14 +162,21 @@ class DiningService:
             dietary_preferences: 饮食偏好（JSON字符串）
             learning_mode: 是否启用学习模式
             daily_status: 当天状态
-            recommendation_mode: 推荐模式（explorer/recommended/balanced）
+            mode: 统一模式（conservative/standard/exploratory）
             meal_budget: 本餐预算
             target_calories: 本餐目标卡路里
 
         Returns:
             分析结果
         """
-        # Step 1: 使用 Qwen-VL 识别菜单
+        normalized_mode = normalize_mode(mode)
+        mode_policy = ModePolicyService.get_policy(mode=normalized_mode, domain="dining")
+        weather_context_obj = self._resolve_weather_context(
+            weather_context=weather_context,
+            user_context=user_context,
+        )
+
+        # Step 1: 使用工具执行器识别菜单
         ocr_prompt = """
 请识别这张菜单图片中的所有菜品名称和价格。
 
@@ -55,13 +185,15 @@ class DiningService:
 菜品名称2 | 价格2
 ...
 """
-
-        try:
-            ocr_result = await self.qwen_client.recognize_image(image_base64, ocr_prompt)
-        except Exception as e:
-            # 如果API未配置，返回模拟数据
-            print(f"Qwen-VL 调用失败: {e}")
-            ocr_result = "宫保鸡丁 | 38元\n麻婆豆腐 | 28元\n清蒸鲈鱼 | 68元\n蒜蓉西兰花 | 18元"
+        if recognized_menu_text:
+            ocr_result = recognized_menu_text
+        else:
+            ocr_result = (
+                await self.tool_executor.execute(
+                    "dining.menu_ocr",
+                    {"image_base64": image_base64, "prompt": ocr_prompt},
+                )
+            ).text
 
         # 解析识别结果
         dish_names: List[str] = []
@@ -91,25 +223,26 @@ class DiningService:
             except (json.JSONDecodeError, TypeError):
                 preferences_list = None
 
-        # Step 3: 使用 DeepSeek 分析菜品（增强版）
-        try:
-            analysis = await self.deepseek_client.analyze_dishes_enhanced(
-                dish_names=dish_names,
-                allergies=allergies_list,
-                preferences=preferences_list,
-                daily_status=daily_status,
-                include_calories_per_100g=True,  # 新增：返回每100g卡路里
-                user_context_snippet=user_context_snippet,
+        # Step 3: 使用工具执行器分析菜品
+        analysis = (
+            await self.tool_executor.execute(
+                "dining.dish_analysis",
+                {
+                    "dish_names": dish_names,
+                    "allergies": allergies_list,
+                    "preferences": preferences_list,
+                    "daily_status": daily_status,
+                    "include_calories_per_100g": True,
+                    "user_context_snippet": user_context_snippet,
+                },
             )
-        except Exception as e:
-            print(f"DeepSeek 调用失败: {e}")
-            # 模拟返回
-            analysis = self._mock_analysis(dish_names, allergies_list)
+        ).data
 
         # Step 4: 生成推荐和警告
         dishes = []
         recommendations = []
         warnings = []
+        blocked_dishes: List[DishInfo] = []
 
         def _norm(n: str) -> str:
             return "".join((n or "").split())
@@ -128,16 +261,23 @@ class DiningService:
             # 构建营养估算信息
             nutrition = None
             calories_per_100g = dish_data.get("calories_per_100g")
+            macros_g = self._normalize_macros(dish_data.get("macros_g"))
             if calories_per_100g:
                 nutrition = NutritionEstimate(
                     calories_per_100g=calories_per_100g,
-                    macros_g=dish_data.get("macros_g", {}),
+                    macros_g=macros_g,
+                    sugar_g_range=dish_data.get("sugar_g_range"),
+                    sodium_mg_range=dish_data.get("sodium_mg_range"),
+                    fiber_g=dish_data.get("fiber_g"),
                 )
             elif calories:
                 # 如果没有100g数据,根据总卡路里估算
                 nutrition = NutritionEstimate(
                     calories_per_100g=int(calories / 2),  # 假设一份约200g
-                    macros_g=dish_data.get("macros_g", {}),
+                    macros_g=macros_g,
+                    sugar_g_range=dish_data.get("sugar_g_range"),
+                    sodium_mg_range=dish_data.get("sodium_mg_range"),
+                    fiber_g=dish_data.get("fiber_g"),
                 )
             
             dish = DishInfo(
@@ -146,34 +286,55 @@ class DiningService:
                 ingredients=dish_data.get("ingredients", []),
                 allergens=dish_data.get("allergens", []),
                 estimated_calories=calories,  # 使用处理后的卡路里
+                estimated_calories_range=dish_data.get("calories_kcal_range"),
                 nutrition=nutrition,
                 tags=dish_data.get("tags", []),
-                recommendation_score=dish_data.get("score", 0.5),
+                recommendation_score=dish_data.get("recommendation_score", dish_data.get("score", 0.5)),
+                recommendation_reason=dish_data.get("recommendation_reason"),
+                metadata={"raw_analysis": dish_data},
             )
             dishes.append(dish)
 
-            # 检查过敏原
-            if allergies_list and dish.allergens:
-                matched_allergens = [a for a in dish.allergens if a in allergies_list]
-                if matched_allergens:
-                    warnings.append(AllergyWarning(
-                        dish_name=dish.name,
-                        allergens=matched_allergens,
-                        severity="high"
-                    ))
+        nutrition_constraints = self.health_profile_parser.parse(
+            profile=(user_context or {}).get("profile"),
+            health={
+                **((user_context or {}).get("health") or {}),
+                "calorie_today": (user_context or {}).get("calorie_today"),
+            },
+            daily_status=daily_status,
+            user_tags=user_tags,
+            preferences=preferences_list,
+            meal_budget=meal_budget,
+            target_calories=target_calories,
+            resolved_constraints=(user_context or {}).get("resolved_constraints"),
+        )
+        for item in forbidden_items or []:
+            if item not in nutrition_constraints.forbidden_items:
+                nutrition_constraints.forbidden_items.append(item)
 
-        # Step 5: 根据模式生成推荐
-        recommendations = self._generate_recommendations(
+        # Step 5: 前置安全过滤
+        safe_dishes, blocked_dishes, warnings = self.safety_filter.filter_candidates(
             dishes=dishes,
-            mode=recommendation_mode,
+            constraints=nutrition_constraints,
+        )
+
+        # Step 6: 多目标打分与解释
+        recommendations = self.ranker.rank(
+            dishes=safe_dishes,
+            constraints=nutrition_constraints,
+            mode=normalized_mode.value,
             user_tags=user_tags,
             preferences=preferences_list,
             daily_status=daily_status,
-            target_calories=target_calories,
-            meal_budget=meal_budget,
+            history=(user_context or {}).get("dining_history"),
+            weather_context=weather_context_obj,
+        )
+        recommendations = self.explanation_service.explain(
+            ranked_dishes=recommendations,
+            constraints=nutrition_constraints,
         )
         
-        # Step 6: 生成预算和热量摘要
+        # Step 7: 生成预算和热量摘要
         budget_summary = None
         if meal_budget:
             budget_summary = self._calculate_budget_summary(
@@ -188,20 +349,21 @@ class DiningService:
                 target=target_calories,
             )
         
-        # Step 7: 生成推荐原因
+        # Step 8: 生成推荐原因
         recommendation_reason = self._generate_recommendation_reason(
-            mode=recommendation_mode,
+            mode=normalized_mode.value,
             daily_status=daily_status,
             preferences=preferences_list,
+            nutrition_constraints=nutrition_constraints,
         )
-        
-        # Step 8: 如果启用学习模式，生成学习洞察
-        learning_insights = None
+
+        # Step 9: 生成统一 reasoning
+        learning_details = None
         if learning_mode:
-            learning_insights = await self._generate_learning_insights(
+            learning_details = await self._generate_learning_insights(
                 dishes=dishes,
                 recommendations=recommendations[:5],
-                mode=recommendation_mode,
+                mode=normalized_mode.value,
                 user_tags=user_tags,
                 preferences=preferences_list,
                 daily_status=daily_status,
@@ -209,21 +371,92 @@ class DiningService:
                 meal_budget=meal_budget,
             )
 
+        validation_result = PlanningValidator.validate_dining_plan(
+            recommendations=recommendations[:5],
+            warnings=warnings,
+            budget_summary=budget_summary,
+            calorie_summary=calorie_summary,
+            blocked_dishes=blocked_dishes,
+        )
+        dining_generation = await self.gier_pipeline.run(
+            domain="dining",
+            scene="dining_recommendation_explanation",
+            instruction="修订最终餐饮推荐解释，既说明推荐理由，也主动指出信息不足、外部核实点和已过滤风险项。",
+            seed_text=recommendation_reason,
+            structured_context={
+                "headline": "餐饮推荐解释",
+                "summary": recommendation_reason,
+                "top_recommendations": [dish.name for dish in recommendations[:5]],
+                "blocked_dishes": [dish.name for dish in blocked_dishes],
+                "failed_checks": validation_result.get("failed_checks", []),
+                "nutrition_constraints": nutrition_constraints.model_dump(mode="json"),
+                "needs_confirmation_items": ["菜品实际配料与调味量", "门店实际分量与价格"],
+            },
+        )
+        recommendation_reason = dining_generation.final_text
+
+        reasoning = self._build_reasoning_payload(
+            mode=normalized_mode,
+            learning_mode=learning_mode,
+            summary=recommendation_reason,
+            learning_details=learning_details,
+            dishes=dishes,
+            recommendations=recommendations[:5],
+            daily_status=daily_status,
+            preferences=preferences_list,
+            meal_budget=meal_budget,
+            target_calories=target_calories,
+            user_context=user_context,
+            validation_result=validation_result,
+            nutrition_constraints=nutrition_constraints,
+            blocked_dishes=blocked_dishes,
+            generation_trace=dining_generation.model_dump(mode="json"),
+        )
+        planning = self._build_planning_payload(
+            mode=normalized_mode,
+            dishes=dishes,
+            recommendations=recommendations[:5],
+            warnings=warnings,
+            blocked_dishes=blocked_dishes,
+            recommendation_reason=recommendation_reason,
+            budget_summary=budget_summary,
+            calorie_summary=calorie_summary,
+            validation_result=validation_result,
+            source_evidence=source_evidence,
+            user_context=user_context,
+            nutrition_constraints=nutrition_constraints,
+            generation_trace=dining_generation.model_dump(mode="json"),
+        )
+        learning_insights = self._to_legacy_learning_insights(reasoning) if learning_mode else None
+
         result = {
+            "protocol_version": "v1",
+            "mode": normalized_mode.value,
+            "planning": planning,
+            "reasoning": reasoning,
             "dishes": dishes,
             "recommendations": recommendations[:5],
             "warnings": warnings,
+            "blocked_dishes": blocked_dishes,
             "recommendation_reason": recommendation_reason,
             "budget_summary": budget_summary,
             "calorie_summary": calorie_summary,
+            "nutrition_constraints": nutrition_constraints.model_dump(mode="json"),
+            "meal_logging_preview": self.meal_logging_service.build_preview(
+                recommendations=recommendations[:5],
+            ),
+            "generation_pipeline": dining_generation.model_dump(mode="json"),
+            "mode_policy": mode_policy,
+            "weather_context": weather_context_obj.model_dump(mode="json") if weather_context_obj else None,
+            "is_learning_mode": learning_mode,
             "dishes_json": json.dumps([d.model_dump() for d in dishes], ensure_ascii=False),
             "recommendations_json": json.dumps([r.model_dump() for r in recommendations], ensure_ascii=False),
             "warnings_json": json.dumps([w.model_dump() for w in warnings], ensure_ascii=False),
         }
-        
+
         if learning_insights:
             result["learning_insights"] = learning_insights
-        
+
         return result
 
     def _mock_analysis(self, dish_names: List[str], allergies: Optional[List[str]]) -> Dict:
@@ -307,6 +540,31 @@ class DiningService:
             return 120  # 汤类
         else:
             return 250  # 默认值
+
+    @staticmethod
+    def _normalize_macros(raw_macros: Optional[Dict[str, Any]]) -> Dict[str, float]:
+        if not isinstance(raw_macros, dict):
+            return {}
+        return {
+            "protein": float(raw_macros.get("protein", raw_macros.get("protein_g", 0)) or 0),
+            "carbs": float(raw_macros.get("carbs", raw_macros.get("carbs_g", 0)) or 0),
+            "fat": float(raw_macros.get("fat", raw_macros.get("fat_g", 0)) or 0),
+        }
+
+    @staticmethod
+    def _resolve_weather_context(
+        *,
+        weather_context: Optional[Dict[str, Any]],
+        user_context: Optional[Dict[str, Any]],
+    ) -> Optional[WeatherContext]:
+        raw = weather_context or (user_context or {}).get("weather_context")
+        if isinstance(raw, WeatherContext):
+            return raw
+        if isinstance(raw, dict) and raw:
+            return WeatherContext(**raw)
+        if isinstance(raw, str):
+            return WeatherContextService.build(weather_hint=raw)
+        return None
     
     def _generate_recommendations(
         self,
@@ -323,7 +581,7 @@ class DiningService:
         
         Args:
             dishes: 所有菜品
-            mode: 推荐模式（explorer/recommended/balanced）
+            mode: 推荐模式（conservative/standard/exploratory）
             user_tags: 用户标签
             preferences: 用户偏好
             daily_status: 当天状态
@@ -339,8 +597,8 @@ class DiningService:
             score = dish.recommendation_score or 0.5
             
             # 根据模式调整分数（增强区别）
-            if mode == "explorer":
-                # 🔍 尝鲜模式：大胆推荐新奇菜品，忽略常规偏好
+            if mode == UnifiedMode.EXPLORATORY.value:
+                # 🔍 探索模式：大胆推荐新奇菜品，忽略常规偏好
                 # 重点：多样性和探索性
                 if "创新" in (dish.tags or []) or "特色" in (dish.tags or []) or "招牌" in (dish.tags or []):
                     score += 0.4  # 大幅加分
@@ -354,8 +612,8 @@ class DiningService:
                 # 探索模式更看重多样性，降低高分菜品的基础分
                 score = score * 0.8 + 0.2  # 压缩分数差异，增加随机性
                 
-            elif mode == "recommended":
-                # 👤 推荐模式：严格按照用户偏好和健康标签
+            elif mode == UnifiedMode.CONSERVATIVE.value:
+                # 🛡️ 保守模式：严格按照用户偏好和健康标签
                 # 重点：精准匹配和个性化
                 match_count = 0
                 if preferences:
@@ -371,12 +629,12 @@ class DiningService:
                 # 如果完全不匹配用户偏好，大幅降分
                 if match_count == 0 and (preferences or user_tags):
                     score -= 0.5
-                # 特色菜品在推荐模式下不加分
+                # 特色菜品在保守模式下不加分
                 if "创新" in (dish.tags or []) or "特色" in (dish.tags or []):
                     score -= 0.1
                     
-            else:  # balanced
-                # ⚖️ 平衡模式：兼顾个人偏好和营养平衡
+            else:  # standard
+                # ⚖️ 标准模式：兼顾个人偏好和营养平衡
                 # 重点：综合性和均衡性
                 if preferences:
                     for pref in preferences:
@@ -386,7 +644,7 @@ class DiningService:
                     for tag in user_tags:
                         if tag in (dish.tags or []):
                             score += 0.12  # 适度加分
-                # 平衡模式下，营养均衡的菜品加分
+                # 标准模式下，营养均衡的菜品加分
                 if any(tag in (dish.tags or []) for tag in ["营养均衡", "低脂", "高蛋白"]):
                     score += 0.15
                 # 适度鼓励尝试新菜品
@@ -532,6 +790,7 @@ class DiningService:
         mode: str,
         daily_status: Optional[Dict],
         preferences: Optional[List[str]],
+        nutrition_constraints: NutritionConstraints,
     ) -> str:
         """
         生成推荐原因说明
@@ -547,12 +806,12 @@ class DiningService:
         reasons = []
         
         # 模式说明
-        if mode == "explorer":
-            reasons.append("🔍 尝鲜模式：为您推荐特色和创新菜品")
-        elif mode == "recommended":
-            reasons.append("👤 推荐模式：严格根据您的偏好推荐")
+        if mode == UnifiedMode.EXPLORATORY.value:
+            reasons.append("🔍 探索模式：为您推荐特色和创新菜品")
+        elif mode == UnifiedMode.CONSERVATIVE.value:
+            reasons.append("🛡️ 保守模式：优先推荐更稳妥、更贴合偏好的菜品")
         else:
-            reasons.append("⚖️ 平衡模式：综合考虑口味和营养平衡")
+            reasons.append("⚖️ 标准模式：综合考虑口味和营养平衡")
         
         # 根据状态添加说明
         if daily_status and daily_status.get("status_list"):
@@ -577,6 +836,14 @@ class DiningService:
         if preferences:
             pref_str = "、".join(preferences[:3])
             reasons.append(f"✨ 根据您的偏好：{pref_str}")
+        if nutrition_constraints.health_goals:
+            reasons.append(
+                f"🥗 已按健康目标约束：{'、'.join(nutrition_constraints.health_goals[:3])}"
+            )
+        if nutrition_constraints.medical_restrictions:
+            reasons.append(
+                f"🩺 已纳入医学禁忌：{'、'.join(nutrition_constraints.medical_restrictions[:3])}"
+            )
         
         return "\n".join(reasons)
     
@@ -610,9 +877,9 @@ class DiningService:
         # 生成决策标签
         decision_tags = []
         
-        if mode == "explorer":
+        if mode == UnifiedMode.EXPLORATORY.value:
             decision_tags.append("探索新菜")
-        elif mode == "recommended":
+        elif mode == UnifiedMode.CONSERVATIVE.value:
             decision_tags.append("个性化推荐")
         else:
             decision_tags.append("营养均衡")
@@ -633,9 +900,9 @@ class DiningService:
         # 生成关键因素
         key_factors = {}
         
-        if mode == "explorer":
+        if mode == UnifiedMode.EXPLORATORY.value:
             key_factors["推荐策略"] = "优先推荐特色和创新菜品，降低常规菜品权重"
-        elif mode == "recommended":
+        elif mode == UnifiedMode.CONSERVATIVE.value:
             key_factors["推荐策略"] = "严格匹配用户偏好和健康标签，排除不符合的菜品"
         else:
             key_factors["推荐策略"] = "综合考虑个人偏好、营养平衡和菜品多样性"
@@ -656,9 +923,9 @@ class DiningService:
         ]
         
         # 模式特定的推理
-        if mode == "explorer":
+        if mode == UnifiedMode.EXPLORATORY.value:
             reasoning_steps.append(
-                "🔍 尝鲜模式启动：系统将重点推荐特色菜品和创新菜式，"
+                "🔍 探索模式启动：系统将重点推荐特色菜品和创新菜式，"
                 "帮助您发现新的美食体验，同时适度降低常规家常菜的优先级"
             )
             special_dishes = [d for d in dishes if "特色" in (d.tags or []) or "创新" in (d.tags or [])]
@@ -667,9 +934,9 @@ class DiningService:
                     f"✨ 发现{len(special_dishes)}道特色菜品：{', '.join([d.name for d in special_dishes[:3]])}等，"
                     "这些菜品将获得更高的推荐优先级"
                 )
-        elif mode == "recommended":
+        elif mode == UnifiedMode.CONSERVATIVE.value:
             reasoning_steps.append(
-                "👤 个性化推荐模式：系统将严格按照您的健康偏好和饮食习惯进行筛选，"
+                "🛡️ 保守模式：系统将严格按照您的健康偏好和饮食习惯进行筛选，"
                 "确保每一道推荐菜品都符合您的需求"
             )
             if user_tags or preferences:
@@ -686,9 +953,9 @@ class DiningService:
                 reasoning_steps.append(
                     f"✓ 找到{len(matched_dishes)}道匹配菜品：{', '.join([d.name for d in matched_dishes[:3]])}等"
                 )
-        else:  # balanced
+        else:  # standard
             reasoning_steps.append(
-                "⚖️ 平衡模式：系统将综合考虑个人偏好、营养均衡和菜品多样性，"
+                "⚖️ 标准模式：系统将综合考虑个人偏好、营养均衡和菜品多样性，"
                 "既尊重您的口味习惯，也确保营养摄入的合理性"
             )
             reasoning_steps.append(
@@ -782,17 +1049,17 @@ class DiningService:
             )
         
         # 根据模式给建议
-        if mode == "explorer":
+        if mode == UnifiedMode.EXPLORATORY.value:
             alternatives.append(
-                "探索建议：如果想要更稳妥的选择，可以切换到「推荐模式」获取完全符合您偏好的菜品"
+                "探索建议：如果想要更稳妥的选择，可以切换到「保守模式」获取更贴合偏好的菜品"
             )
-        elif mode == "recommended":
+        elif mode == UnifiedMode.CONSERVATIVE.value:
             alternatives.append(
-                "尝鲜建议：如果想尝试新口味，可以切换到「尝鲜模式」发现更多特色菜品"
+                "探索建议：如果想尝试新口味，可以切换到「探索模式」发现更多特色菜品"
             )
         else:
             alternatives.append(
-                "模式建议：平衡模式兼顾了多方面因素，如果想要更个性化的推荐，可以尝试其他模式"
+                "模式建议：标准模式兼顾了多方面因素，如果想要更极致或更保守的推荐，可以尝试其他模式"
             )
         
         return {
@@ -801,3 +1068,536 @@ class DiningService:
             "reasoning_steps": reasoning_steps,
             "alternatives": alternatives,
         }
+
+    def _build_reasoning_payload(
+        self,
+        *,
+        mode: UnifiedMode,
+        learning_mode: bool,
+        summary: str,
+        learning_details: Optional[Dict[str, Any]],
+        dishes: List[DishInfo],
+        recommendations: List[DishInfo],
+        daily_status: Optional[Dict[str, Any]],
+        preferences: Optional[List[str]],
+        meal_budget: Optional[int],
+        target_calories: Optional[int],
+        user_context: Optional[Dict[str, Any]],
+        validation_result: Dict[str, Any],
+        nutrition_constraints: NutritionConstraints,
+        blocked_dishes: List[DishInfo],
+        generation_trace: Dict[str, Any],
+    ) -> ReasoningPayload:
+        layers = self._build_learning_layers(
+            mode=mode,
+            dishes=dishes,
+            recommendations=recommendations,
+            daily_status=daily_status,
+            preferences=preferences,
+            meal_budget=meal_budget,
+            target_calories=target_calories,
+            user_context=user_context,
+            validation_result=validation_result,
+            nutrition_constraints=nutrition_constraints,
+            blocked_dishes=blocked_dishes,
+            generation_trace=generation_trace,
+        )
+        if learning_details:
+            factors = [
+                ReasoningFactor(key=key, detail=value)
+                for key, value in learning_details.get("key_factors", {}).items()
+            ]
+            return ReasoningPayload(
+                mode=mode,
+                granularity="detailed" if learning_mode else "compact",
+                summary=summary,
+                decision_tags=learning_details.get("decision_tags", []),
+                key_factors=factors,
+                steps=learning_details.get("reasoning_steps", []),
+                alternatives=learning_details.get("alternatives", []),
+                layers=layers,
+            )
+
+        compact_factors: List[ReasoningFactor] = []
+        if daily_status and daily_status.get("status_list"):
+            compact_factors.append(
+                ReasoningFactor(
+                    key="daily_status",
+                    detail="、".join(daily_status["status_list"][:3]),
+                )
+            )
+        if preferences:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="preferences",
+                    detail="、".join(preferences[:3]),
+                )
+            )
+        if meal_budget:
+            compact_factors.append(
+                ReasoningFactor(key="meal_budget", detail=f"预算 {meal_budget} 元")
+            )
+        if target_calories:
+            compact_factors.append(
+                ReasoningFactor(key="target_calories", detail=f"目标 {target_calories} 千卡")
+            )
+        if nutrition_constraints.health_goals:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="health_goals",
+                    detail="、".join(nutrition_constraints.health_goals[:3]),
+                )
+            )
+        if blocked_dishes:
+            compact_factors.append(
+                ReasoningFactor(
+                    key="blocked_dishes",
+                    detail=f"已前置剔除 {len(blocked_dishes)} 道不安全候选",
+                )
+            )
+
+        compact_steps = [summary] if summary else []
+        compact_tags = [mode.value]
+        return ReasoningPayload(
+            mode=mode,
+            granularity="compact",
+            summary=summary,
+            decision_tags=compact_tags,
+            key_factors=compact_factors,
+            steps=compact_steps,
+            alternatives=[],
+            layers=layers,
+        )
+
+    def _build_planning_payload(
+        self,
+        *,
+        mode: UnifiedMode,
+        dishes: List[DishInfo],
+        recommendations: List[DishInfo],
+        warnings: List[AllergyWarning],
+        blocked_dishes: List[DishInfo],
+        recommendation_reason: str,
+        budget_summary: Optional[Dict[str, Any]],
+        calorie_summary: Optional[Dict[str, Any]],
+        validation_result: Dict[str, Any],
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]],
+        user_context: Optional[Dict[str, Any]],
+        nutrition_constraints: NutritionConstraints,
+        generation_trace: Dict[str, Any],
+    ) -> PlanningPayload:
+        sections = [
+            PlanningSection(
+                key="recognized_dishes",
+                title="识别菜品",
+                items=[
+                    PlanningItem(
+                        id=dish.name,
+                        item_type="dish",
+                        title=dish.name,
+                        summary=dish.description or dish.recommendation_reason,
+                        tags=dish.tags or [],
+                        payload=dish.model_dump(),
+                    )
+                    for dish in dishes
+                ],
+            ),
+            PlanningSection(
+                key="recommended_dishes",
+                title="推荐菜品",
+                summary=recommendation_reason,
+                items=[
+                    PlanningItem(
+                        id=dish.name,
+                        item_type="recommendation",
+                        title=dish.name,
+                        summary=dish.recommendation_reason,
+                        tags=dish.tags or [],
+                        payload=dish.model_dump(),
+                    )
+                    for dish in recommendations
+                ],
+            ),
+        ]
+        if blocked_dishes:
+            sections.append(
+                PlanningSection(
+                    key="blocked_dishes",
+                    title="已剔除菜品",
+                    summary="这些菜品在排序前已因安全规则被排除",
+                    items=[
+                        PlanningItem(
+                            id=dish.name,
+                            item_type="blocked_dish",
+                            title=dish.name,
+                            summary="；".join(dish.filter_reasons),
+                            tags=dish.tags or [],
+                            payload=dish.model_dump(),
+                        )
+                        for dish in blocked_dishes
+                    ],
+                )
+            )
+        if warnings:
+            sections.append(
+                PlanningSection(
+                    key="alerts",
+                    title="风险提示",
+                    items=[
+                        PlanningItem(
+                            id=warning.dish_name,
+                            item_type="warning",
+                            title=warning.dish_name,
+                            summary=warning.message or "检测到潜在过敏风险",
+                            tags=warning.allergens,
+                            payload=warning.model_dump(),
+                        )
+                        for warning in warnings
+                    ],
+                )
+            )
+
+        metrics: List[PlanningMetric] = []
+        if budget_summary:
+            metrics.append(
+                PlanningMetric(
+                    key="budget",
+                    label="预算",
+                    value=budget_summary.get("estimated_cost"),
+                    unit="元",
+                )
+            )
+        if calorie_summary:
+            metrics.append(
+                PlanningMetric(
+                    key="calories",
+                    label="推荐热量",
+                    value=calorie_summary.get("estimated_total"),
+                    unit="千卡",
+                )
+            )
+
+        notices = [
+            PlanningNotice(
+                level="warning",
+                title=warning.dish_name,
+                message=warning.message or f"包含过敏原：{'、'.join(warning.allergens)}",
+            )
+            for warning in warnings
+        ]
+
+        evidence = self._build_evidence_chain(
+            source_evidence=source_evidence,
+            user_context=user_context,
+            warnings=warnings,
+            blocked_dishes=blocked_dishes,
+            budget_summary=budget_summary,
+            calorie_summary=calorie_summary,
+        )
+
+        return PlanningPayload(
+            domain="dining",
+            mode=mode,
+            headline="菜单分析结果",
+            summary=recommendation_reason,
+            sections=sections,
+            metrics=metrics,
+            notices=notices,
+            evidence=evidence,
+            validation_checks=[
+                ValidationCheck.model_validate(item)
+                for item in validation_result.get("validation_checks", [])
+            ],
+            failed_checks=validation_result.get("failed_checks", []),
+            adjustment_actions=validation_result.get("adjustment_actions", []),
+            needs_replan=validation_result.get("needs_replan", False),
+            extras={
+                "budget_summary": budget_summary,
+                "calorie_summary": calorie_summary,
+                "nutrition_constraints": nutrition_constraints.model_dump(mode="json"),
+                "blocked_dishes": [dish.model_dump() for dish in blocked_dishes],
+                "generation_pipeline": generation_trace,
+            },
+        )
+
+    def _build_evidence_chain(
+        self,
+        *,
+        source_evidence: Optional[List[Dict[str, Any] | EvidenceItem]],
+        user_context: Optional[Dict[str, Any]],
+        warnings: List[AllergyWarning],
+        blocked_dishes: List[DishInfo],
+        budget_summary: Optional[Dict[str, Any]],
+        calorie_summary: Optional[Dict[str, Any]],
+    ) -> List[EvidenceItem]:
+        evidence: List[EvidenceItem] = []
+        for item in source_evidence or []:
+            evidence.append(item if isinstance(item, EvidenceItem) else EvidenceItem.model_validate(item))
+
+        profile = (user_context or {}).get("profile") or {}
+        retrieval_hits = ((user_context or {}).get("retrieval_hits") or {}).get("preference_hits", [])
+        history_hits = ((user_context or {}).get("retrieval_hits") or {}).get("history_hits", [])
+        if profile.get("allergies") or profile.get("dietary_preferences"):
+            evidence.append(
+                EvidenceItem(
+                    source_type="user_profile",
+                    source_name="health_profile",
+                    modality="profile",
+                    content="已读取用户过敏源与饮食偏好",
+                    conclusion="推荐和剔除会优先参考用户健康档案",
+                    related_items=[*(profile.get("allergies") or []), *(profile.get("dietary_preferences") or [])][:6],
+                )
+            )
+        for hit in retrieval_hits[:3]:
+            evidence.append(
+                EvidenceItem(
+                    source_type="rag_hit",
+                    source_name="preference_retriever",
+                    modality="memory",
+                    content=hit.get("content", ""),
+                    conclusion=f"命中偏好事实，分数 {hit.get('score', 0):.3f}",
+                    metadata={"score": hit.get("score"), "collection": hit.get("collection")},
+                )
+            )
+        for hit in history_hits[:2]:
+            evidence.append(
+                EvidenceItem(
+                    source_type="rag_hit",
+                    source_name="history_retriever",
+                    modality="memory",
+                    content=hit.get("content", ""),
+                    conclusion=f"命中历史案例，分数 {hit.get('score', 0):.3f}",
+                    metadata={"score": hit.get("score"), "collection": hit.get("collection")},
+                )
+            )
+        if warnings:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="allergy_detection",
+                    modality="analysis",
+                    content=f"检测到 {len(warnings)} 条过敏相关告警",
+                    conclusion="相关菜品已被降权或提示谨慎选择",
+                    related_items=[warning.dish_name for warning in warnings[:5]],
+                )
+            )
+        if blocked_dishes:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="safety_filter",
+                    modality="analysis",
+                    content=f"前置剔除 {len(blocked_dishes)} 道不安全菜品",
+                    conclusion="安全性作为硬约束先过滤后排序",
+                    related_items=[dish.name for dish in blocked_dishes[:5]],
+                )
+            )
+        if calorie_summary:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="nutrition_validator",
+                    modality="analysis",
+                    content=calorie_summary.get("message") or "已执行热量校验",
+                    conclusion="热量结论来自营养约束校验",
+                )
+            )
+        if budget_summary:
+            evidence.append(
+                EvidenceItem(
+                    source_type="tool_result",
+                    source_name="budget_validator",
+                    modality="analysis",
+                    content=budget_summary.get("message") or "已执行预算校验",
+                    conclusion="价格调整建议来自预算校验结果",
+                )
+            )
+        return evidence
+
+    def _build_learning_layers(
+        self,
+        *,
+        mode: UnifiedMode,
+        dishes: List[DishInfo],
+        recommendations: List[DishInfo],
+        daily_status: Optional[Dict[str, Any]],
+        preferences: Optional[List[str]],
+        meal_budget: Optional[int],
+        target_calories: Optional[int],
+        user_context: Optional[Dict[str, Any]],
+        validation_result: Dict[str, Any],
+        nutrition_constraints: NutritionConstraints,
+        blocked_dishes: List[DishInfo],
+        generation_trace: Dict[str, Any],
+    ) -> Dict[str, ReasoningLayer]:
+        explicit_needs = []
+        if preferences:
+            explicit_needs.append(ReasoningFactor(key="explicit_preferences", detail="、".join(preferences[:4])))
+        if daily_status and daily_status.get("status_list"):
+            explicit_needs.append(
+                ReasoningFactor(key="explicit_status", detail="、".join(daily_status["status_list"][:4]))
+            )
+        if meal_budget:
+            explicit_needs.append(ReasoningFactor(key="explicit_budget", detail=f"{meal_budget} 元"))
+        if target_calories:
+            explicit_needs.append(ReasoningFactor(key="explicit_calories", detail=f"{target_calories} 千卡"))
+        if nutrition_constraints.health_goals:
+            explicit_needs.append(
+                ReasoningFactor(
+                    key="health_goals",
+                    detail="、".join(nutrition_constraints.health_goals[:4]),
+                )
+            )
+
+        inferred_needs = [
+            ReasoningFactor(
+                key="implicit_goal",
+                detail="优先保证安全、营养和可执行性",
+            ),
+            ReasoningFactor(
+                key="mode_effect",
+                detail=f"当前模式为 {mode.value}，会影响探索性与保守性的权衡",
+            ),
+        ]
+        if not meal_budget:
+            inferred_needs.append(ReasoningFactor(key="missing_budget_assumption", detail="默认不强制压缩单餐价格"))
+        if not target_calories:
+            inferred_needs.append(ReasoningFactor(key="missing_calorie_assumption", detail="默认按均衡饮食而非严格控卡处理"))
+
+        retrieval_items = []
+        profile = (user_context or {}).get("profile") or {}
+        health = (user_context or {}).get("health") or {}
+        dining_history = (user_context or {}).get("dining_history") or []
+        calorie_today = (user_context or {}).get("calorie_today") or {}
+        retrieval_items.append(
+            ReasoningFactor(
+                key="external_data",
+                detail=f"读取菜单 OCR、菜品营养估算与过敏原识别，共 {len(dishes)} 道菜",
+            )
+        )
+        if profile.get("allergies") or profile.get("dietary_preferences"):
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="user_profile",
+                    detail=f"用户档案命中：过敏源 {len(profile.get('allergies') or [])} 项，饮食偏好 {len(profile.get('dietary_preferences') or [])} 项",
+                )
+            )
+        if dining_history:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="history_hit",
+                    detail=f"参考最近 {len(dining_history)} 次用餐记录",
+                )
+            )
+        if calorie_today:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="health_context",
+                    detail="已读取今日摄入/健康上下文用于热量判断",
+                )
+            )
+        if not user_context:
+            retrieval_items.append(
+                ReasoningFactor(key="missing_context", detail="缺少完整用户档案，仅基于当前输入推理")
+            )
+        elif not health.get("target_calories") and not target_calories:
+            retrieval_items.append(
+                ReasoningFactor(key="missing_health_target", detail="没有长期热量目标，采用当前菜品相对均衡原则")
+            )
+        if blocked_dishes:
+            retrieval_items.append(
+                ReasoningFactor(
+                    key="hard_filtered_dishes",
+                    detail=f"前置剔除 {len(blocked_dishes)} 道命中过敏/禁忌/禁食项的菜品",
+                )
+            )
+
+        decision_items = [
+            ReasoningFactor(
+                key="candidate_generation",
+                detail=f"先对 {len(dishes)} 道菜做安全过滤与多目标打分，再筛出前 {len(recommendations)} 个候选推荐",
+            ),
+            ReasoningFactor(
+                key="filter_reason",
+                detail="先硬过滤不安全项，再按口味、健康、热量、预算、多样性与新颖度联合排序",
+            ),
+            ReasoningFactor(
+                key="weight_explanation",
+                detail="评分维度包括 taste/health/calorie_fit/budget_fit/diversity/novelty/safety",
+            ),
+            ReasoningFactor(
+                key="mode_influence",
+                detail=(
+                    "保守模式更偏向稳妥与偏好命中；标准模式平衡营养与口味；探索模式增加特色/新菜权重"
+                ),
+            ),
+        ]
+
+        validation_items = [
+            ReasoningFactor(
+                key="validation_source_count",
+                detail=f"共执行 {len(validation_result.get('validation_checks', []))} 项外部校验",
+            )
+        ]
+        for item in validation_result.get("validation_checks", []):
+            validation_items.append(
+                ReasoningFactor(
+                    key=item.get("key", "validation"),
+                    detail=f"[{item.get('status', 'unknown')}] {item.get('detail', '')}",
+                )
+            )
+        if validation_result.get("needs_replan"):
+            validation_items.append(
+                ReasoningFactor(
+                    key="replan_needed",
+                    detail="存在失败校验，建议执行替换菜品或调整组合",
+                )
+            )
+        else:
+            validation_items.append(
+                ReasoningFactor(key="replan_needed", detail="当前推荐无需重规划")
+            )
+        if generation_trace.get("enabled"):
+            validation_items.append(
+                ReasoningFactor(
+                    key="gier_pipeline",
+                    detail=(
+                        f"GIER 已执行 {generation_trace.get('revision_rounds_used', 0)} 轮修订，"
+                        f"最终评分 {((generation_trace.get('critique') or {}).get('overall_score'))}"
+                    ),
+                )
+            )
+
+        return {
+            "requirement_analysis": ReasoningLayer(
+                title="需求分析层",
+                summary="明确用户显式需求、隐式目标和默认假设",
+                items=explicit_needs + inferred_needs,
+            ),
+            "resource_retrieval": ReasoningLayer(
+                title="资源检索层",
+                summary="说明读取了哪些外部数据与用户档案",
+                items=retrieval_items,
+            ),
+            "decision_making": ReasoningLayer(
+                title="逻辑决策层",
+                summary="展示候选生成、筛选规则和模式影响",
+                items=decision_items,
+            ),
+            "validation": ReasoningLayer(
+                title="结果校验层",
+                summary="汇总外部校验结论和是否需要重规划",
+                items=validation_items,
+            ),
+        }
+
+    def _to_legacy_learning_insights(
+        self,
+        reasoning: ReasoningPayload,
+    ) -> LearningInsights:
+        return LearningInsights(
+            decision_tags=reasoning.decision_tags,
+            reasoning_steps=reasoning.steps,
+            key_factors={factor.key: factor.detail for factor in reasoning.key_factors},
+            alternatives=reasoning.alternatives,
+        )

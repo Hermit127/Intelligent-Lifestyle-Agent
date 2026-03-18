@@ -4,6 +4,9 @@ on:
   push:
     branches: 
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -17,20 +20,56 @@ jobs:
     - name: 启动测试环境 (构建镜像 & 启动数据库)
       run: docker compose -f docker-compose.test.yml up -d --build
 
-    - name: 检查容器状态 (调试用)
+    - name: 检查容器状态
       run: docker compose -f docker-compose.test.yml ps
 
-    - name: 执行测试
+    - name: 等待数据库就绪
+      run: |
+        for i in $(seq 1 30); do
+          docker compose -f docker-compose.test.yml exec -T test_db pg_isready -U lifestyle_user -d lifestyle_agent_test && break
+          sleep 2
+        done
+
+    - name: 执行测试 (含覆盖率)
       working-directory: ./
-      run: docker compose -f docker-compose.test.yml exec -T app pytest -v --junitxml=test-results/report.xml
+      run: |
+        docker compose -f docker-compose.test.yml exec -T app \
+          pytest -v \
+          --junitxml=test-results/report.xml \
+          --cov=app \
+          --cov-report=xml:test-results/coverage.xml \
+          --cov-report=term-missing \
+          --tb=short
 
     - name: 上传测试报告
       uses: actions/upload-artifact@v4
       if: always() && !env.ACT
       with:
         name: test-report
-        path: backend/test-results/report.xml
+        path: |
+          backend/test-results/report.xml
+          backend/test-results/coverage.xml
+
+    - name: 输出覆盖率摘要
+      if: always()
+      run: |
+        docker compose -f docker-compose.test.yml exec -T app \
+          python -c "
+        import xml.etree.ElementTree as ET
+        try:
+            tree = ET.parse('test-results/coverage.xml')
+            root = tree.getroot()
+            rate = root.attrib.get('line-rate', '0')
+            pct = float(rate) * 100
+            print(f'Coverage: {pct:.1f}%')
+        except Exception as e:
+            print(f'Could not parse coverage: {e}')
+        " || true
 
     - name: 输出容器日志 (如果测试失败)
       if: failure()
-      run: docker compose -f docker-compose.test.yml logs
+      run: docker compose -f docker-compose.test.yml logs --tail=100
+
+    - name: 清理测试环境
+      if: always()
+      run: docker compose -f docker-compose.test.yml down -v

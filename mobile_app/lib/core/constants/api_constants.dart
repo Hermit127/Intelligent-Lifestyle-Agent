@@ -46,6 +46,9 @@ class ApiConstants {
   static const String routePlan = '/map-services/routes/plan';
   static const String emergencyRecommend = '/map-services/emergency/recommend';
 
+  // 偏好模式
+  static const String preferredMode = '/user/preferred-mode';
+
   // 语音助手
   static const String voiceStt = '/voice/stt';
   static const String voiceAssistant = '/voice/assistant';

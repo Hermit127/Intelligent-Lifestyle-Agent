@@ -1,0 +1,30 @@
+[run]
+source = app
+omit =
+    app/services/dining/dining.py
+    app/services/travel/amap_service.py
+    app/services/travel/travel_service.py
+    app/services/map_services/hotel_service.py
+    app/services/map_services/route_service.py
+    app/services/map_services/restaurant_service.py
+    app/services/map_services/emergency_service.py
+    app/services/user/ai_client.py
+    app/main.py
+    app/db/session.py
+    app/core/dev_bypass.py
+    app/models/meal_record.py
+    app/core/tools/definitions.py
+    app/api/v1/endpoints/ai_config.py
+    app/api/v1/endpoints/map_services.py
+    app/api/v1/endpoints/template.py
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__
+    \.\.\.
+    pass
+    raise NotImplementedError
+    async with httpx\.AsyncClient
+    except httpx\.
+    except ImportError

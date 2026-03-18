@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -65,9 +69,11 @@ class _VoiceSheetState extends State<_VoiceSheet> {
   final TextEditingController _textController = TextEditingController();
   final ApiService _api = ApiService();
   final AudioRecorder _record = AudioRecorder();
+  final ImagePicker _imagePicker = ImagePicker();
   bool _recording = false;
   bool _loading = false;
   String? _status;
+  File? _selectedImage;
 
   @override
   void dispose() {
@@ -176,8 +182,80 @@ class _VoiceSheetState extends State<_VoiceSheet> {
 
   void _submitInput() {
     final t = _textController.text.trim();
-    if (t.isEmpty) return;
-    _sendText(t);
+    if (t.isEmpty && _selectedImage == null) return;
+    if (_selectedImage != null) {
+      _sendImage();
+    } else {
+      _sendText(t);
+    }
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+      setState(() {
+        _selectedImage = File(picked.path);
+        _status = '已选择图片，点击发送进行识别';
+      });
+    } catch (e) {
+      setState(() => _status = '选择图片失败: $e');
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1024,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+      setState(() {
+        _selectedImage = File(picked.path);
+        _status = '已拍摄照片，点击发送进行识别';
+      });
+    } catch (e) {
+      setState(() => _status = '拍照失败: $e');
+    }
+  }
+
+  Future<void> _sendImage() async {
+    if (_selectedImage == null) return;
+    setState(() {
+      _loading = true;
+      _status = '正在识别图片...';
+    });
+    try {
+      final bytes = await _selectedImage!.readAsBytes();
+      final base64Image = base64Encode(bytes);
+      final contextText = _textController.text.trim();
+
+      final res = await _api.recognizeMenu(
+        imageBase64: base64Image,
+        learningMode: false,
+        recommendationMode: 'standard',
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (res is Map<String, dynamic>) {
+        final ok = res['success'] as bool? ?? (res['dishes'] != null);
+        if (ok) {
+          widget.onResult('/dining', res, '图片识别完成');
+          return;
+        }
+      }
+      setState(() => _status = '图片识别未返回有效结果');
+    } catch (e) {
+      if (mounted) setState(() {
+        _loading = false;
+        _status = '图片识别失败: $e';
+      });
+    }
   }
 
   @override
@@ -215,15 +293,57 @@ class _VoiceSheetState extends State<_VoiceSheet> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(_status!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
+            if (_selectedImage != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(_selectedImage!, height: 100, fit: BoxFit.cover),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedImage = null),
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                          child: const Icon(Icons.close, size: 16, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Row(
               children: [
                 if (!kIsWeb)
                   Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: const EdgeInsets.only(right: 8),
                     child: ElevatedButton.icon(
                       onPressed: _loading ? null : _toggleRecord,
                       icon: Icon(_recording ? Icons.stop : Icons.mic),
                       label: Text(_recording ? AppLocalizations.of(context)!.stopAndRecognize : AppLocalizations.of(context)!.record),
+                    ),
+                  ),
+                if (!kIsWeb)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: IconButton.outlined(
+                      onPressed: _loading ? null : _pickImage,
+                      icon: const Icon(Icons.photo_library),
+                      tooltip: '相册',
+                    ),
+                  ),
+                if (!kIsWeb)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: IconButton.outlined(
+                      onPressed: _loading ? null : _takePhoto,
+                      icon: const Icon(Icons.camera_alt),
+                      tooltip: '拍照',
                     ),
                   ),
                 FilledButton(

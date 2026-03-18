@@ -10,13 +10,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.constants.modes import UnifiedMode, normalize_mode
 from app.core.config import settings
 from app.models.travel import TravelPlan
 from app.models.user import User, TokenRecord
 from app.schemas.travel import TravelPlanResponse
-from app.services.travel.travel_service import TravelService
-from app.services.user.user_context_service import UserContextService
-from app.services.user.ai_client import DeepSeekClient
+from app.services.orchestrator.task_orchestrator import TaskOrchestrator
 
 
 async def create_travel_plan_for_user(
@@ -31,8 +30,9 @@ async def create_travel_plan_for_user(
     days: Optional[int] = None,
     preferences: Optional[List[str]] = None,
     plan_type: str = "auto",
-    attraction_mode: str = "balanced",
+    mode: str = UnifiedMode.STANDARD.value,
     learning_mode: bool = False,
+    constraint_set: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     生成规划、扣 Token、落库，返回可直接构造 TravelPlanResponse 的字典。
@@ -49,26 +49,36 @@ async def create_travel_plan_for_user(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail=f"Token 余额不足，需要 {settings.TOKEN_TRAVEL_PLANNING} Tokens",
         )
-    # 根据用户自定义 AI 配置构建客户端
-    ds_client = await DeepSeekClient.from_user_config(user_id, db)
-    svc = TravelService(deepseek_client=ds_client)
-    # 构建用户个性化上下文 (RAG)
-    user_ctx = await UserContextService.build_travel_context(user_id, db)
-    user_context_snippet = user_ctx.get("prompt_snippet", "")
-
-    plan_result = await svc.generate_plan(
-        voice_input=voice_input,
-        text_input=text_input,
-        destination=destination,
-        start_date=start_date,
-        end_date=end_date,
-        days=days,
-        preferences=preferences,
+    try:
+        normalized_mode = normalize_mode(mode, default=UnifiedMode.STANDARD)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    orchestrator = TaskOrchestrator()
+    orchestrated = await orchestrator.execute(
+        user_id=user_id,
+        db=db,
+        payload={
+            "voice_input": voice_input,
+            "transcript": voice_input,
+            "text_input": text_input,
+            "destination": destination,
+            "start_date": start_date,
+            "end_date": end_date,
+            "days": days,
+            "preferences": preferences,
+            "plan_type": plan_type or "auto",
+            "mode": normalized_mode.value,
+            "constraint_set": constraint_set,
+        },
+        primary_modality="voice" if voice_input and not text_input else "text",
+        domain_hint="travel",
         learning_mode=learning_mode,
-        plan_type=plan_type or "auto",
-        attraction_mode=attraction_mode or "balanced",
-        user_context_snippet=user_context_snippet,
+        mode=normalized_mode.value,
     )
+    plan_result = orchestrated["data"]
     token_cost = settings.TOKEN_TRAVEL_PLANNING
     if plan_result.get("has_dual_plan", False):
         token_cost = settings.TOKEN_TRAVEL_PLANNING * 2
@@ -102,6 +112,10 @@ async def create_travel_plan_for_user(
     await db.refresh(travel_plan)
     resp = TravelPlanResponse(
         success=True,
+        protocol_version=plan_result.get("protocol_version", "v1"),
+        mode=plan_result["mode"],
+        planning=plan_result["planning"],
+        reasoning=plan_result["reasoning"],
         plan_id=travel_plan.id,
         title=plan_result["title"],
         destination=plan_result["destination"],
@@ -124,5 +138,17 @@ async def create_travel_plan_for_user(
         route=plan_result.get("route"),
         real_time_weather=plan_result.get("real_time_weather"),
         timeline=plan_result.get("timeline"),
+        constraint_set=plan_result.get("constraint_set"),
+        best_plan=plan_result.get("best_plan"),
+        secondary_plan=plan_result.get("secondary_plan"),
+        rejected_plans=plan_result.get("rejected_plans", []),
+        primary_plan=plan_result.get("primary_plan"),
+        alternate_weather_plan=plan_result.get("alternate_weather_plan"),
+        switch_conditions=plan_result.get("switch_conditions", []),
+        weather_impacted_items=plan_result.get("weather_impacted_items", []),
+        recommended_area_to_stay=plan_result.get("recommended_area_to_stay"),
+        meal_spot_insertions=plan_result.get("meal_spot_insertions", []),
+        travel_dining_balance_notes=plan_result.get("travel_dining_balance_notes", []),
+        weather_context=plan_result.get("weather_context"),
     )
     return resp.model_dump()

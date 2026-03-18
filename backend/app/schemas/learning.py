@@ -1,7 +1,12 @@
 # backend/app/schemas/learning.py
 from enum import Enum
-from typing import List, Dict
-from pydantic import BaseModel
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, Field
+
+from app.schemas.common.planning import PlanningPayload, ValidationCheck
+from app.schemas.common.reasoning import ReasoningPayload
 
 
 class DecisionTag(str, Enum):
@@ -185,3 +190,98 @@ class LearningInsights(BaseModel):
     reasoning_steps: List[str] = []            # 推理步骤
     key_factors: Dict[str, str] = {}           # 关键决策因素
     alternatives: List[str] = []               # 备选方案说明
+
+
+class LearningStage(str, Enum):
+    REQUIREMENT_ANALYSIS = "requirement_analysis"
+    RESOURCE_RETRIEVAL = "resource_retrieval"
+    DECISION_MAKING = "decision_making"
+    VALIDATION = "validation"
+
+
+class LearningDomain(str, Enum):
+    TRAVEL = "travel"
+    DINING = "dining"
+
+
+class LearningSessionSnapshot(BaseModel):
+    session_id: int
+    domain: LearningDomain
+    current_stage: LearningStage
+    follow_up_points: List[str] = Field(default_factory=list)
+    confirmed_constraints: Dict[str, Any] = Field(default_factory=dict)
+    last_validation_result: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    updated_at: datetime
+
+
+class LearningTaskState(BaseModel):
+    planning: PlanningPayload
+    reasoning: ReasoningPayload
+    validation_checks: List[ValidationCheck] = Field(default_factory=list)
+    failed_checks: List[str] = Field(default_factory=list)
+    adjustment_actions: List[str] = Field(default_factory=list)
+
+
+class LearningStartRequest(BaseModel):
+    domain: LearningDomain
+    mode: Optional[str] = "standard"
+    task_payload: Dict[str, Any] = Field(default_factory=dict)
+
+
+class LearningStartResponse(BaseModel):
+    success: bool = True
+    session: LearningSessionSnapshot
+    state: LearningTaskState
+
+
+class LearningSessionActionRequest(BaseModel):
+    session_id: int
+
+
+class LearningNextStepResponse(BaseModel):
+    success: bool = True
+    session: LearningSessionSnapshot
+    current_layer: str
+    layer_title: str
+    layer_summary: Optional[str] = None
+    items: List[Dict[str, str]] = Field(default_factory=list)
+
+
+class LearningAskWhyRequest(BaseModel):
+    session_id: int
+    question: str
+    target_option: Optional[str] = None
+
+
+class LearningAskWhyResponse(BaseModel):
+    success: bool = True
+    session: LearningSessionSnapshot
+    answer: str
+    cited_layers: List[str] = Field(default_factory=list)
+    suggested_next_stage: Optional[str] = None
+
+
+class LearningConfirmConstraintRequest(BaseModel):
+    session_id: int
+    constraint_key: str
+    constraint_value: Any
+    note: Optional[str] = None
+
+
+class LearningConfirmConstraintResponse(BaseModel):
+    success: bool = True
+    session: LearningSessionSnapshot
+    confirmed_constraints: Dict[str, Any] = Field(default_factory=dict)
+    suggested_action: str
+
+
+class LearningReplanRequest(BaseModel):
+    session_id: int
+    extra_constraints: Dict[str, Any] = Field(default_factory=dict)
+
+
+class LearningReplanResponse(BaseModel):
+    success: bool = True
+    session: LearningSessionSnapshot
+    state: LearningTaskState

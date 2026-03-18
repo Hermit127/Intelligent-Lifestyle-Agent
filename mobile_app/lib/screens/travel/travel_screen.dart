@@ -31,9 +31,13 @@ class _TravelScreenState extends State<TravelScreen> {
   Map<String, dynamic>? _weatherForecast;
   String _selectedPlanType = 'auto';
   bool _showPlanTypeDialog = false;
+
+  // Dual-plan toggle state
+  Map<String, dynamic>? _sunnyPlan;
+  Map<String, dynamic>? _rainyPlan;
+  String _activePlanView = 'sunny'; // 'sunny' or 'rainy'
   
-  // 新增：景点推荐模式
-  String _attractionMode = 'balanced'; // explorer/normal/balanced
+  String _attractionMode = 'standard'; // exploratory/conservative/standard
   List<String> _userPreferences = [];
   
   // 新增：旅游天数选择
@@ -106,6 +110,15 @@ class _TravelScreenState extends State<TravelScreen> {
         setState(() {
           _planResult = result;
           _weatherForecast = result['weather_forecast'];
+
+          // Capture dual plans if available (plan_type == 'both')
+          if (result['sunny_plan'] != null) {
+            _sunnyPlan = result['sunny_plan'] as Map<String, dynamic>;
+          }
+          if (result['rainy_plan'] != null) {
+            _rainyPlan = result['rainy_plan'] as Map<String, dynamic>;
+          }
+          _activePlanView = 'sunny';
           
           // 解析学习模式数据
           if (result['learning_insights'] != null) {
@@ -330,25 +343,25 @@ class _TravelScreenState extends State<TravelScreen> {
                             icon: '🔍',
                             label: '尝鲜模式',
                             subtitle: '小众景点',
-                            value: 'explorer',
+                            value: 'exploratory',
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: _buildAttractionModeChip(
                             icon: '👤',
-                            label: '普通模式',
+                            label: '保守模式',
                             subtitle: '基于偏好',
-                            value: 'normal',
+                            value: 'conservative',
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: _buildAttractionModeChip(
                             icon: '⚖️',
-                            label: '平衡模式',
+                            label: '标准模式',
                             subtitle: '推荐',
-                            value: 'balanced',
+                            value: 'standard',
                           ),
                         ),
                       ],
@@ -686,7 +699,11 @@ class _TravelScreenState extends State<TravelScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        
+
+        // Dual-plan toggle (sunny/rainy)
+        if (_sunnyPlan != null && _rainyPlan != null)
+          _buildDualPlanToggle(),
+
         // 时间轴视图（如果有）
         _buildTimelineView(),
         
@@ -732,9 +749,85 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
           ),
         ],
+
+        // Cross-domain dining recommendations
+        _buildMealRecommendations(),
       ],
     );
   }
+
+  Widget _buildMealRecommendations() {
+    final crossDomain = _planResult?['cross_domain_linkage'] as Map<String, dynamic>?;
+    if (crossDomain == null) return const SizedBox.shrink();
+
+    final meals = crossDomain['meal_insertions'] as List? ?? [];
+    final balanceNotes = crossDomain['balance_notes'] as List? ?? [];
+
+    if (meals.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Icon(Icons.restaurant, color: Colors.orange.shade700),
+            const SizedBox(width: 8),
+            const Text(
+              '餐饮推荐',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...meals.map((meal) {
+          final m = meal as Map<String, dynamic>? ?? {};
+          final mealType = m['meal_type'] ?? 'lunch';
+          final mealLabel = {'breakfast': '早餐', 'lunch': '午餐', 'dinner': '晚餐'}[mealType] ?? mealType;
+          final icon = {'breakfast': Icons.free_breakfast, 'lunch': Icons.lunch_dining, 'dinner': Icons.dinner_dining}[mealType] ?? Icons.restaurant;
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            color: Colors.orange.shade50,
+            child: ListTile(
+              leading: Icon(icon, color: Colors.orange.shade700),
+              title: Text('$mealLabel：${m['restaurant_name'] ?? ''}'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (m['address'] != null)
+                    Text(m['address'], style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  if (m['reason'] != null)
+                    Text(m['reason'], style: const TextStyle(fontSize: 12)),
+                  if (m['estimated_cost'] != null)
+                    Text('人均约 ${m['estimated_cost']} 元', style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
+                ],
+              ),
+              isThreeLine: true,
+            ),
+          );
+        }),
+        if (balanceNotes.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: balanceNotes.map((note) =>
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${note.toString()}', style: const TextStyle(fontSize: 13)),
+                  ),
+                ).toList(),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   
   /// 时间轴视图展示 - 简化版本
   Widget _buildTimelineView() {
@@ -757,6 +850,120 @@ class _TravelScreenState extends State<TravelScreen> {
     }
   }
   
+  Widget _buildDualPlanToggle() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '双方案切换',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildPlanToggleButton(
+                      icon: Icons.wb_sunny,
+                      label: '晴天方案',
+                      isActive: _activePlanView == 'sunny',
+                      color: Colors.orange,
+                      onTap: () {
+                        setState(() {
+                          _activePlanView = 'sunny';
+                          _planResult = {..._planResult!, ..._sunnyPlan!};
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildPlanToggleButton(
+                      icon: Icons.umbrella,
+                      label: '雨天方案',
+                      isActive: _activePlanView == 'rainy',
+                      color: Colors.blue,
+                      onTap: () {
+                        setState(() {
+                          _activePlanView = 'rainy';
+                          _planResult = {..._planResult!, ..._rainyPlan!};
+                        });
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              if (_activePlanView == 'rainy') ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: Colors.blue.shade700),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          '雨天方案已优先室内景点，并缩短户外停留时间',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlanToggleButton({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        decoration: BoxDecoration(
+          color: isActive ? color.withValues(alpha: 0.15) : Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isActive ? color : Colors.grey.shade300,
+            width: isActive ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: isActive ? color : Colors.grey, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                color: isActive ? color : Colors.grey,
+                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDayItinerary(Map<String, dynamic> day) {
     final dayTitle = day['day_title'] ?? '';
     final activities = day['activities'] as List? ?? [];
@@ -1277,14 +1484,14 @@ class _TravelScreenState extends State<TravelScreen> {
         
         String message = '';
         switch (value) {
-          case 'explorer':
-            message = '已选择尝鲜模式：将推荐小众景点';
+          case 'exploratory':
+            message = '已选择尝新模式：将推荐小众景点';
             break;
-          case 'normal':
-            message = '已选择普通模式：将根据您的偏好推荐';
+          case 'conservative':
+            message = '已选择保守模式：将根据您的偏好推荐';
             break;
-          case 'balanced':
-            message = '已选择平衡模式：兼顾热门和小众';
+          case 'standard':
+            message = '已选择标准模式：兼顾热门和小众';
             break;
         }
         

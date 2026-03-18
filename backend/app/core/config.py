@@ -42,7 +42,31 @@ class Settings(BaseSettings):
     
     DEEPSEEK_API_KEY: str = "sk-91a9b5248d3b4f5aa4656b01169d0999"
     DEEPSEEK_API_BASE: str = "https://api.deepseek.com/v1"
+    EMBEDDING_API_KEY: Optional[str] = None
+    EMBEDDING_API_BASE: Optional[str] = None
+    EMBEDDING_MODEL: str = "text-embedding-3-small"
+    EMBEDDING_DIMENSION: int = 256
+    RAG_TOP_K: int = 5
+
+    # Generation pipeline (GIER)
+    ENABLE_GIER_PIPELINE: bool = True
+    ENABLE_GIER_TRAVEL_GIER: bool = True
+    ENABLE_GIER_DINING_GIER: bool = True
+    ENABLE_GIER_LEARNING_GIER: bool = True
+    GIER_USE_LLM_ASSIST: bool = False
+    GIER_MAX_REVISION_ROUNDS: int = 1
+    GIER_MIN_PASS_THRESHOLD: float = 75.0
+    GIER_FAIL_OPEN: bool = True
     
+    # Milvus 向量数据库
+    MILVUS_HOST: str = "localhost"
+    MILVUS_PORT: int = 19530
+    MILVUS_COLLECTION_PREFIX: str = "lifestyle"
+
+    # ReAct 自主循环
+    REACT_MAX_STEPS: int = 8
+    REACT_LLM_MODEL: str = "deepseek-chat"
+
     # 地图API（硬编码方式）
     AMAP_API_KEY: str = "476f2a1254a75e35740c3551683deddb"
     

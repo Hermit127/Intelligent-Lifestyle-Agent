@@ -10,6 +10,7 @@ from sqlalchemy import select, desc, func, case
 from app.db.session import get_db
 from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
+from app.models.preference_memory import PreferenceFact
 from app.models.travel import TravelPlan
 from app.schemas.user import (
     UserProfile,
@@ -31,14 +32,38 @@ from app.schemas.user import (
     DailyStatusUpdate,
     DailyStatusResponse,
     DailyStatusHistoryResponse,
+    PreferredModeUpdate,
+    PreferredModeResponse,
 )
 from app.core.security import get_current_user_id, verify_password, get_password_hash
 from app.core.config import settings
+from app.services.rag.retriever import PreferenceRetriever
+from app.services.user.preference_merge_service import PreferenceMergeService
 import json
 import uuid
 from pathlib import Path
 
 router = APIRouter()
+
+
+def _serialize_preference_fact(fact: PreferenceFact) -> dict:
+    return {
+        "id": fact.id,
+        "namespace": fact.namespace,
+        "key": fact.key,
+        "value": json.loads(fact.value_json) if fact.value_json else None,
+        "source_type": fact.source_type,
+        "source_domain": fact.source_domain,
+        "confidence": fact.confidence,
+        "priority": fact.priority,
+        "is_hard_constraint": bool(fact.is_hard_constraint),
+        "allow_multiple": bool(fact.allow_multiple),
+        "effective_until": fact.effective_until,
+        "is_active": bool(fact.is_active),
+        "summary_text": fact.summary_text,
+        "created_at": fact.created_at,
+        "updated_at": fact.updated_at,
+    }
 
 
 def _delete_avatar_file_if_local(avatar_url: str | None) -> None:
@@ -109,10 +134,40 @@ async def update_profile(
         user.nickname = profile_data.nickname
     if profile_data.avatar_url is not None:
         user.avatar_url = profile_data.avatar_url
+    fact_inputs = []
     if profile_data.allergies is not None:
-        user.allergies = json.dumps(profile_data.allergies, ensure_ascii=False)
+        fact_inputs.extend([
+            {
+                "namespace": "allergy",
+                "key": allergy,
+                "value": True,
+                "source_type": "explicit_user",
+                "source_domain": "profile",
+                "priority": 100,
+                "is_hard_constraint": True,
+                "allow_multiple": False,
+            }
+            for allergy in profile_data.allergies
+        ])
     if profile_data.dietary_preferences is not None:
-        user.dietary_preferences = json.dumps(profile_data.dietary_preferences, ensure_ascii=False)
+        fact_inputs.extend([
+            {
+                "namespace": "dietary_preference",
+                "key": "favorite_item",
+                "value": preference,
+                "source_type": "explicit_user",
+                "source_domain": "profile",
+                "priority": 70,
+                "allow_multiple": True,
+            }
+            for preference in profile_data.dietary_preferences
+        ])
+    if fact_inputs:
+        await PreferenceMergeService().merge_preferences(
+            user_id=user_id,
+            db=db,
+            fact_inputs=fact_inputs,
+        )
     
     user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
@@ -320,6 +375,7 @@ async def get_user_stats(
 # ===== 用户偏好 =====
 @router.get("/preferences", response_model=UserPreferencesResponse)
 async def get_preferences(
+    q: str | None = None,
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
@@ -333,9 +389,26 @@ async def get_preferences(
             detail="用户不存在"
         )
     
+    merge_service = PreferenceMergeService()
+    facts = await merge_service.list_active_facts(user_id=user_id, db=db)
+    retriever = PreferenceRetriever()
+    retrieval = await retriever.retrieve(
+        user_id=user_id,
+        db=db,
+        query_text=q or "user preferences",
+        domain="profile",
+    )
     return UserPreferencesResponse(
         allergies=json.loads(user.allergies) if user.allergies else None,
-        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None
+        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None,
+        facts=[_serialize_preference_fact(fact) for fact in facts],
+        retrieval_hits=[
+            *retrieval.get("preference_hits", []),
+            *retrieval.get("history_hits", []),
+            *retrieval.get("feedback_hits", []),
+        ],
+        merge_results=[],
+        resolved_constraints=retrieval.get("resolved_constraints", []),
     )
 
 
@@ -355,19 +428,72 @@ async def update_preferences(
             detail="用户不存在"
         )
     
-    # 更新偏好设置
+    fact_inputs = list(preferences_data.facts or [])
     if preferences_data.allergies is not None:
-        user.allergies = json.dumps(preferences_data.allergies, ensure_ascii=False)
+        fact_inputs.extend([
+            {
+                "namespace": "allergy",
+                "key": allergy,
+                "value": True,
+                "source_type": "explicit_user",
+                "source_domain": "profile",
+                "priority": 100,
+                "is_hard_constraint": True,
+                "allow_multiple": False,
+            }
+            for allergy in preferences_data.allergies
+        ])
     if preferences_data.dietary_preferences is not None:
-        user.dietary_preferences = json.dumps(preferences_data.dietary_preferences, ensure_ascii=False)
-    
+        fact_inputs.extend([
+            {
+                "namespace": "dietary_preference",
+                "key": "favorite_item",
+                "value": preference,
+                "source_type": "explicit_user",
+                "source_domain": "profile",
+                "priority": 70,
+                "allow_multiple": True,
+            }
+            for preference in preferences_data.dietary_preferences
+        ])
+
+    merge_service = PreferenceMergeService()
+    await merge_service.bootstrap_from_legacy_profile(user_id=user_id, db=db)
+    merge_results = await merge_service.merge_preferences(
+        user_id=user_id,
+        db=db,
+        fact_inputs=[item.model_dump() if hasattr(item, "model_dump") else item for item in fact_inputs],
+    )
+
     user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.commit()
     await db.refresh(user)
-    
+
+    facts = await merge_service.list_active_facts(user_id=user_id, db=db)
+    retriever = PreferenceRetriever()
+    retrieval = await retriever.retrieve(
+        user_id=user_id,
+        db=db,
+        query_text=" ".join(
+            [
+                *(preferences_data.allergies or []),
+                *(preferences_data.dietary_preferences or []),
+            ]
+        ) or "updated preferences",
+        domain="profile",
+    )
+
     return UserPreferencesResponse(
         allergies=json.loads(user.allergies) if user.allergies else None,
-        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None
+        dietary_preferences=json.loads(user.dietary_preferences) if user.dietary_preferences else None,
+        facts=[_serialize_preference_fact(fact) for fact in facts],
+        retrieval_hits=[
+            *retrieval.get("preference_hits", []),
+            *retrieval.get("history_hits", []),
+            *retrieval.get("feedback_hits", []),
+        ],
+        merge_results=merge_results,
+        resolved_constraints=retrieval.get("resolved_constraints", []),
     )
 
 
@@ -654,4 +780,53 @@ async def get_daily_status_history(
     return DailyStatusHistoryResponse(
         total=len(formatted_records),
         records=formatted_records
+    )
+
+
+MODE_DESCRIPTIONS = {
+    "conservative": "保守模式：优先推荐用户过往好评、低风险选项",
+    "standard": "标准模式：平衡新颖性与可靠性",
+    "exploratory": "尝新模式：侧重推荐小众特色产品",
+}
+
+
+@router.get("/preferred-mode", response_model=PreferredModeResponse)
+async def get_preferred_mode(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """获取用户全局偏好模式"""
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    mode = user.preferred_mode or "standard"
+    return PreferredModeResponse(
+        mode=mode,
+        description=MODE_DESCRIPTIONS.get(mode, MODE_DESCRIPTIONS["standard"]),
+    )
+
+
+@router.put("/preferred-mode", response_model=PreferredModeResponse)
+async def update_preferred_mode(
+    body: PreferredModeUpdate,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """更新用户全局偏好模式"""
+    from app.constants.modes import normalize_mode
+    try:
+        unified = normalize_mode(body.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.preferred_mode = unified.value
+    await db.commit()
+    return PreferredModeResponse(
+        mode=unified.value,
+        description=MODE_DESCRIPTIONS.get(unified.value, MODE_DESCRIPTIONS["standard"]),
     )

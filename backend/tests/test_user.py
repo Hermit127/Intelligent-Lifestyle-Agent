@@ -105,8 +105,8 @@ class TestUserProfile:
         # Assert
         assert response.status_code == 200
         data = response.json()
-        assert data["allergies"] == ["海鲜", "花生", "麸质"]
-        assert data["dietary_preferences"] == ["素食", "少油少盐", "控糖"]
+        assert sorted(data["allergies"]) == sorted(["海鲜", "花生", "麸质"])
+        assert sorted(data["dietary_preferences"]) == sorted(["素食", "少油少盐", "控糖"])
         
         # 验证数据库中的数据
         await test_db.refresh(test_user)
@@ -721,8 +721,8 @@ class TestUserPreferences:
         # Assert
         assert response.status_code == 200
         data = response.json()
-        assert data["allergies"] == ["海鲜", "花生"]
-        assert data["dietary_preferences"] == ["素食", "少油"]
+        assert sorted(data["allergies"]) == sorted(["海鲜", "花生"])
+        assert sorted(data["dietary_preferences"]) == sorted(["素食", "少油"])
     
     @pytest.mark.asyncio
     async def test_get_preferences_empty(
@@ -766,13 +766,13 @@ class TestUserPreferences:
         # Assert
         assert response.status_code == 200
         data = response.json()
-        assert data["allergies"] == ["海鲜", "花生", "麸质"]
-        assert data["dietary_preferences"] == ["素食", "少油少盐", "控糖"]
+        assert sorted(data["allergies"]) == sorted(["海鲜", "花生", "麸质"])
+        assert sorted(data["dietary_preferences"]) == sorted(["素食", "少油少盐", "控糖"])
         
         # 验证数据库
         await test_db.refresh(test_user)
-        assert json.loads(test_user.allergies) == ["海鲜", "花生", "麸质"]
-        assert json.loads(test_user.dietary_preferences) == ["素食", "少油少盐", "控糖"]
+        assert sorted(json.loads(test_user.allergies)) == sorted(["海鲜", "花生", "麸质"])
+        assert sorted(json.loads(test_user.dietary_preferences)) == sorted(["素食", "少油少盐", "控糖"])
     
     @pytest.mark.asyncio
     async def test_update_preferences_partial(

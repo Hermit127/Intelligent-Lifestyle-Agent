@@ -27,6 +27,13 @@ class DailyCalorieRecord(Base):
     consumed_protein_g = Column(Float, default=0, nullable=False)
     consumed_carbs_g = Column(Float, default=0, nullable=False)
     consumed_fat_g = Column(Float, default=0, nullable=False)
+    consumed_fiber_g = Column(Float, default=0, nullable=False)
+    consumed_sodium_mg = Column(Float, default=0, nullable=False)
+    consumed_sugar_g = Column(Float, default=0, nullable=False)
+    estimated_calories_total = Column(Integer, default=0, nullable=False)
+    exact_calories_total = Column(Integer, default=0, nullable=False)
+    estimated_entry_count = Column(Integer, default=0, nullable=False)
+    exact_entry_count = Column(Integer, default=0, nullable=False)
     
     created_at = Column(
         DateTime, 
@@ -56,6 +63,16 @@ class MealRecord(Base):
     # 菜品信息
     dishes_json = Column(Text, nullable=True)  # JSON格式存储菜品列表
     total_calories = Column(Integer, nullable=True)
+    protein_g = Column(Float, default=0, nullable=False)
+    carbs_g = Column(Float, default=0, nullable=False)
+    fat_g = Column(Float, default=0, nullable=False)
+    fiber_g = Column(Float, default=0, nullable=False)
+    sodium_mg = Column(Float, default=0, nullable=False)
+    sugar_g = Column(Float, default=0, nullable=False)
+    nutrition_precision = Column(String(20), default="estimated", nullable=False)
+    nutrition_source = Column(String(50), default="menu_analysis", nullable=False)
+    source_analysis_id = Column(Integer, nullable=True)
+    notes = Column(Text, nullable=True)
     
     # 预算
     budget = Column(Integer, nullable=True)  # 本餐预算（元）
