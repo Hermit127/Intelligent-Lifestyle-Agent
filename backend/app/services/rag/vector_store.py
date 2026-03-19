@@ -74,9 +74,9 @@ def _ensure_collection(name: str, dim: int) -> "Collection":
     schema = CollectionSchema(fields, description=name)
     col = Collection(name, schema)
     col.create_index("embedding", {
-        "index_type": "IVF_FLAT",
+        "index_type": "FLAT",
         "metric_type": "COSINE",
-        "params": {"nlist": 128},
+        "params": {},
     })
     col.load()
     return col
