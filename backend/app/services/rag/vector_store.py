@@ -39,20 +39,23 @@ def _collection_name(user_id: int, collection: str) -> str:
 
 
 def _ensure_connection() -> bool:
+    """Connect to Milvus Lite via local file URI.
+
+    Milvus Lite runs in-process and stores data in a single .db file,
+    eliminating the need for external etcd / MinIO / Milvus Standalone
+    containers.  When ``pymilvus`` or ``milvus-lite`` is not installed
+    the function returns ``False`` and callers fall back to SQL.
+    """
     if not _milvus_available:
         return False
     try:
         if not connections.has_connection("default"):
-            connections.connect(
-                alias="default",
-                host=settings.MILVUS_HOST,
-                port=str(settings.MILVUS_PORT),
-                timeout=3,
-            )
+            db_path = settings.MILVUS_LITE_DB_PATH
+            connections.connect(alias="default", uri=db_path)
         connections.get_connection_addr("default")
         return True
     except Exception as exc:
-        logger.warning("Milvus connection failed, falling back to SQL: %s", exc)
+        logger.warning("Milvus Lite connection failed, falling back to SQL: %s", exc)
         return False
 
 

@@ -58,9 +58,8 @@ class Settings(BaseSettings):
     GIER_MIN_PASS_THRESHOLD: float = 75.0
     GIER_FAIL_OPEN: bool = True
     
-    # Milvus 向量数据库
-    MILVUS_HOST: str = "localhost"
-    MILVUS_PORT: int = 19530
+    # Milvus Lite 向量数据库（进程内运行，通过本地 .db 文件存储）
+    MILVUS_LITE_DB_PATH: str = "./data/milvus_lite.db"
     MILVUS_COLLECTION_PREFIX: str = "lifestyle"
 
     # ReAct 自主循环

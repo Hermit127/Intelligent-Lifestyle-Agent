@@ -16,8 +16,7 @@ services:
       POSTGRES_PASSWORD: lifestyle_pass
       DATABASE_URL: postgresql://lifestyle_user:lifestyle_pass@test_db:5432/lifestyle_agent_test
       TEST_DATABASE_URL: postgresql+asyncpg://lifestyle_user:lifestyle_pass@test_db:5432/lifestyle_agent_test
-      MILVUS_HOST: __disabled__
-      MILVUS_PORT: 19530
+      MILVUS_LITE_DB_PATH: ./data/milvus_lite_test.db
 
   # --- 2. 数据库服务 ---
   test_db:

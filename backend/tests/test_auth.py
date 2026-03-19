@@ -107,6 +107,26 @@ class TestRegister:
         # Assert
         assert response.status_code == 422  # Validation error
 
+    @pytest.mark.asyncio
+    async def test_register_missing_username(self, client: AsyncClient):
+        """测试缺少用户名"""
+        user_data = {"password": "password123"}
+        response = await client.post("/api/v1/auth/register", json=user_data)
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_register_empty_body(self, client: AsyncClient):
+        """测试空请求体"""
+        response = await client.post("/api/v1/auth/register", json={})
+        assert response.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_register_username_too_short(self, client: AsyncClient):
+        """测试用户名过短（小于3字符）"""
+        user_data = {"username": "ab", "password": "password123"}
+        response = await client.post("/api/v1/auth/register", json=user_data)
+        assert response.status_code == 422
+
 
 class TestLogin:
     """用户登录测试"""

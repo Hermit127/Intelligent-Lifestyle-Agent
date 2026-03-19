@@ -30,10 +30,9 @@ jobs:
           sleep 2
         done
 
-    - name: 执行全量测试 (含覆盖率 + Milvus Lite 集成测试)
+    - name: 执行全量测试 (含覆盖率)
       run: |
         docker compose -f docker-compose.test.yml exec -T \
-          -e MILVUS_HOST=__disabled__ \
           app \
           pytest -v \
           --junitxml=test-results/report.xml \
