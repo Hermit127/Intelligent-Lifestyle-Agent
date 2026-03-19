@@ -188,15 +188,18 @@ class VectorStore:
             )
             for hits in results:
                 for hit in hits:
+                    entity = hit.entity
                     meta = {}
                     try:
-                        meta = json.loads(hit.entity.get("metadata_json", "{}"))
+                        raw_meta = entity.get("metadata_json") if hasattr(entity, "get") else getattr(entity, "metadata_json", "{}")
+                        meta = json.loads(raw_meta or "{}")
                     except (json.JSONDecodeError, TypeError):
                         pass
+                    raw_content = entity.get("content") if hasattr(entity, "get") else getattr(entity, "content", "")
                     all_hits.append({
                         "collection": coll,
                         "document_key": hit.id,
-                        "content": hit.entity.get("content", ""),
+                        "content": raw_content or "",
                         "score": float(hit.score),
                         "source": coll,
                         "metadata": meta,

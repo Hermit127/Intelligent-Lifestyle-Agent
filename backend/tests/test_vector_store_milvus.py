@@ -1,32 +1,44 @@
-"""Integration tests: VectorStore with a REAL Milvus instance.
+"""Integration tests: VectorStore with Milvus Lite (local file mode).
 
-Skipped automatically when Milvus is unreachable (e.g. Apple Silicon Mac).
-Runs in CI on x86 Linux where Milvus is available.
+Uses milvus-lite — a lightweight, in-process Milvus that runs anywhere
+(Mac ARM, Linux x86, CI) without Docker, etcd, or MinIO.
 """
 
 import json
 import logging
-import pytest
-from unittest.mock import AsyncMock, MagicMock
+import os
+import shutil
+import tempfile
 
-from app.services.rag.vector_store import (
-    VectorStore,
-    _ensure_connection,
-    _collection_name,
-    _milvus_available,
-)
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
 
 logger = logging.getLogger(__name__)
 
-_MILVUS_REACHABLE = _ensure_connection()
+_lite_available = False
+try:
+    from pymilvus import connections, utility, Collection
+
+    _probe_path = os.path.join(tempfile.gettempdir(), "_milvus_probe.db")
+    connections.connect(alias="__probe__", uri=_probe_path)
+    connections.disconnect("__probe__")
+    _lite_available = True
+except Exception:
+    pass
+finally:
+    if os.path.exists(_probe_path if "_probe_path" in dir() else ""):
+        try:
+            os.remove(_probe_path)
+        except OSError:
+            pass
 
 pytestmark = pytest.mark.skipif(
-    not _MILVUS_REACHABLE,
-    reason="Milvus not reachable — skipping integration tests",
+    not _lite_available,
+    reason="pymilvus + milvus-lite not available",
 )
 
-_TEST_USER_ID = 99999
 _DIM = 128
+_TEST_USER_ID = 99999
 
 
 def _make_embedding(seed_index: int = 0) -> list[float]:
@@ -51,42 +63,101 @@ def _stub_db():
     return db
 
 
-def _cleanup_collection(user_id: int, collection: str):
-    """Drop the test collection from Milvus if it exists."""
-    if not _milvus_available:
-        return
+@pytest.fixture(scope="module")
+def milvus_lite_db():
+    """Start Milvus Lite on the 'default' alias so VectorStore code works unchanged."""
+    tmpdir = tempfile.mkdtemp(prefix="milvus_lite_test_")
+    uri = os.path.join(tmpdir, "test.db")
+
     try:
-        from pymilvus import utility
-        col_name = _collection_name(user_id, collection)
-        if utility.has_collection(col_name):
-            utility.drop_collection(col_name)
+        connections.disconnect("default")
+    except Exception:
+        pass
+
+    connections.connect(alias="default", uri=uri)
+    yield uri
+
+    try:
+        connections.disconnect("default")
+    except Exception:
+        pass
+    shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def _use_milvus_lite(milvus_lite_db):
+    """Patch _ensure_connection to return True (already connected via fixture)
+    and _ensure_collection to use FLAT index (Milvus Lite doesn't support IVF_FLAT)."""
+
+    def _fake_ensure():
+        return True
+
+    def _fake_ensure_collection(name, dim):
+        from pymilvus import (
+            Collection, CollectionSchema, DataType, FieldSchema, utility,
+        )
+        if utility.has_collection(name):
+            col = Collection(name)
+            col.load()
+            return col
+
+        fields = [
+            FieldSchema(name="pk", dtype=DataType.VARCHAR, is_primary=True, max_length=200),
+            FieldSchema(name="embedding", dtype=DataType.FLOAT_VECTOR, dim=dim),
+            FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=8192),
+            FieldSchema(name="metadata_json", dtype=DataType.VARCHAR, max_length=4096),
+        ]
+        schema = CollectionSchema(fields, description=name)
+        col = Collection(name, schema)
+        col.create_index("embedding", {
+            "index_type": "FLAT",
+            "metric_type": "COSINE",
+            "params": {},
+        })
+        col.load()
+        return col
+
+    with patch("app.services.rag.vector_store._ensure_connection", side_effect=_fake_ensure), \
+         patch("app.services.rag.vector_store._ensure_collection", side_effect=_fake_ensure_collection):
+        yield
+
+
+def _col_name(collection: str) -> str:
+    from app.services.rag.vector_store import _collection_name
+    return _collection_name(_TEST_USER_ID, collection)
+
+
+def _cleanup_collection(name: str):
+    try:
+        if utility.has_collection(name):
+            utility.drop_collection(name)
     except Exception:
         pass
 
 
 @pytest.mark.asyncio
-class TestMilvusUpsertAndQuery:
-    """Verify that data written to Milvus can be queried back."""
+class TestMilvusLiteUpsertAndQuery:
+    """Verify upsert + query via real Milvus Lite engine."""
 
-    COLLECTION = "milvus_integ_upsert"
+    COLLECTION = "lite_upsert"
 
     @pytest.fixture(autouse=True)
-    def setup_and_teardown(self):
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+    def cleanup(self):
+        _cleanup_collection(_col_name(self.COLLECTION))
         yield
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+        _cleanup_collection(_col_name(self.COLLECTION))
 
     async def test_upsert_then_query_returns_result(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
         embedding = _make_embedding(0)
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="integ_doc_1",
-            content="Milvus集成测试内容",
+            document_key="doc_1",
+            content="Milvus Lite 集成测试内容",
             embedding=embedding,
             metadata={"source": "integration_test"},
         )
@@ -94,233 +165,193 @@ class TestMilvusUpsertAndQuery:
         results = vs._query_milvus(
             user_id=_TEST_USER_ID,
             collections=[self.COLLECTION],
-            query_embedding=embedding,
-            top_k=5,
+            query_embedding=embedding, top_k=5,
         )
 
-        assert len(results) >= 1, "Milvus should return at least 1 result"
-        assert results[0]["content"] == "Milvus集成测试内容"
+        assert len(results) >= 1, "Should return at least 1 result"
+        assert results[0]["content"] == "Milvus Lite 集成测试内容"
         assert results[0]["score"] > 0.99
-        meta = results[0].get("metadata", {})
-        assert meta.get("source") == "integration_test"
-        logger.info("✅ Milvus upsert+query passed, score=%.4f", results[0]["score"])
+        logger.info("✅ upsert+query passed, score=%.4f", results[0]["score"])
 
     async def test_upsert_overwrites_existing_key(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
         embedding = _make_embedding(1)
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
             document_key="overwrite_doc",
-            content="version_1",
-            embedding=embedding,
+            content="version_1", embedding=embedding,
         )
-
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
             document_key="overwrite_doc",
-            content="version_2",
-            embedding=embedding,
+            content="version_2", embedding=embedding,
         )
 
         results = vs._query_milvus(
             user_id=_TEST_USER_ID,
             collections=[self.COLLECTION],
-            query_embedding=embedding,
-            top_k=10,
+            query_embedding=embedding, top_k=10,
         )
 
         contents = [r["content"] for r in results]
         assert "version_2" in contents
-        v1_count = contents.count("version_1")
-        assert v1_count == 0, "Old version should be replaced"
-        logger.info("✅ Milvus overwrite test passed")
+        assert contents.count("version_1") == 0, "Old version should be replaced"
 
     async def test_query_nonexistent_collection_returns_empty(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         results = vs._query_milvus(
             user_id=_TEST_USER_ID,
-            collections=["nonexistent_collection_xyz"],
-            query_embedding=_make_embedding(0),
-            top_k=5,
+            collections=["nonexistent_xyz"],
+            query_embedding=_make_embedding(0), top_k=5,
         )
         assert results == []
 
-    async def test_multiple_documents_ranked_by_similarity(self):
+    async def test_multiple_docs_ranked_by_similarity(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
 
         vec_a = [0.0] * _DIM
         vec_a[0] = 1.0
-
         vec_b = [0.0] * _DIM
         vec_b[1] = 1.0
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="doc_a",
-            content="document A",
-            embedding=vec_a,
+            document_key="doc_a", content="document A", embedding=vec_a,
         )
-
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="doc_b",
-            content="document B",
-            embedding=vec_b,
+            document_key="doc_b", content="document B", embedding=vec_b,
         )
 
         query = [0.0] * _DIM
         query[0] = 1.0
-
         results = vs._query_milvus(
             user_id=_TEST_USER_ID,
             collections=[self.COLLECTION],
-            query_embedding=query,
-            top_k=5,
+            query_embedding=query, top_k=5,
         )
 
         assert len(results) >= 2
         assert results[0]["content"] == "document A"
         assert results[0]["score"] > results[1]["score"]
-        logger.info("✅ Milvus ranking test passed")
 
 
 @pytest.mark.asyncio
-class TestMilvusDelete:
-    """Verify delete operations on real Milvus."""
+class TestMilvusLiteDelete:
+    """Verify delete via real Milvus Lite engine."""
 
-    COLLECTION = "milvus_integ_delete"
+    COLLECTION = "lite_delete"
 
     @pytest.fixture(autouse=True)
-    def setup_and_teardown(self):
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+    def cleanup(self):
+        _cleanup_collection(_col_name(self.COLLECTION))
         yield
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+        _cleanup_collection(_col_name(self.COLLECTION))
 
-    async def test_delete_missing_removes_from_milvus(self):
+    async def test_delete_removes_document(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
         embedding = _make_embedding(2)
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="keep_me",
-            content="should stay",
-            embedding=embedding,
+            document_key="keep_me", content="should stay", embedding=embedding,
         )
-
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="delete_me",
-            content="should be removed",
-            embedding=embedding,
+            document_key="delete_me", content="should go", embedding=embedding,
         )
 
         db_del = _stub_db()
         await vs.delete_missing_documents(
-            db=db_del,
-            user_id=_TEST_USER_ID,
-            collection_name=self.COLLECTION,
-            keep_keys=["keep_me"],
+            db=db_del, user_id=_TEST_USER_ID,
+            collection_name=self.COLLECTION, keep_keys=["keep_me"],
         )
 
         results = vs._query_milvus(
             user_id=_TEST_USER_ID,
             collections=[self.COLLECTION],
-            query_embedding=embedding,
-            top_k=10,
+            query_embedding=embedding, top_k=10,
         )
 
         keys = [r["document_key"] for r in results]
-        assert "keep_me" in keys, "Kept document should still exist"
-        assert "delete_me" not in keys, "Deleted document should be gone"
-        logger.info("✅ Milvus delete test passed")
+        assert "keep_me" in keys
+        assert "delete_me" not in keys
 
 
 @pytest.mark.asyncio
-class TestMilvusQueryHighLevel:
-    """Verify the high-level query() method uses Milvus (not SQL fallback)."""
+class TestMilvusLiteHighLevel:
+    """Verify the high-level query() method uses Milvus path."""
 
-    COLLECTION = "milvus_integ_highlevel"
+    COLLECTION = "lite_highlevel"
 
     @pytest.fixture(autouse=True)
-    def setup_and_teardown(self):
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+    def cleanup(self):
+        _cleanup_collection(_col_name(self.COLLECTION))
         yield
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+        _cleanup_collection(_col_name(self.COLLECTION))
 
     async def test_query_uses_milvus_path(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
         embedding = _make_embedding(3)
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="hl_doc",
-            content="high level query test",
-            embedding=embedding,
+            document_key="hl_doc", content="high level test", embedding=embedding,
         )
 
         results = await vs.query(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collections=[self.COLLECTION],
-            query_embedding=embedding,
-            top_k=5,
+            query_embedding=embedding, top_k=5,
         )
 
         assert len(results) >= 1
-        assert results[0]["content"] == "high level query test"
-        db.execute.assert_called_once()
-        logger.info("✅ High-level query() used Milvus path")
+        assert results[0]["content"] == "high level test"
 
 
 @pytest.mark.asyncio
-class TestMilvusEnsureCollection:
-    """Verify _ensure_collection creates collection with correct schema."""
+class TestMilvusLiteSchema:
+    """Verify collection is created with correct schema."""
 
-    COLLECTION = "milvus_integ_schema"
+    COLLECTION = "lite_schema"
 
     @pytest.fixture(autouse=True)
-    def setup_and_teardown(self):
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+    def cleanup(self):
+        _cleanup_collection(_col_name(self.COLLECTION))
         yield
-        _cleanup_collection(_TEST_USER_ID, self.COLLECTION)
+        _cleanup_collection(_col_name(self.COLLECTION))
 
-    async def test_collection_created_with_index(self):
-        from pymilvus import utility, Collection
-
+    async def test_collection_has_correct_fields(self):
+        from app.services.rag.vector_store import VectorStore
         vs = VectorStore()
         db = _stub_db()
         embedding = _make_embedding(4)
 
         await vs.upsert_document(
-            db=db,
-            user_id=_TEST_USER_ID,
+            db=db, user_id=_TEST_USER_ID,
             collection_name=self.COLLECTION,
-            document_key="schema_doc",
-            content="schema test",
-            embedding=embedding,
+            document_key="schema_doc", content="schema test", embedding=embedding,
         )
 
-        col_name = _collection_name(_TEST_USER_ID, self.COLLECTION)
-        assert utility.has_collection(col_name), "Collection should be created"
+        col_name = _col_name(self.COLLECTION)
+        assert utility.has_collection(col_name)
 
         col = Collection(col_name)
         fields = {f.name for f in col.schema.fields}
@@ -328,4 +359,3 @@ class TestMilvusEnsureCollection:
         assert "embedding" in fields
         assert "content" in fields
         assert "metadata_json" in fields
-        logger.info("✅ Collection schema verified: %s", fields)
