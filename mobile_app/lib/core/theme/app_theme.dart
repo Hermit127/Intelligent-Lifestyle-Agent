@@ -1,48 +1,50 @@
 import 'package:flutter/material.dart';
 
-/// 应用主题配置
+/// iOS 26 Liquid Glass 风格主题配置
 class AppTheme {
-  // 主色调: 克制的中性色，避免蓝紫渐变观感
-  static const Color primaryColor = Color(0xFF2F3E46);
-  static const Color secondaryColor = Color(0xFF6B7F8E);
-  static const Color errorColor = Color(0xFFB23A48);
-  static const Color lightSurface = Color(0xFFF3F5F8);
-  static const Color darkSurface = Color(0xFF161C22);
-  
+  // iOS system colors
+  static const Color labelColor = Color(0xFF1C1C1E);
+  static const Color secondaryLabelColor = Color(0xFF636366);
+  static const Color accentBlue = Color(0xFF007AFF);
+  static const Color errorColor = Color(0xFFFF3B30);
+  static const Color lightSurface = Color(0xFFF2F2F7);
+  static const Color darkSurface = Color(0xFF000000);
+
   // 浅色主题
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     fontFamily: 'SF Pro Display',
-    primaryColor: primaryColor,
+    primaryColor: accentBlue,
     colorScheme: const ColorScheme.light(
-      primary: primaryColor,
-      secondary: secondaryColor,
+      primary: accentBlue,
+      secondary: secondaryLabelColor,
       error: errorColor,
+      surface: lightSurface,
     ),
     scaffoldBackgroundColor: lightSurface,
     appBarTheme: const AppBarTheme(
       centerTitle: true,
       elevation: 0,
       backgroundColor: Colors.transparent,
-      foregroundColor: Colors.black87,
+      foregroundColor: labelColor,
       titleTextStyle: TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w700,
-        color: Color(0xFF1D2630),
+        color: labelColor,
       ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: Colors.white.withOpacity(0.56),
+      color: Colors.white.withValues(alpha: 0.45),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: Colors.white.withOpacity(0.75), width: 1),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.6), width: 0.8),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primaryColor,
+        backgroundColor: accentBlue,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
@@ -52,43 +54,43 @@ class AppTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white.withOpacity(0.62),
+      fillColor: Colors.white.withValues(alpha: 0.50),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.8), width: 1),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6), width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: primaryColor, width: 2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: accentBlue, width: 1.5),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.8), width: 1),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.6), width: 0.8),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: primaryColor,
+        foregroundColor: accentBlue,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        side: BorderSide(color: primaryColor.withOpacity(0.5), width: 1.2),
+        side: BorderSide(color: accentBlue.withValues(alpha: 0.4), width: 1),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: primaryColor,
+        foregroundColor: accentBlue,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.white.withOpacity(0.58),
-      selectedColor: primaryColor.withOpacity(0.2),
-      labelStyle: const TextStyle(fontSize: 14, color: Color(0xFF1D2630)),
+      backgroundColor: Colors.white.withValues(alpha: 0.45),
+      selectedColor: accentBlue.withValues(alpha: 0.15),
+      labelStyle: const TextStyle(fontSize: 14, color: labelColor),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(100),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -98,17 +100,18 @@ class AppTheme {
       ),
     ),
   );
-  
+
   // 深色主题
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     fontFamily: 'SF Pro Display',
-    primaryColor: primaryColor,
+    primaryColor: accentBlue,
     colorScheme: const ColorScheme.dark(
-      primary: primaryColor,
-      secondary: secondaryColor,
+      primary: accentBlue,
+      secondary: secondaryLabelColor,
       error: errorColor,
+      surface: darkSurface,
     ),
     scaffoldBackgroundColor: darkSurface,
     appBarTheme: const AppBarTheme(
@@ -124,15 +127,15 @@ class AppTheme {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: Colors.white.withOpacity(0.08),
+      color: Colors.white.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: Colors.white.withOpacity(0.16), width: 1),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 0.8),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primaryColor,
+        backgroundColor: accentBlue,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
@@ -142,39 +145,38 @@ class AppTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: primaryColor,
+        foregroundColor: accentBlue,
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        side: BorderSide(color: Colors.white.withOpacity(0.35), width: 1.2),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 1),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white.withOpacity(0.1),
+      fillColor: Colors.white.withValues(alpha: 0.08),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.2), width: 1),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.6), width: 1.2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: accentBlue.withValues(alpha: 0.8), width: 1.2),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withOpacity(0.2), width: 1),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.white.withOpacity(0.1),
-      selectedColor: Colors.white.withOpacity(0.16),
+      backgroundColor: Colors.white.withValues(alpha: 0.08),
+      selectedColor: accentBlue.withValues(alpha: 0.2),
       labelStyle: const TextStyle(fontSize: 14, color: Colors.white),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(100),
       ),
     ),
   );
 }
-

@@ -64,8 +64,9 @@ class AppRouter {
           builder: (context, state, child) {
             final baseTheme = Theme.of(context);
             final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
-            const primaryText = Color(0xFF0F2B44);
-            const secondaryText = Color(0xFF1F4666);
+            const primaryText = Color(0xFF1C1C1E);
+            const secondaryText = Color(0xFF636366);
+            const accentBlue = Color(0xFF007AFF);
             final shellTheme = baseTheme.copyWith(
               scaffoldBackgroundColor: Colors.transparent,
               textTheme: baseTheme.textTheme.apply(
@@ -74,56 +75,62 @@ class AppRouter {
               ),
               iconTheme: const IconThemeData(color: secondaryText),
               appBarTheme: baseTheme.appBarTheme.copyWith(
-                backgroundColor: Colors.white.withValues(alpha: (cardOpacity * 0.45).clamp(0.16, 0.48)),
+                backgroundColor: Colors.white.withValues(alpha: (cardOpacity * 0.40).clamp(0.12, 0.42)),
                 foregroundColor: primaryText,
                 elevation: 0,
                 surfaceTintColor: Colors.transparent,
               ),
               dialogTheme: baseTheme.dialogTheme.copyWith(
-                backgroundColor: const Color(0xFFE7F2FA).withValues(alpha: 0.90),
+                backgroundColor: Colors.white.withValues(alpha: 0.88),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                 ),
               ),
               cardTheme: baseTheme.cardTheme.copyWith(
-                color: const Color(0xFFE5F1FA).withValues(alpha: cardOpacity),
+                color: Colors.white.withValues(alpha: cardOpacity),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62))),
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: (cardOpacity * 0.8).clamp(0.00, 0.60)),
+                    width: 0.8,
+                  ),
                 ),
               ),
               inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
                 filled: true,
-                fillColor: const Color(0xFFEAF4FB).withValues(alpha: (cardOpacity + 0.08).clamp(0.40, 0.94)),
+                fillColor: Colors.white.withValues(alpha: (cardOpacity * 0.65).clamp(0.28, 0.70)),
                 hintStyle: const TextStyle(color: secondaryText),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.52)),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.50)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.50)),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.48)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF9DE7F4), width: 1.2),
+                  borderSide: const BorderSide(color: accentBlue, width: 1.2),
                 ),
               ),
               chipTheme: baseTheme.chipTheme.copyWith(
-                backgroundColor: const Color(0xFFEAF4FB).withValues(alpha: (cardOpacity + 0.05).clamp(0.40, 0.92)),
-                selectedColor: const Color(0xFFD4EEF8).withValues(alpha: (cardOpacity + 0.22).clamp(0.55, 0.97)),
+                backgroundColor: Colors.white.withValues(alpha: (cardOpacity * 0.55).clamp(0.25, 0.65)),
+                selectedColor: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.40, 0.80)),
                 labelStyle: const TextStyle(color: primaryText, fontWeight: FontWeight.w600),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.46)),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.42)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(100),
+                ),
               ),
               elevatedButtonTheme: ElevatedButtonThemeData(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD4EEF8).withValues(alpha: (cardOpacity + 0.16).clamp(0.50, 0.96)),
+                  backgroundColor: Colors.white.withValues(alpha: (cardOpacity * 0.55).clamp(0.30, 0.70)),
                   foregroundColor: primaryText,
                   shadowColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.40)),
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.42)),
                   ),
                 ),
               ),

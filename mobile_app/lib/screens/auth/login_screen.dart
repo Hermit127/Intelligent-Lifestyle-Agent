@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -92,15 +94,19 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD4EEF8).withValues(alpha: 0.92),
+                          color: Colors.white.withValues(alpha: 0.35),
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.55),
+                            width: 0.8,
+                          ),
                         ),
                         child: const Icon(
                           Icons.auto_awesome,
-                          size: 74,
-                          color: Color(0xFF0F2B44),
+                          size: 68,
+                          color: Color(0xFF007AFF),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -110,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontSize: 30,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F2B44),
+                          color: Color(0xFF1C1C1E),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -119,109 +125,129 @@ class _LoginScreenState extends State<LoginScreen> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 15,
-                          color: Color(0xFF1F4666),
+                          color: Color(0xFF636366),
                         ),
                       ),
                       const SizedBox(height: 28),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE7F3FB).withValues(alpha: 0.64),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            children: [
-                            // 用户名输入
-                            TextFormField(
-                              controller: _usernameController,
-                              decoration: InputDecoration(
-                                labelText: l10n.username,
-                                hintText: l10n.pleaseEnterUsername,
-                                prefixIcon: const Icon(Icons.person_outline),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: const Alignment(-0.2, -1.0),
+                                end: const Alignment(0.2, 1.0),
+                                stops: const [0.0, 0.45, 1.0],
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.52),
+                                  Colors.white.withValues(alpha: 0.40),
+                                  Colors.white.withValues(alpha: 0.28),
+                                ],
                               ),
-                              textInputAction: TextInputAction.next,
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return l10n.pleaseEnterUsername;
-                                }
-                                if (value.length < 3) {
-                                  return l10n.pleaseEnterUsername;
-                                }
-                                return null;
-                              },
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.62),
+                                width: 0.8,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 20),
-                            
-                            // 密码输入
-                            TextFormField(
-                              controller: _passwordController,
-                              obscureText: _obscurePassword,
-                              decoration: InputDecoration(
-                                labelText: l10n.password,
-                                hintText: l10n.pleaseEnterPassword,
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword 
-                                      ? Icons.visibility_outlined 
-                                      : Icons.visibility_off_outlined,
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                children: [
+                                TextFormField(
+                                  controller: _usernameController,
+                                  decoration: InputDecoration(
+                                    labelText: l10n.username,
+                                    hintText: l10n.pleaseEnterUsername,
+                                    prefixIcon: const Icon(Icons.person_outline),
                                   ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
+                                  textInputAction: TextInputAction.next,
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return l10n.pleaseEnterUsername;
+                                    }
+                                    if (value.length < 3) {
+                                      return l10n.pleaseEnterUsername;
+                                    }
+                                    return null;
                                   },
                                 ),
-                              ),
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _handleLogin(),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) {
-                                  return l10n.pleaseEnterPassword;
-                                }
-                                if (value.length < 6) {
-                                  return l10n.pleaseEnterPassword;
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 32),
-                            
-                            // 登录按钮
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: ElevatedButton(
-                                onPressed: authProvider.isLoading ? null : _handleLogin,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFD4EEF8).withValues(alpha: 0.94),
-                                  foregroundColor: const Color(0xFF0F2B44),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: authProvider.isLoading
-                                  ? const SizedBox(
-                                      height: 24,
-                                      width: 24,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0F2B44)),
+                                const SizedBox(height: 20),
+                                TextFormField(
+                                  controller: _passwordController,
+                                  obscureText: _obscurePassword,
+                                  decoration: InputDecoration(
+                                    labelText: l10n.password,
+                                    hintText: l10n.pleaseEnterPassword,
+                                    prefixIcon: const Icon(Icons.lock_outline),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
                                       ),
-                                    )
-                                  : Text(
-                                      l10n.loginButton,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                      onPressed: () {
+                                        setState(() {
+                                          _obscurePassword = !_obscurePassword;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => _handleLogin(),
+                                  validator: (value) {
+                                    if (value == null || value.isEmpty) {
+                                      return l10n.pleaseEnterPassword;
+                                    }
+                                    if (value.length < 6) {
+                                      return l10n.pleaseEnterPassword;
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 32),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 50,
+                                  child: ElevatedButton(
+                                    onPressed: authProvider.isLoading ? null : _handleLogin,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF007AFF),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
                                       ),
                                     ),
-                              ),
+                                    child: authProvider.isLoading
+                                      ? const SizedBox(
+                                          height: 24,
+                                          width: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                          ),
+                                        )
+                                      : Text(
+                                          l10n.loginButton,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -230,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const Text(
                             '还没有账号？',
-                            style: TextStyle(color: Color(0xFF1F4666)),
+                            style: TextStyle(color: Color(0xFF636366)),
                           ),
                           TextButton(
                             onPressed: () => context.go('/register'),
@@ -238,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               l10n.goToRegister,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F2B44),
+                                color: Color(0xFF007AFF),
                               ),
                             ),
                           ),

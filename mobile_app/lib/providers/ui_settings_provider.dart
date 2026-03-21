@@ -1,14 +1,25 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// UI 设置 Provider（如卡片透明度）
+/// UI 设置 Provider（卡片透明度 + 背景图片）
 class UiSettingsProvider extends ChangeNotifier {
   static const String _cardOpacityKey = 'ui_card_opacity';
+  static const String _bgTypeKey = 'ui_bg_type';
+  static const String _bgValueKey = 'ui_bg_value';
 
-  // 取值范围 [0.00, 0.90]
   double _cardOpacity = 0.62;
-
   double get cardOpacity => _cardOpacity;
+
+  /// "white" (default), "image" (local file), "network" (URL)
+  String _bgType = 'white';
+  String _bgValue = '';
+
+  String get bgType => _bgType;
+  String get bgValue => _bgValue;
+  bool get hasCustomBackground => _bgType != 'white';
 
   UiSettingsProvider() {
     _loadSettings();
@@ -17,11 +28,21 @@ class UiSettingsProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final value = prefs.getDouble(_cardOpacityKey);
-      if (value != null) {
-        _cardOpacity = value.clamp(0.00, 0.90);
-        notifyListeners();
+
+      final opacity = prefs.getDouble(_cardOpacityKey);
+      if (opacity != null) _cardOpacity = opacity.clamp(0.00, 0.90);
+
+      _bgType = prefs.getString(_bgTypeKey) ?? 'white';
+      _bgValue = prefs.getString(_bgValueKey) ?? '';
+
+      if (_bgType == 'image' && _bgValue.isNotEmpty) {
+        if (!File(_bgValue).existsSync()) {
+          _bgType = 'white';
+          _bgValue = '';
+        }
       }
+
+      notifyListeners();
     } catch (e) {
       debugPrint('加载 UI 设置失败: $e');
     }
@@ -39,6 +60,40 @@ class UiSettingsProvider extends ChangeNotifier {
       await prefs.setDouble(_cardOpacityKey, _cardOpacity);
     } catch (e) {
       debugPrint('保存 UI 设置失败: $e');
+    }
+  }
+
+  /// Set background from a picked image file — copies to app directory for persistence.
+  Future<void> setBackgroundImage(File sourceFile) async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final dest = File('${dir.path}/bg_custom.jpg');
+      await sourceFile.copy(dest.path);
+
+      _bgType = 'image';
+      _bgValue = dest.path;
+      notifyListeners();
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_bgTypeKey, _bgType);
+      await prefs.setString(_bgValueKey, _bgValue);
+    } catch (e) {
+      debugPrint('保存背景图片失败: $e');
+    }
+  }
+
+  /// Reset to default white background.
+  Future<void> resetBackground() async {
+    _bgType = 'white';
+    _bgValue = '';
+    notifyListeners();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_bgTypeKey, 'white');
+      await prefs.setString(_bgValueKey, '');
+    } catch (e) {
+      debugPrint('重置背景失败: $e');
     }
   }
 }

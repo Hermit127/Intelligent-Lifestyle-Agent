@@ -103,23 +103,46 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   margin: const EdgeInsets.symmetric(horizontal: 26),
                   padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE5F1FA).withValues(alpha: 0.62),
+                    gradient: LinearGradient(
+                      begin: const Alignment(-0.2, -1.0),
+                      end: const Alignment(0.2, 1.0),
+                      stops: const [0.0, 0.45, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.50),
+                        Colors.white.withValues(alpha: 0.38),
+                        Colors.white.withValues(alpha: 0.25),
+                      ],
+                    ),
                     borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.60),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD4EEF8).withValues(alpha: 0.92),
+                          color: Colors.white.withValues(alpha: 0.35),
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.55),
+                            width: 0.8,
+                          ),
                         ),
                         child: const Icon(
                           Icons.auto_awesome,
                           size: 64,
-                          color: Color(0xFF0F2B44),
+                          color: Color(0xFF007AFF),
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -128,7 +151,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F2B44),
+                          color: Color(0xFF1C1C1E),
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -137,7 +160,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         l10n.aiPoweredLife,
                         style: const TextStyle(
                           fontSize: 15,
-                          color: Color(0xFF1F4666),
+                          color: Color(0xFF636366),
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -147,7 +170,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         height: 30,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0F2B44)),
+                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF007AFF)),
                         ),
                       ),
                     ],
