@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
@@ -18,22 +19,20 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
   final _targetCaloriesController = TextEditingController();
-  
+
   String _gender = 'male';
   String _activityLevel = 'moderate';
   DateTime? _birthDate;
-  
+
   bool _isLoading = true;
   bool _isSaving = false;
-  
-  Map<String, dynamic>? _profileData;
-  
+
   @override
   void initState() {
     super.initState();
     _loadProfile();
   }
-  
+
   @override
   void dispose() {
     _heightController.dispose();
@@ -41,20 +40,16 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
     _targetCaloriesController.dispose();
     super.dispose();
   }
-  
+
   Future<void> _loadProfile() async {
-    setState(() {
-      _isLoading = true;
-    });
-    
+    setState(() => _isLoading = true);
+
     try {
       final apiService = ApiService();
       final profile = await apiService.getHealthProfile();
-      
+
       if (profile != null && mounted) {
         setState(() {
-          _profileData = profile;
-          
           if (profile['height_cm'] != null) {
             _heightController.text = profile['height_cm'].toString();
           }
@@ -62,18 +57,17 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
             _weightController.text = profile['weight_kg'].toString();
           }
           if (profile['target_calories'] != null) {
-            _targetCaloriesController.text = profile['target_calories'].toString();
+            _targetCaloriesController.text =
+                profile['target_calories'].toString();
           }
-          if (profile['gender'] != null) {
-            _gender = profile['gender'];
-          }
+          if (profile['gender'] != null) _gender = profile['gender'];
           if (profile['activity_level'] != null) {
             _activityLevel = profile['activity_level'];
           }
           if (profile['birth_date'] != null) {
             try {
               _birthDate = DateTime.parse(profile['birth_date']);
-            } catch (e) {
+            } catch (_) {
               _birthDate = null;
             }
           }
@@ -87,24 +81,17 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
         );
       }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
-  
+
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-    
-    setState(() {
-      _isSaving = true;
-    });
-    
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+
     try {
       final apiService = ApiService();
-      
       final result = await apiService.updateHealthProfile(
         heightCm: int.tryParse(_heightController.text),
         weightKg: int.tryParse(_weightController.text),
@@ -113,14 +100,12 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
         activityLevel: _activityLevel,
         targetCalories: int.tryParse(_targetCaloriesController.text),
       );
-      
+
       if (result != null && mounted) {
         final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.saveSuccess)),
         );
-        
-        // 重新加载数据
         await _loadProfile();
       }
     } catch (e) {
@@ -131,12 +116,10 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
         );
       }
     } finally {
-      setState(() {
-        _isSaving = false;
-      });
+      if (mounted) setState(() => _isSaving = false);
     }
   }
-  
+
   Future<void> _selectBirthDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -144,265 +127,751 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
     );
-    
-    if (picked != null) {
-      setState(() {
-        _birthDate = picked;
-      });
-    }
+    if (picked != null) setState(() => _birthDate = picked);
   }
-  
+
+  // ────────── Style constants ──────────
+
+  static const _pageBg = Color(0xFFF0F4F8);
+  static const _darkText = Color(0xFF1A2B3C);
+  static const _labelText = Color(0xFF8E9BB5);
+
+  List<BoxShadow> _neumorphicShadow({double intensity = 1.0}) => [
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.8 * intensity),
+          offset: const Offset(-5, -5),
+          blurRadius: 12,
+        ),
+        BoxShadow(
+          color: const Color(0xFFCDD5E0).withValues(alpha: 0.5 * intensity),
+          offset: const Offset(5, 5),
+          blurRadius: 12,
+        ),
+      ];
+
+  // ────────── Build ──────────
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.healthProfile)),
-        body: const Center(child: CircularProgressIndicator()),
+        backgroundColor: _pageBg,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: Color(0xFF5B7FFF)),
+              const SizedBox(height: 16),
+              Text(l10n.healthProfile,
+                  style: const TextStyle(color: _labelText)),
+            ],
+          ),
+        ),
       );
     }
-    
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.healthProfile),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: _isSaving ? null : _saveProfile,
-          ),
-        ],
-      ),
+      backgroundColor: _pageBg,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+            20, MediaQuery.of(context).padding.top + 12, 20, 40),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 当前健康指标展示
-              if (_profileData != null && _profileData!['bmr'] != null) ...[
-                Card(
-                  color: Colors.blue.shade50,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.favorite, size: 48, color: Colors.red),
-                        const SizedBox(height: 8),
-                        Text(
-                          'BMI: ${_profileData!['bmi']?.toStringAsFixed(1) ?? 'N/A'}',
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          l10n.bmrPerDay(_profileData!['bmr']),
-                          style: TextStyle(color: Colors.grey.shade700),
-                        ),
-                        Text(
-                          l10n.tdeePerDay(_profileData!['tdee']),
-                          style: TextStyle(color: Colors.grey.shade700),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
-              
+              _buildTopNav(l10n),
+              const SizedBox(height: 24),
+
               // 基本信息
-              Text(
-                l10n.healthBasicInfo,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              
-              TextFormField(
-                controller: _heightController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.heightCm,
-                  prefixIcon: const Icon(Icons.height),
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  final height = int.tryParse(value);
-                  if (height == null || height < 50 || height > 300) {
-                    return l10n.invalidHeight;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              
-              TextFormField(
-                controller: _weightController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.weightKg,
-                  prefixIcon: const Icon(Icons.monitor_weight),
-                  border: const OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  final weight = int.tryParse(value);
-                  if (weight == null || weight < 20 || weight > 500) {
-                    return l10n.invalidWeight;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              
-              DropdownButtonFormField<String>(
-                value: _gender,
-                decoration: InputDecoration(
-                  labelText: l10n.gender,
-                  prefixIcon: const Icon(Icons.person),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem(value: 'male', child: Text(l10n.male)),
-                  DropdownMenuItem(value: 'female', child: Text(l10n.female)),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _gender = value!;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              
-              InkWell(
-                onTap: _selectBirthDate,
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: l10n.birthDate,
-                    prefixIcon: const Icon(Icons.cake),
-                    border: const OutlineInputBorder(),
-                  ),
-                  child: Text(
-                    _birthDate != null
-                        ? '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}'
-                        : l10n.pleaseSelect,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              
+              _buildSectionTitle(l10n.healthBasicInfo, const Color(0xFF5B7FFF)),
+              const SizedBox(height: 14),
+              _buildBasicInfoCard(l10n),
+              const SizedBox(height: 28),
+
               // 活动水平
-              Text(
-                l10n.activityLevel,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              
-              DropdownButtonFormField<String>(
-                value: _activityLevel,
-                decoration: InputDecoration(
-                  labelText: l10n.activityIntensity,
-                  prefixIcon: const Icon(Icons.directions_run),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: 'sedentary',
-                    child: Text(l10n.activitySedentary, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'light',
-                    child: Text(l10n.activityLight, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'moderate',
-                    child: Text(l10n.activityModerate, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'active',
-                    child: Text(l10n.activityActive, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                  DropdownMenuItem(
-                    value: 'very_active',
-                    child: Text(l10n.activityVeryActive, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _activityLevel = value!;
-                  });
-                },
-              ),
-              const SizedBox(height: 24),
-              
+              _buildSectionTitle(l10n.activityLevel, const Color(0xFF34C759)),
+              const SizedBox(height: 14),
+              _buildActivityCard(l10n),
+              const SizedBox(height: 28),
+
               // 目标设置
-              Text(
-                l10n.targetSettingsOptional,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              
-              TextFormField(
-                controller: _targetCaloriesController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: l10n.targetDailyCalories,
-                  prefixIcon: const Icon(Icons.track_changes),
-                  border: const OutlineInputBorder(),
-                  helperText: l10n.targetCaloriesHelper,
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  final calories = int.tryParse(value);
-                  if (calories == null || calories < 800 || calories > 5000) {
-                    return l10n.invalidCalories;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              
+              _buildSectionTitle(
+                  l10n.targetSettingsOptional, const Color(0xFFFFA726)),
+              const SizedBox(height: 14),
+              _buildTargetCard(l10n),
+              const SizedBox(height: 32),
+
               // 保存按钮
-              SizedBox(
-                height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: _isSaving ? null : _saveProfile,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Icon(Icons.save),
-                  label: Text(
-                    _isSaving ? l10n.saving : l10n.saveHealthProfile,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
+              _buildSaveButton(l10n),
+              const SizedBox(height: 20),
             ],
           ),
         ),
       ),
     );
+  }
+
+  // ────────── Top navigation ──────────
+
+  Widget _buildTopNav(AppLocalizations l10n) {
+    return Row(
+      children: [
+        _circleButton(
+          icon: Icons.chevron_left_rounded,
+          onTap: () => context.pop(),
+        ),
+        Expanded(
+          child: Center(
+            child: Text(
+              l10n.healthProfile,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: _darkText,
+              ),
+            ),
+          ),
+        ),
+        _circleButton(
+          icon: Icons.save_outlined,
+          onTap: _isSaving ? null : _saveProfile,
+        ),
+      ],
+    );
+  }
+
+  Widget _circleButton({
+    required IconData icon,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEDF1F7),
+          shape: BoxShape.circle,
+          boxShadow: _neumorphicShadow(),
+        ),
+        child: Icon(icon, size: 22, color: const Color(0xFF3A4A5C)),
+      ),
+    );
+  }
+
+  // ────────── Section title ──────────
+
+  Widget _buildSectionTitle(String title, Color barColor) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 20,
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: _darkText,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ────────── Neumorphic card wrapper ──────────
+
+  Widget _neumorphicCard({required Widget child}) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border:
+            Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            offset: const Offset(-5, -5),
+            blurRadius: 12,
+          ),
+          BoxShadow(
+            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
+            offset: const Offset(5, 5),
+            blurRadius: 12,
+          ),
+          BoxShadow(
+            color: const Color(0xFFD5DCE6).withValues(alpha: 0.2),
+            offset: const Offset(0, 2),
+            blurRadius: 4,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      child: child,
+    );
+  }
+
+  // ────────── Colored icon box ──────────
+
+  Widget _coloredIcon(IconData icon, Color color) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(color, Colors.white, 0.15)!,
+            color,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+            spreadRadius: -2,
+          ),
+        ],
+      ),
+      child: Icon(icon, color: Colors.white, size: 24),
+    );
+  }
+
+  // ────────── Generic profile row ──────────
+
+  Widget _profileRow({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required Widget valueWidget,
+    Widget? trailing,
+    VoidCallback? onTap,
+    bool showDivider = true,
+  }) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          _coloredIcon(icon, iconColor),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _labelText,
+                      fontWeight: FontWeight.w500,
+                    )),
+                const SizedBox(height: 4),
+                valueWidget,
+              ],
+            ),
+          ),
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+
+    return Column(
+      children: [
+        onTap != null
+            ? GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: content)
+            : content,
+        if (showDivider)
+          Divider(
+            color: const Color(0xFFE0E5EE).withValues(alpha: 0.6),
+            height: 1,
+          ),
+      ],
+    );
+  }
+
+  // ────────── Basic info card ──────────
+
+  Widget _buildBasicInfoCard(AppLocalizations l10n) {
+    return _neumorphicCard(
+      child: Column(
+        children: [
+          // 身高
+          _profileRow(
+            icon: Icons.straighten,
+            iconColor: const Color(0xFF5B7FFF),
+            label: l10n.heightCm,
+            valueWidget: _inlineTextField(
+              controller: _heightController,
+              placeholder: '点击填写',
+              keyboardType: TextInputType.number,
+              validator: (v) {
+                if (v == null || v.isEmpty) return null;
+                final h = int.tryParse(v);
+                if (h == null || h < 50 || h > 300) return l10n.invalidHeight;
+                return null;
+              },
+            ),
+            trailing: const Text('厘米',
+                style: TextStyle(
+                    color: _labelText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500)),
+          ),
+
+          // 体重
+          _profileRow(
+            icon: Icons.fitness_center,
+            iconColor: const Color(0xFF7C5BFF),
+            label: l10n.weightKg,
+            valueWidget: _inlineTextField(
+              controller: _weightController,
+              placeholder: '点击填写',
+              keyboardType: TextInputType.number,
+              validator: (v) {
+                if (v == null || v.isEmpty) return null;
+                final w = int.tryParse(v);
+                if (w == null || w < 20 || w > 500) return l10n.invalidWeight;
+                return null;
+              },
+            ),
+            trailing: const Text('公斤',
+                style: TextStyle(
+                    color: _labelText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500)),
+          ),
+
+          // 性别
+          _profileRow(
+            icon: Icons.person_outline,
+            iconColor: const Color(0xFF9B6FFF),
+            label: l10n.gender,
+            onTap: () => _showGenderPicker(l10n),
+            valueWidget: Text(
+              _gender == 'male' ? l10n.male : l10n.female,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: _darkText,
+              ),
+            ),
+            trailing: const Icon(Icons.keyboard_arrow_down_rounded,
+                color: _labelText, size: 24),
+          ),
+
+          // 出生日期
+          _profileRow(
+            icon: Icons.cake_outlined,
+            iconColor: const Color(0xFFE91E63),
+            label: l10n.birthDate,
+            onTap: _selectBirthDate,
+            valueWidget: Text(
+              _birthDate != null
+                  ? '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}'
+                  : l10n.pleaseSelect,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight:
+                    _birthDate != null ? FontWeight.bold : FontWeight.normal,
+                color: _birthDate != null ? _darkText : _labelText,
+              ),
+            ),
+            trailing: const Icon(Icons.keyboard_arrow_down_rounded,
+                color: _labelText, size: 24),
+            showDivider: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ────────── Activity level card ──────────
+
+  Widget _buildActivityCard(AppLocalizations l10n) {
+    return _neumorphicCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _profileRow(
+            icon: Icons.monitor_heart_outlined,
+            iconColor: const Color(0xFF34C759),
+            label: l10n.activityIntensity,
+            onTap: () => _showActivityPicker(l10n),
+            valueWidget: Text(
+              _getActivityLabel(l10n),
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: _darkText,
+              ),
+            ),
+            trailing: const Icon(Icons.keyboard_arrow_down_rounded,
+                color: _labelText, size: 24),
+            showDivider: false,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 64, bottom: 12, right: 8),
+            child: Text(
+              '* 准确的活动水平有助于 AI 为您计算更精准的每日能量需求。',
+              style: TextStyle(
+                fontSize: 12,
+                color: _labelText.withValues(alpha: 0.8),
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ────────── Target card ──────────
+
+  Widget _buildTargetCard(AppLocalizations l10n) {
+    return _neumorphicCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _profileRow(
+            icon: Icons.local_fire_department,
+            iconColor: const Color(0xFFFF7043),
+            label: l10n.targetDailyCalories,
+            valueWidget: _inlineTextField(
+              controller: _targetCaloriesController,
+              placeholder: '输入目标',
+              keyboardType: TextInputType.number,
+              validator: (v) {
+                if (v == null || v.isEmpty) return null;
+                final c = int.tryParse(v);
+                if (c == null || c < 800 || c > 5000) {
+                  return l10n.invalidCalories;
+                }
+                return null;
+              },
+            ),
+            trailing: const Text('kcal',
+                style: TextStyle(
+                    color: _labelText,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    fontStyle: FontStyle.italic)),
+            showDivider: false,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF8EE),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 18, color: Color(0xFFFFA726)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '如不填写，系统将根据您的活动水平自动计算。',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF8B7355),
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ────────── Inline text field (no border) ──────────
+
+  Widget _inlineTextField({
+    required TextEditingController controller,
+    required String placeholder,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      style: const TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+        color: _darkText,
+      ),
+      decoration: InputDecoration(
+        hintText: placeholder,
+        hintStyle: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.normal,
+          color: _labelText,
+        ),
+        border: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+      ),
+    );
+  }
+
+  // ────────── CTA button ──────────
+
+  Widget _buildSaveButton(AppLocalizations l10n) {
+    return GestureDetector(
+      onTap: _isSaving ? null : _saveProfile,
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          gradient: _isSaving
+              ? LinearGradient(
+                  colors: [Colors.grey.shade400, Colors.grey.shade500])
+              : const LinearGradient(
+                  colors: [Color(0xFF5B8EFF), Color(0xFF7C5BFF)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: _isSaving
+              ? []
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF5B7FFF).withValues(alpha: 0.4),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_isSaving)
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            else
+              const Icon(Icons.check_circle_outline,
+                  color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Text(
+              _isSaving ? l10n.saving : l10n.saveHealthProfile,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ────────── Pickers ──────────
+
+  void _showGenderPicker(AppLocalizations l10n) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF5F8FC),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD0D8E4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(l10n.gender,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: _darkText,
+                  )),
+              const SizedBox(height: 20),
+              _genderOption(l10n.male, 'male', ctx),
+              const SizedBox(height: 10),
+              _genderOption(l10n.female, 'female', ctx),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _genderOption(String label, String value, BuildContext ctx) {
+    final isSelected = _gender == value;
+    return GestureDetector(
+      onTap: () {
+        setState(() => _gender = value);
+        Navigator.pop(ctx);
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFF5B7FFF).withValues(alpha: 0.1)
+              : const Color(0xFFEDF1F7),
+          borderRadius: BorderRadius.circular(16),
+          border: isSelected
+              ? Border.all(
+                  color: const Color(0xFF5B7FFF).withValues(alpha: 0.4),
+                  width: 1.5)
+              : null,
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              color: isSelected ? const Color(0xFF5B7FFF) : _darkText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showActivityPicker(AppLocalizations l10n) {
+    final items = [
+      ('sedentary', l10n.activitySedentary),
+      ('light', l10n.activityLight),
+      ('moderate', l10n.activityModerate),
+      ('active', l10n.activityActive),
+      ('very_active', l10n.activityVeryActive),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Color(0xFFF5F8FC),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD0D8E4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(l10n.activityIntensity,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: _darkText,
+                  )),
+              const SizedBox(height: 16),
+              ...items.map((item) {
+                final isSelected = _activityLevel == item.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => _activityLevel = item.$1);
+                      Navigator.pop(ctx);
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFF34C759).withValues(alpha: 0.1)
+                            : const Color(0xFFEDF1F7),
+                        borderRadius: BorderRadius.circular(16),
+                        border: isSelected
+                            ? Border.all(
+                                color: const Color(0xFF34C759)
+                                    .withValues(alpha: 0.4),
+                                width: 1.5)
+                            : null,
+                      ),
+                      child: Center(
+                        child: Text(
+                          item.$2,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight:
+                                isSelected ? FontWeight.bold : FontWeight.w500,
+                            color: isSelected
+                                ? const Color(0xFF34C759)
+                                : _darkText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _getActivityLabel(AppLocalizations l10n) {
+    switch (_activityLevel) {
+      case 'sedentary':
+        return l10n.activitySedentary;
+      case 'light':
+        return l10n.activityLight;
+      case 'moderate':
+        return l10n.activityModerate;
+      case 'active':
+        return l10n.activityActive;
+      case 'very_active':
+        return l10n.activityVeryActive;
+      default:
+        return l10n.activityModerate;
+    }
   }
 }
