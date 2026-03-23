@@ -1,11 +1,6 @@
-import 'dart:io' show File, Platform;
-import 'dart:ui';
-
 import 'package:image_picker/image_picker.dart';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +13,6 @@ import '../../providers/ui_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/weather_service.dart';
-import '../../widgets/liquid_glass.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
@@ -35,42 +29,37 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   Map<String, dynamic>? _weatherData;
   bool _isLoadingWeather = false;
-  double _scrollOffset = 0;
   int _todayCalories = 0;
   int _calorieGoal = 2000;
 
-  bool get _isPerformanceMode => !kIsWeb && Platform.isAndroid;
+  static const _darkText = Color(0xFF1A2B3C);
+  static const _labelText = Color(0xFF8E9BB5);
+
+  static List<BoxShadow> get _neumorphicShadow => [
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.8),
+          offset: const Offset(-5, -5),
+          blurRadius: 12,
+        ),
+        BoxShadow(
+          color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
+          offset: const Offset(5, 5),
+          blurRadius: 12,
+        ),
+      ];
 
   @override
   void initState() {
     super.initState();
-    if (!_isPerformanceMode) {
-      _scrollController.addListener(_onScroll);
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      debugPrint('HomeScreen performance mode: $_isPerformanceMode');
       _loadData();
       _loadWeather();
     });
   }
 
-  void _onScroll() {
-    if (!mounted) return;
-    if (_isPerformanceMode) return;
-    final nextOffset =
-        _scrollController.hasClients ? _scrollController.offset : 0.0;
-    if ((nextOffset - _scrollOffset).abs() < 4) return;
-    setState(() {
-      _scrollOffset = nextOffset;
-    });
-  }
-
   @override
   void dispose() {
-    if (!_isPerformanceMode) {
-      _scrollController.removeListener(_onScroll);
-    }
     _scrollController.dispose();
     super.dispose();
   }
@@ -98,18 +87,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _handleRefresh() async {
-    await Future.wait([
-      _loadData(),
-      _loadWeather(),
-    ]);
+    await Future.wait([_loadData(), _loadWeather()]);
   }
 
   Future<void> _loadWeather() async {
     if (!mounted) return;
-    setState(() {
-      _isLoadingWeather = true;
-    });
-
+    setState(() => _isLoadingWeather = true);
     try {
       final weather = await _weatherService
           .getCurrentWeather()
@@ -121,9 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _isLoadingWeather = false;
-      });
+      setState(() => _isLoadingWeather = false);
     }
   }
 
@@ -138,110 +119,77 @@ class _HomeScreenState extends State<HomeScreen> {
     return l10n.greetingLateNight;
   }
 
-  bool _isZh(BuildContext context) {
-    return Localizations.localeOf(context).languageCode == 'zh';
-  }
+  bool _isZh(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'zh';
 
-  String _textByLocale(BuildContext context, String zh, String en) {
-    return _isZh(context) ? zh : en;
-  }
+  String _textByLocale(BuildContext context, String zh, String en) =>
+      _isZh(context) ? zh : en;
 
   String _formatDateText(BuildContext context) {
     final now = DateTime.now();
     final mm = now.month.toString().padLeft(2, '0');
     final dd = now.day.toString().padLeft(2, '0');
-    if (_isZh(context)) {
-      return '${now.year}年$mm月$dd日';
-    }
+    if (_isZh(context)) return '${now.year}年$mm月$dd日';
     return '${now.year}-$mm-$dd';
   }
+
+  // ─── build ───
 
   @override
   Widget build(BuildContext context) {
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
     final languageProvider = context.watch<LanguageProvider>();
-    final uiSettings = context.watch<UiSettingsProvider>();
     final profile = userProvider.profile;
 
-    final baseTheme = Theme.of(context);
-    final songtiTheme = baseTheme.copyWith(
-      textTheme: baseTheme.textTheme.apply(fontFamily: 'SimSun'),
-    );
-
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Theme(
-        data: songtiTheme,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: _buildBackgroundLayer(uiSettings),
-            ),
-            if (!_isPerformanceMode)
-              Positioned.fill(child: _buildFloatingOrbs()),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.15),
-                      Colors.black.withValues(alpha: 0.2),
+      backgroundColor: const Color(0xFFF0F4F8),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _handleRefresh,
+          child: CustomScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      _buildStatusStrip(
+                        context,
+                        profile: profile,
+                        tokenBalance: tokenProvider.balance,
+                        languageProvider: languageProvider,
+                      ),
+                      const SizedBox(height: 14),
+                      _buildHeroCard(context),
+                      const SizedBox(height: 16),
+                      _buildServiceCards(context),
                     ],
                   ),
                 ),
               ),
-            ),
-            SafeArea(
-              child: RefreshIndicator(
-                onRefresh: _handleRefresh,
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                      sliver: SliverToBoxAdapter(
-                        child: Column(
-                          children: [
-                            _buildStatusStrip(
-                              context,
-                              profile: profile,
-                              tokenBalance: tokenProvider.balance,
-                              languageProvider: languageProvider,
-                            ),
-                            const SizedBox(height: 14),
-                            _buildHeroGlass(context),
-                            const SizedBox(height: 16),
-                            _buildServiceCards(context),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
-                        child: Column(
-                          children: [
-                            const Spacer(),
-                            _buildDock(context),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                  child: Column(
+                    children: [
+                      const Spacer(),
+                      _buildDock(context),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  // ─── Status Strip ───
 
   Widget _buildStatusStrip(
     BuildContext context, {
@@ -250,38 +198,29 @@ class _HomeScreenState extends State<HomeScreen> {
     required LanguageProvider languageProvider,
   }) {
     final l10n = AppLocalizations.of(context)!;
-    final displayName = profile?.nickname ?? profile?.username ?? l10n.user;
-    final weather =
-        _weatherData?['weather'] ?? _textByLocale(context, '天气', 'Weather');
-    final temperature = _weatherData?['temperature']?.toString() ?? '--';
+    final displayName =
+        profile?.nickname ?? profile?.username ?? l10n.user;
+    final weather = _weatherData?['weather'] ??
+        _textByLocale(context, '天气', 'Weather');
+    final temperature =
+        _weatherData?['temperature']?.toString() ?? '--';
 
-    return _buildGlassCard(
-      context,
-      borderRadius: 24,
+    return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: _neumorphicShadow,
+      ),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () => context.push('/user'),
-            child: CircleAvatar(
-              radius: 22,
-              backgroundColor: Colors.white.withValues(alpha: 0.58),
-              backgroundImage:
-                  profile?.avatarUrl != null && profile!.avatarUrl!.isNotEmpty
-                      ? CachedNetworkImageProvider(
-                          ApiConstants.staticBaseUrl + profile.avatarUrl!)
-                      : null,
-              child: profile?.avatarUrl == null || profile!.avatarUrl!.isEmpty
-                  ? Text(
-                      displayName.toString().substring(0, 1).toUpperCase(),
-                      style: const TextStyle(
-                        color: Color(0xFF1C1C1E),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    )
-                  : null,
-            ),
-          ),
+          _buildAvatar(profile, displayName),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -290,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   _formatDateText(context),
                   style: const TextStyle(
-                    color: Color(0xFF1C1C1E),
+                    color: _labelText,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -301,25 +240,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF1C1C1E),
-                    fontSize: 18,
+                    color: _darkText,
+                    fontSize: 17,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
-          _buildMiniGlassTag(
+          _neumorphicPill(
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 if (_isLoadingWeather)
                   const SizedBox(
                     width: 12,
                     height: 12,
                     child: CircularProgressIndicator(
-                      strokeWidth: 1.8,
-                      color: Colors.white,
-                    ),
+                        strokeWidth: 1.8, color: Color(0xFF5B7FFF)),
                   )
                 else
                   Text(
@@ -330,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   '$temperature°',
                   style: const TextStyle(
-                    color: Color(0xFF1C1C1E),
+                    color: _darkText,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -339,30 +277,99 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 6),
-          _buildMiniGlassTag(
-            child: Row(
-              children: [
-                const Icon(CupertinoIcons.bolt_fill,
-                    color: Colors.amberAccent, size: 14),
-                const SizedBox(width: 4),
-                Text(
-                  '$tokenBalance',
-                  style: const TextStyle(
-                    color: Color(0xFF1C1C1E),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+          _buildTokenPill(tokenBalance),
+          const SizedBox(width: 4),
+          _buildCircleButton(
+            icon: languageProvider.isChineseLanguage
+                ? CupertinoIcons.globe
+                : CupertinoIcons.textformat,
+            onTap: () => _showLanguageDialog(context),
           ),
-          IconButton(
-            onPressed: () => _showLanguageDialog(context),
-            icon: Icon(
-              languageProvider.isChineseLanguage
-                  ? CupertinoIcons.globe
-                  : CupertinoIcons.textformat,
-              color: const Color(0xFF1C1C1E),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAvatar(dynamic profile, String displayName) {
+    return GestureDetector(
+      onTap: () => context.push('/user'),
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F3F8),
+          shape: BoxShape.circle,
+          border: Border.all(
+              color: Colors.white.withValues(alpha: 0.6), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.7),
+              offset: const Offset(-2, -2),
+              blurRadius: 4,
+            ),
+            BoxShadow(
+              color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
+              offset: const Offset(2, 2),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child:
+              profile?.avatarUrl != null && profile!.avatarUrl!.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl:
+                          ApiConstants.staticBaseUrl + profile.avatarUrl!,
+                      fit: BoxFit.cover,
+                      width: 44,
+                      height: 44,
+                    )
+                  : Center(
+                      child: Text(
+                        displayName
+                            .toString()
+                            .substring(0, 1)
+                            .toUpperCase(),
+                        style: const TextStyle(
+                          color: _darkText,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTokenPill(int balance) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFB800), Color(0xFFF09819)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFB800).withValues(alpha: 0.3),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(CupertinoIcons.bolt_fill,
+              color: Colors.white, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            '$balance',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -370,11 +377,77 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeroGlass(BuildContext context) {
-    return _buildGlassCard(
-      context,
-      borderRadius: 28,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+  Widget _buildCircleButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F3F8),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.7),
+              offset: const Offset(-2, -2),
+              blurRadius: 4,
+            ),
+            BoxShadow(
+              color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
+              offset: const Offset(2, 2),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: Icon(icon, color: _labelText, size: 18),
+      ),
+    );
+  }
+
+  Widget _neumorphicPill({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F3F8),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.5), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.7),
+            offset: const Offset(-2, -2),
+            blurRadius: 4,
+          ),
+          BoxShadow(
+            color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
+            offset: const Offset(2, 2),
+            blurRadius: 4,
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  // ─── Hero Card ───
+
+  Widget _buildHeroCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: _neumorphicShadow,
+      ),
       child: Column(
         children: [
           Row(
@@ -383,54 +456,64 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   _textByLocale(context, '智能主页', 'Smart Home'),
                   style: const TextStyle(
-                    color: Color(0xFF1C1C1E),
+                    color: _darkText,
                     fontSize: 22,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              _buildMiniGlassTag(
+              _neumorphicPill(
                 child: Text(
                   _getGreeting(context),
-                  style:
-                      const TextStyle(color: Color(0xFF1C1C1E), fontSize: 12),
+                  style: const TextStyle(color: _labelText, fontSize: 12),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          InkWell(
+          const SizedBox(height: 14),
+          GestureDetector(
             onTap: () {
               final l10n = AppLocalizations.of(context)!;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(l10n.searching)),
               );
             },
-            borderRadius: BorderRadius.circular(100),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(100),
-                color: Colors.white.withValues(alpha: 0.25),
+                color: const Color(0xFFF5F8FC),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.45),
-                  width: 0.6,
-                ),
+                    color: Colors.white.withValues(alpha: 0.6), width: 1),
+                boxShadow: [
+                  const BoxShadow(
+                    color: Color(0x12C5CFDC),
+                    offset: Offset(2, 2),
+                    blurRadius: 6,
+                  ),
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    offset: const Offset(-2, -2),
+                    blurRadius: 6,
+                  ),
+                ],
               ),
               child: Row(
                 children: [
-                  const Icon(CupertinoIcons.search, color: Color(0xFF1C1C1E)),
-                  const SizedBox(width: 8),
+                  const Icon(CupertinoIcons.search,
+                      color: _labelText, size: 20),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _textByLocale(context, '搜索服务、景点、餐厅',
                           'Search services, spots, restaurants'),
-                      style: const TextStyle(
-                          color: Color(0xFF1C1C1E), fontSize: 15),
+                      style:
+                          const TextStyle(color: _labelText, fontSize: 15),
                     ),
                   ),
                   const Icon(CupertinoIcons.qrcode_viewfinder,
-                      color: Color(0xFF1C1C1E)),
+                      color: _labelText, size: 22),
                 ],
               ),
             ),
@@ -439,6 +522,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  // ─── Service Cards ───
 
   Widget _buildServiceCards(BuildContext context) {
     return Column(
@@ -454,55 +539,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 150,
-          child: _buildTravelCard(context),
-        ),
+        SizedBox(height: 160, child: _buildTravelCard(context)),
         const SizedBox(height: 10),
         _buildMoreServicesCard(context),
       ],
-    );
-  }
-
-  Widget _buildBackgroundLayer(UiSettingsProvider uiSettings) {
-    final hasCustomImage =
-        !kIsWeb && uiSettings.bgType == 'image' && uiSettings.bgValue.isNotEmpty;
-    if (hasCustomImage) {
-      final imageFile = File(uiSettings.bgValue);
-      if (imageFile.existsSync()) {
-        final image = Image.file(
-          imageFile,
-          fit: BoxFit.cover,
-          errorBuilder: (context, _, __) => _buildDefaultNetworkBackground(),
-        );
-        if (_isPerformanceMode) {
-          return image;
-        }
-        return Transform.translate(
-          offset: Offset(0, -_scrollOffset * 0.12),
-          child: image,
-        );
-      }
-    }
-    return _buildDefaultNetworkBackground();
-  }
-
-  Widget _buildDefaultNetworkBackground() {
-    final image = CachedNetworkImage(
-      imageUrl:
-          'https://images.pexels.com/photos/1174732/pexels-photo-1174732.jpeg?auto=compress&cs=tinysrgb&w=1800',
-      fit: BoxFit.cover,
-      errorWidget: (context, _, __) => Image.network(
-        'https://picsum.photos/1800/1200?blur=1',
-        fit: BoxFit.cover,
-      ),
-    );
-    if (_isPerformanceMode) {
-      return image;
-    }
-    return Transform.translate(
-      offset: Offset(0, -_scrollOffset * 0.12),
-      child: image,
     );
   }
 
@@ -519,8 +559,8 @@ class _HomeScreenState extends State<HomeScreen> {
           context, '早安，\n来份营养早餐？', 'Good morning,\nhealthy breakfast?');
       emoji = '🥐';
     } else if (hour < 14) {
-      message =
-          _textByLocale(context, '午餐时间，\n吃点什么好？', 'Lunch time,\nwhat to eat?');
+      message = _textByLocale(
+          context, '午餐时间，\n吃点什么好？', 'Lunch time,\nwhat to eat?');
       emoji = '🍜';
     } else if (hour < 17) {
       message = _textByLocale(
@@ -552,13 +592,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _textByLocale(context, '🍽  餐饮助手', '🍽  Dining'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _textByLocale(context, '餐饮助手', 'Dining'),
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -577,6 +630,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         _textByLocale(context, '查看推荐', 'Explore'),
@@ -592,7 +647,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 Positioned(
                   right: -4,
                   bottom: -4,
-                  child: Text(emoji, style: const TextStyle(fontSize: 52)),
+                  child:
+                      Text(emoji, style: const TextStyle(fontSize: 52)),
                 ),
               ],
             ),
@@ -603,77 +659,98 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCalorieCard(BuildContext context) {
-    final progress = _calorieGoal > 0
-        ? (_todayCalories / _calorieGoal).clamp(0.0, 1.0)
-        : 0.0;
+    final progress =
+        _calorieGoal > 0 ? (_todayCalories / _calorieGoal).clamp(0.0, 1.0) : 0.0;
+    final percentage = (progress * 100).toInt();
+    final ringColor = progress >= 1.0
+        ? const Color(0xFF4CD964)
+        : progress >= 0.5
+            ? const Color(0xFFF0724B)
+            : const Color(0xFFF0724B);
 
     return GestureDetector(
       onTap: () => context.push('/dining/calculator'),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          color: const Color(0xFF1A1B2E).withValues(alpha: 0.88),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.08),
-            width: 0.6,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
           ),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+              color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+          boxShadow: _neumorphicShadow,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _textByLocale(context, '🔥 今日消耗', '🔥 Calories'),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.80),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              children: [
+                const Text('🔥', style: TextStyle(fontSize: 16)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _textByLocale(context, '今日消耗', 'Calories'),
+                    style: const TextStyle(
+                      color: Color(0xFFF0724B),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const Spacer(),
-            Center(
-              child: SizedBox(
-                width: 88,
-                height: 88,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: progress,
-                        strokeWidth: 7,
-                        strokeCap: StrokeCap.round,
-                        backgroundColor: Colors.white.withValues(alpha: 0.10),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Color(0xFF4CD964),
+            SizedBox(
+              width: 80,
+              height: 80,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: progress,
+                      strokeWidth: 6,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor:
+                          const Color(0xFFD8DFE9).withValues(alpha: 0.4),
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(ringColor),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$_todayCalories',
+                        style: const TextStyle(
+                          color: _darkText,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '$_todayCalories',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      Text(
+                        '$percentage%',
+                        style: TextStyle(
+                          color: ringColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
                         ),
-                        Text(
-                          _textByLocale(context, '千卡', 'kcal'),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55),
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const Spacer(),
+            Text(
+              _textByLocale(
+                  context,
+                  '$_todayCalories / $_calorieGoal 千卡',
+                  '$_todayCalories / $_calorieGoal kcal'),
+              style: const TextStyle(color: _labelText, fontSize: 10),
+            ),
           ],
         ),
       ),
@@ -684,15 +761,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final hour = DateTime.now().hour;
     late String title;
     late String subtitle;
-    if (hour >= 7 && hour < 9) {
-      title = _textByLocale(context, '早高峰路况', 'Morning rush');
-      subtitle = _textByLocale(context, '注意避开拥堵路段', 'Avoid congested routes');
-    } else if (hour >= 17 && hour < 19) {
-      title = _textByLocale(context, '晚高峰路况', 'Evening rush');
-      subtitle = _textByLocale(context, '预计 25 分钟到家', 'Est. 25 min home');
+    if (hour >= 6 && hour < 12) {
+      title = _textByLocale(context, '开启今日旅程', 'Start your trip');
+      subtitle =
+          _textByLocale(context, 'AI 为您智能规划行程', 'AI plans your journey');
+    } else if (hour >= 12 && hour < 18) {
+      title = _textByLocale(context, '探索新目的地', 'Explore new places');
+      subtitle = _textByLocale(
+          context, '发现周边精彩景点', 'Discover amazing spots');
     } else {
-      title = _textByLocale(context, '实时路况畅通', 'Roads clear');
-      subtitle = _textByLocale(context, '适合出行', 'Good time to travel');
+      title = _textByLocale(context, '规划明日行程', 'Plan tomorrow');
+      subtitle = _textByLocale(
+          context, '提前安排，旅途更轻松', 'Plan ahead, travel easy');
     }
 
     return GestureDetector(
@@ -700,12 +780,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF667EEA), Color(0xFF64D2FF)],
+              colors: [Color(0xFF5B8EFF), Color(0xFF7C6BFF)],
             ),
             borderRadius: BorderRadius.circular(22),
           ),
@@ -714,22 +794,36 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      _textByLocale(context, '🚗  出行助手', '🚗  Travel'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF4CD964),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _textByLocale(context, '出行助手', 'Travel'),
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Text(
                       title,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -737,30 +831,41 @@ class _HomeScreenState extends State<HomeScreen> {
                       subtitle,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.80),
-                        fontSize: 14,
+                        fontSize: 13,
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 7),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.3)),
                       ),
-                      child: Text(
-                        _textByLocale(context, '一键导航', 'Navigate'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.explore,
+                              color: Colors.white, size: 14),
+                          const SizedBox(width: 6),
+                          Text(
+                            _textByLocale(
+                                context, '开始规划', 'Plan now'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const Text('🚗', style: TextStyle(fontSize: 56)),
+              const Text('🗺️', style: TextStyle(fontSize: 52)),
             ],
           ),
         ),
@@ -772,21 +877,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        color: const Color(0xFF1A1B2E).withValues(alpha: 0.88),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 0.6,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
         ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: _neumorphicShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             _textByLocale(context, '更多服务', 'Services'),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.80),
-              fontSize: 13,
+            style: const TextStyle(
+              color: _darkText,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -837,20 +945,41 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(11),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  color.withValues(alpha: 0.15),
+                  color.withValues(alpha: 0.08),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.5), width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  offset: const Offset(-2, -2),
+                  blurRadius: 4,
+                ),
+                BoxShadow(
+                  color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
+                  offset: const Offset(2, 2),
+                  blurRadius: 4,
+                ),
+              ],
             ),
-            child: Icon(icon, color: Colors.white, size: 21),
+            child: Icon(icon, color: color, size: 22),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
             label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.70),
-              fontSize: 10.5,
+            style: const TextStyle(
+              color: _labelText,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -859,10 +988,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ─── Bottom Dock ───
+
   Widget _buildDock(BuildContext context) {
-    final isPhone = MediaQuery.of(context).size.width < 700;
-    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
-    const accentColor = Color(0xFF007AFF);
+    const accentColor = Color(0xFF5B7FFF);
     const selectedIdx = 0;
 
     final labels = [
@@ -881,14 +1010,19 @@ class _HomeScreenState extends State<HomeScreen> {
       () => _showLanguageDialog(context),
     ];
 
-    return LiquidGlassCard(
-      borderRadius: isPhone ? 28 : 32,
-      fillOpacity: cardOpacity * 0.85,
-      enableBlur: !_isPerformanceMode,
-      padding: EdgeInsets.symmetric(
-        horizontal: isPhone ? 4 : 8,
-        vertical: isPhone ? 4 : 6,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+        boxShadow: _neumorphicShadow,
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: List.generate(3, (i) {
           final isSelected = i == selectedIdx;
@@ -900,26 +1034,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 duration: const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                padding: EdgeInsets.symmetric(vertical: isPhone ? 10 : 12),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? Colors.white.withValues(alpha: 0.50)
+                      ? Colors.white.withValues(alpha: 0.7)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(22),
-                  border: isSelected
-                      ? Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          width: 0.6,
-                        )
-                      : null,
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            offset: const Offset(-2, -2),
+                            blurRadius: 4,
+                          ),
+                          BoxShadow(
+                            color: const Color(0xFFD1D9E6)
+                                .withValues(alpha: 0.2),
+                            offset: const Offset(2, 2),
+                            blurRadius: 4,
+                          ),
+                        ]
+                      : [],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       icons[i],
-                      size: isPhone ? 22 : 24,
-                      color: isSelected ? accentColor : const Color(0xFF8E8E93),
+                      size: 22,
+                      color: isSelected ? accentColor : _labelText,
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -927,11 +1070,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: isPhone ? 10 : 11,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color:
-                            isSelected ? accentColor : const Color(0xFF8E8E93),
+                        fontSize: 10,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: isSelected ? accentColor : _labelText,
                       ),
                     ),
                   ],
@@ -944,76 +1087,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildFloatingOrbs() {
-    final hasImage = context.read<UiSettingsProvider>().hasCustomBackground;
-    if (!hasImage) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: Stack(
-        children: [
-          Positioned(
-            top: 120,
-            right: 40,
-            child: _orb(const Color(0xFFA8DEFF), 100),
-          ),
-          Positioned(
-            top: 320,
-            left: 20,
-            child: _orb(const Color(0xFFFFCDD6), 80),
-          ),
-          Positioned(
-            bottom: 240,
-            right: 16,
-            child: _orb(const Color(0xFFC5FFD9), 90),
-          ),
-          Positioned(
-            bottom: 130,
-            left: 36,
-            child: _orb(const Color(0xFFFFE8B2), 70),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _orb(Color color, double size) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.30),
-          shape: BoxShape.circle,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMiniGlassTag({required Widget child}) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: LiquidGlassPill(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        child: child,
-      ),
-    );
-  }
-
-  Widget _buildGlassCard(
-    BuildContext context, {
-    required Widget child,
-    EdgeInsetsGeometry? padding,
-    double borderRadius = 22,
-  }) {
-    final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
-    return LiquidGlassCard(
-      borderRadius: borderRadius,
-      fillOpacity: cardOpacity,
-      enableBlur: !_isPerformanceMode,
-      padding: padding,
-      child: child,
-    );
-  }
+  // ─── Language Dialog ───
 
   void _showLanguageDialog(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -1023,10 +1097,20 @@ class _HomeScreenState extends State<HomeScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (BuildContext context) {
-        return _buildGlassCard(
-          context,
-          borderRadius: 24,
+      builder: (BuildContext ctx) {
+        return Container(
+          margin: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+                color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+            boxShadow: _neumorphicShadow,
+          ),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1035,87 +1119,33 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 l10n.languageSettings,
                 style: const TextStyle(
-                  color: Color(0xFF1C1C1E),
+                  color: _darkText,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.chinese,
-                    style: const TextStyle(color: Color(0xFF1C1C1E))),
-                trailing: languageProvider.locale.languageCode == 'zh'
-                    ? const Icon(CupertinoIcons.check_mark_circled_solid,
-                        color: Color(0xFF007AFF))
-                    : const SizedBox.shrink(),
+              _buildDialogOption(
+                label: l10n.chinese,
+                selected: languageProvider.locale.languageCode == 'zh',
                 onTap: () {
                   languageProvider.setChineseLanguage();
-                  Navigator.pop(context);
+                  Navigator.pop(ctx);
                 },
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.english,
-                    style: const TextStyle(color: Color(0xFF1C1C1E))),
-                trailing: languageProvider.locale.languageCode == 'en'
-                    ? const Icon(CupertinoIcons.check_mark_circled_solid,
-                        color: Color(0xFF007AFF))
-                    : const SizedBox.shrink(),
+              _buildDialogOption(
+                label: l10n.english,
+                selected: languageProvider.locale.languageCode == 'en',
                 onTap: () {
                   languageProvider.setEnglishLanguage();
-                  Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _textByLocale(context, '功能卡透明度', 'Card Transparency'),
-                style: const TextStyle(
-                  color: Color(0xFF636366),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              StatefulBuilder(
-                builder: (context, setModalState) {
-                  var sliderValue = uiSettingsProvider.cardOpacity;
-                  return Row(
-                    children: [
-                      const Icon(CupertinoIcons.layers_alt,
-                          color: Color(0xFF636366), size: 18),
-                      Expanded(
-                        child: Slider(
-                          value: sliderValue,
-                          min: 0.00,
-                          max: 0.90,
-                          divisions: 18,
-                          activeColor: const Color(0xFF007AFF),
-                          inactiveColor: const Color(0xFFC6C6C8),
-                          label: '${(sliderValue * 100).round()}%',
-                          onChanged: (v) {
-                            setModalState(() {
-                              sliderValue = v;
-                            });
-                            uiSettingsProvider.setCardOpacity(v);
-                          },
-                        ),
-                      ),
-                      Text(
-                        '${(uiSettingsProvider.cardOpacity * 100).round()}%',
-                        style: const TextStyle(
-                            color: Color(0xFF1C1C1E),
-                            fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  );
+                  Navigator.pop(ctx);
                 },
               ),
               const SizedBox(height: 14),
               Text(
                 _textByLocale(context, '背景设置', 'Background'),
                 style: const TextStyle(
-                  color: Color(0xFF636366),
+                  color: _labelText,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1124,8 +1154,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
+                    child: _buildDialogButton(
+                      icon: CupertinoIcons.photo,
+                      label: _textByLocale(context, '选择图片', 'Pick Photo'),
+                      color: const Color(0xFF5B7FFF),
+                      onTap: () async {
                         final picker = ImagePicker();
                         final image = await picker.pickImage(
                           source: ImageSource.gallery,
@@ -1136,46 +1169,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (image != null) {
                           await uiSettingsProvider
                               .setBackgroundImage(image);
-                          if (context.mounted) Navigator.pop(context);
+                          if (ctx.mounted) Navigator.pop(ctx);
                         }
                       },
-                      icon: const Icon(CupertinoIcons.photo, size: 16),
-                      label: Text(_textByLocale(context, '选择图片', 'Pick Photo')),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF007AFF),
-                        side: const BorderSide(
-                            color: Color(0xFF007AFF), width: 0.8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: uiSettingsProvider.hasCustomBackground
+                    child: _buildDialogButton(
+                      icon: CupertinoIcons.arrow_counterclockwise,
+                      label: _textByLocale(context, '恢复默认', 'Reset'),
+                      color: uiSettingsProvider.hasCustomBackground
+                          ? _labelText
+                          : const Color(0xFFC6C6C8),
+                      onTap: uiSettingsProvider.hasCustomBackground
                           ? () async {
                               await uiSettingsProvider.resetBackground();
-                              if (context.mounted) Navigator.pop(context);
+                              if (ctx.mounted) Navigator.pop(ctx);
                             }
                           : null,
-                      icon: const Icon(CupertinoIcons.arrow_counterclockwise,
-                          size: 16),
-                      label: Text(_textByLocale(context, '恢复默认', 'Reset')),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF636366),
-                        disabledForegroundColor: const Color(0xFFC6C6C8),
-                        side: BorderSide(
-                          color: uiSettingsProvider.hasCustomBackground
-                              ? const Color(0xFF636366)
-                              : const Color(0xFFC6C6C8),
-                          width: 0.8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                      ),
                     ),
                   ),
                 ],
@@ -1184,6 +1196,77 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDialogOption({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Text(label,
+                style: const TextStyle(color: _darkText, fontSize: 16)),
+            const Spacer(),
+            if (selected)
+              const Icon(CupertinoIcons.check_mark_circled_solid,
+                  color: Color(0xFF5B7FFF), size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDialogButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F3F8),
+          borderRadius: BorderRadius.circular(12),
+          border:
+              Border.all(color: Colors.white.withValues(alpha: 0.5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.7),
+              offset: const Offset(-2, -2),
+              blurRadius: 4,
+            ),
+            BoxShadow(
+              color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
+              offset: const Offset(2, 2),
+              blurRadius: 4,
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
