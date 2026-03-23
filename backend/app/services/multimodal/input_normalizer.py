@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from app.constants.modes import UnifiedMode, normalize_mode
 from app.schemas.common.evidence import EvidenceItem
@@ -63,6 +63,12 @@ class InputNormalizer:
         mode: UnifiedMode,
     ) -> UserIntentPacket:
         text = (payload.get("text") or payload.get("text_input") or payload.get("voice_input") or "").strip()
+        entities = self._extract_entities(text)
+        structured_payload = dict(payload)
+        if text and not structured_payload.get("text_input"):
+            structured_payload["text_input"] = text
+        self._merge_entities_into_payload(structured_payload, entities)
+
         evidence = []
         if text:
             evidence.append(
@@ -82,8 +88,8 @@ class InputNormalizer:
             semantic_text=text,
             domain_hint=domain_hint,
             mode=mode,
-            structured_payload=dict(payload),
-            entities=self._extract_entities(text),
+            structured_payload=structured_payload,
+            entities=entities,
             evidence=evidence,
         )
 
@@ -210,6 +216,25 @@ class InputNormalizer:
         if days_match:
             entities["days"] = int(days_match.group(1))
 
+        destination = self._extract_destination(text)
+        if destination:
+            entities["destination"] = destination
+
+        daily_budget = self._extract_daily_budget(text)
+        if daily_budget is not None:
+            entities["daily_budget_limit"] = daily_budget
+
+        preferences = self._extract_travel_preferences(text)
+        if preferences:
+            entities["preferences"] = preferences
+
+        must_visit_pois = self._extract_must_visit_pois(text)
+        if must_visit_pois:
+            entities["must_visit_pois"] = must_visit_pois
+
+        if any(keyword in text for keyword in ["下雨", "雨天", "暴雨", "雷阵雨"]):
+            entities["plan_type"] = "rainy"
+
         mode_map = {
             "保守": "conservative",
             "稳妥": "conservative",
@@ -229,3 +254,115 @@ class InputNormalizer:
             entities["domain_hint"] = "dining"
 
         return entities
+
+    def _merge_entities_into_payload(self, payload: Dict[str, Any], entities: Dict[str, Any]) -> None:
+        if entities.get("days") and payload.get("days") is None:
+            payload["days"] = entities["days"]
+
+        if entities.get("destination") and not payload.get("destination"):
+            payload["destination"] = entities["destination"]
+
+        merged_preferences: List[str] = []
+        current_preferences = payload.get("preferences")
+        if isinstance(current_preferences, list):
+            merged_preferences.extend([str(item) for item in current_preferences if item])
+        for pref in entities.get("preferences") or []:
+            if pref not in merged_preferences:
+                merged_preferences.append(pref)
+        if merged_preferences:
+            payload["preferences"] = merged_preferences
+
+        constraint_set = payload.get("constraint_set")
+        if not isinstance(constraint_set, dict):
+            constraint_set = {}
+        hard = constraint_set.get("hard")
+        if not isinstance(hard, dict):
+            hard = {}
+
+        daily_budget = entities.get("daily_budget_limit")
+        if daily_budget is not None and hard.get("daily_budget_limit") is None:
+            hard["daily_budget_limit"] = daily_budget
+
+        existing_must_visit = hard.get("must_visit_pois")
+        if not isinstance(existing_must_visit, list):
+            existing_must_visit = []
+        for poi in entities.get("must_visit_pois") or []:
+            if poi not in existing_must_visit:
+                existing_must_visit.append(poi)
+        if existing_must_visit:
+            hard["must_visit_pois"] = existing_must_visit
+
+        if hard:
+            constraint_set["hard"] = hard
+            payload["constraint_set"] = constraint_set
+
+        if entities.get("plan_type") and not payload.get("plan_type"):
+            payload["plan_type"] = entities["plan_type"]
+
+    def _extract_destination(self, text: str) -> Optional[str]:
+        pattern = re.compile(r"(?:去|到|前往|想去|计划去|飞往|目的地(?:是|为)?)([\u4e00-\u9fa5A-Za-z]{2,12})(?:旅游|旅行|出差|玩|走走|逛逛)?")
+        match = pattern.search(text)
+        if match:
+            candidate = re.sub(r"(旅游|旅行|出差|玩|游|走走|逛逛)$", "", match.group(1))
+            return candidate.strip() or None
+        suffix_match = re.search(r"([\u4e00-\u9fa5]{2,10})(?:市|州|县|区)", text)
+        if suffix_match:
+            return suffix_match.group(1)
+        return None
+
+    def _extract_daily_budget(self, text: str) -> Optional[float]:
+        patterns = [
+            r"(?:每天|日均|每日|人均每天|一天)(?:预算)?(?:不超过|控制在|约|在)?\s*(\d{2,5})\s*元",
+            r"(?:预算)(?:不超过|控制在|约|在)?\s*(\d{2,5})\s*元(?:/天|每天)",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, text)
+            if match:
+                return float(match.group(1))
+        return None
+
+    def _extract_travel_preferences(self, text: str) -> List[str]:
+        keyword_map = {
+            "亲子": ["亲子", "孩子", "儿童", "宝宝", "小朋友"],
+            "老人同行": ["老人", "长辈", "父母", "爷爷", "奶奶"],
+            "少走路": ["少走路", "不想太累", "轻松", "慢节奏", "休闲"],
+            "高强度": ["特种兵", "暴走", "高强度", "赶景点"],
+            "美食": ["美食", "小吃", "探店", "餐厅", "火锅", "甜品", "咖啡"],
+            "购物": ["购物", "逛街", "商场", "奥莱", "买东西"],
+            "拍照打卡": ["拍照", "打卡", "摄影", "出片", "网红"],
+            "夜生活": ["夜生活", "夜景", "夜游", "酒吧", "livehouse"],
+            "博物馆": ["博物馆", "展览", "美术馆", "人文"],
+            "自然风景": ["自然", "山", "湖", "公园", "海边", "风景"],
+            "历史文化": ["古镇", "古城", "历史", "文化", "寺庙", "园林"],
+            "无障碍": ["无障碍", "轮椅", "婴儿车"],
+        }
+        result: List[str] = []
+        for label, tokens in keyword_map.items():
+            if any(token in text for token in tokens):
+                result.append(label)
+        return result
+
+    def _extract_must_visit_pois(self, text: str) -> List[str]:
+        poi_names: List[str] = []
+        patterns = [
+            r"(?:必去|必须去|一定要去|想去|一定打卡)([^。；;\n]+)",
+            r"(?:包含|安排上)([^。；;\n]+)",
+        ]
+        stop_words = {"一下", "那里", "那边", "景点", "地方"}
+        for pattern in patterns:
+            for raw_segment in re.findall(pattern, text):
+                segment = raw_segment
+                for token in ["，", ",", "和", "及", "还有", "再去", "顺便"]:
+                    segment = segment.replace(token, "、")
+                for candidate in segment.split("、"):
+                    cleaned = candidate.strip(" ：:。；;，,")
+                    if len(cleaned) < 2 or cleaned in stop_words:
+                        continue
+                    if any(prefix in cleaned for prefix in ["预算", "行程", "酒店", "住宿"]):
+                        continue
+                    poi_names.append(cleaned)
+        deduped: List[str] = []
+        for poi in poi_names:
+            if poi not in deduped:
+                deduped.append(poi)
+        return deduped[:8]

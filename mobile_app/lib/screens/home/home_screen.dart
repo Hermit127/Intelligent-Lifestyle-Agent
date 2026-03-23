@@ -161,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
     final languageProvider = context.watch<LanguageProvider>();
+    final uiSettings = context.watch<UiSettingsProvider>();
     final profile = userProvider.profile;
 
     final baseTheme = Theme.of(context);
@@ -176,28 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: _isPerformanceMode
-                  ? CachedNetworkImage(
-                      imageUrl:
-                          'https://images.pexels.com/photos/1174732/pexels-photo-1174732.jpeg?auto=compress&cs=tinysrgb&w=1800',
-                      fit: BoxFit.cover,
-                      errorWidget: (context, _, __) => Image.network(
-                        'https://picsum.photos/1800/1200?blur=1',
-                        fit: BoxFit.cover,
-                      ),
-                    )
-                  : Transform.translate(
-                      offset: Offset(0, -_scrollOffset * 0.12),
-                      child: CachedNetworkImage(
-                        imageUrl:
-                            'https://images.pexels.com/photos/1174732/pexels-photo-1174732.jpeg?auto=compress&cs=tinysrgb&w=1800',
-                        fit: BoxFit.cover,
-                        errorWidget: (context, _, __) => Image.network(
-                          'https://picsum.photos/1800/1200?blur=1',
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
+              child: _buildBackgroundLayer(uiSettings),
             ),
             if (!_isPerformanceMode)
               Positioned.fill(child: _buildFloatingOrbs()),
@@ -481,6 +461,48 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         _buildMoreServicesCard(context),
       ],
+    );
+  }
+
+  Widget _buildBackgroundLayer(UiSettingsProvider uiSettings) {
+    final hasCustomImage =
+        !kIsWeb && uiSettings.bgType == 'image' && uiSettings.bgValue.isNotEmpty;
+    if (hasCustomImage) {
+      final imageFile = File(uiSettings.bgValue);
+      if (imageFile.existsSync()) {
+        final image = Image.file(
+          imageFile,
+          fit: BoxFit.cover,
+          errorBuilder: (context, _, __) => _buildDefaultNetworkBackground(),
+        );
+        if (_isPerformanceMode) {
+          return image;
+        }
+        return Transform.translate(
+          offset: Offset(0, -_scrollOffset * 0.12),
+          child: image,
+        );
+      }
+    }
+    return _buildDefaultNetworkBackground();
+  }
+
+  Widget _buildDefaultNetworkBackground() {
+    final image = CachedNetworkImage(
+      imageUrl:
+          'https://images.pexels.com/photos/1174732/pexels-photo-1174732.jpeg?auto=compress&cs=tinysrgb&w=1800',
+      fit: BoxFit.cover,
+      errorWidget: (context, _, __) => Image.network(
+        'https://picsum.photos/1800/1200?blur=1',
+        fit: BoxFit.cover,
+      ),
+    );
+    if (_isPerformanceMode) {
+      return image;
+    }
+    return Transform.translate(
+      offset: Offset(0, -_scrollOffset * 0.12),
+      child: image,
     );
   }
 
@@ -1113,7 +1135,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                         if (image != null) {
                           await uiSettingsProvider
-                              .setBackgroundImage(File(image.path));
+                              .setBackgroundImage(image);
                           if (context.mounted) Navigator.pop(context);
                         }
                       },

@@ -117,6 +117,40 @@ class TestExtractEntities:
         entities = normalizer._extract_entities("你好")
         assert entities == {}
 
+    def test_extract_destination_preferences_and_budget(self):
+        normalizer = InputNormalizer()
+        text = "下周去杭州玩3天，预算每天800元，想拍照打卡和逛街购物"
+        entities = normalizer._extract_entities(text)
+        assert entities.get("destination") == "杭州"
+        assert entities.get("days") == 3
+        assert entities.get("daily_budget_limit") == 800.0
+        assert "拍照打卡" in entities.get("preferences", [])
+        assert "购物" in entities.get("preferences", [])
+
+    def test_extract_must_visit_pois(self):
+        normalizer = InputNormalizer()
+        entities = normalizer._extract_entities("去北京，必去故宫、天坛、国家博物馆")
+        assert "故宫" in entities.get("must_visit_pois", [])
+        assert "天坛" in entities.get("must_visit_pois", [])
+
+
+class TestNormalizeTextPayloadMerge:
+    def test_merge_entities_into_structured_payload(self):
+        normalizer = InputNormalizer()
+        packet = normalizer.normalize_text(
+            user_id=10,
+            payload={"text": "去苏州玩2天，预算每天500元，必去拙政园，喜欢拍照"},
+            domain_hint="travel",
+            mode=UnifiedMode.STANDARD,
+        )
+        assert packet.structured_payload.get("text_input")
+        assert packet.structured_payload.get("destination") == "苏州"
+        assert packet.structured_payload.get("days") == 2
+        assert "拍照打卡" in (packet.structured_payload.get("preferences") or [])
+        hard = ((packet.structured_payload.get("constraint_set") or {}).get("hard") or {})
+        assert hard.get("daily_budget_limit") == 500.0
+        assert "拙政园" in (hard.get("must_visit_pois") or [])
+
 
 class TestImagePrompt:
     def test_dining_prompt(self):

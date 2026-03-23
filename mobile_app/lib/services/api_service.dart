@@ -394,6 +394,26 @@ class ApiService {
       return null;
     }
   }
+
+  Future<Map<String, dynamic>?> markTravelPlanSavedLocally({required int planId}) async {
+    try {
+      final response = await _dio.put('/api/v1/travel/$planId/save-locally');
+      return response.data;
+    } catch (e) {
+      debugPrint('标记历史规划本地保存失败: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> deleteTravelPlan({required int planId}) async {
+    try {
+      final response = await _dio.delete('/api/v1/travel/$planId');
+      return response.data;
+    } catch (e) {
+      debugPrint('删除历史规划失败: $e');
+      return null;
+    }
+  }
   
   // ===== 健康档案和卡路里追踪 =====
   

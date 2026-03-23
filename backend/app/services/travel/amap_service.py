@@ -322,12 +322,22 @@ class AMapService:
         
         keywords = []
         for pref in preferences:
+            pref_text = str(pref or "").strip()
+            if not pref_text:
+                continue
+            # 过滤结构化标签噪声，避免降低 POI 搜索召回率
+            if ":" in pref_text:
+                pref_text = pref_text.split(":", 1)[-1].strip()
+            if pref_text.startswith("必去"):
+                pref_text = pref_text.replace("必去", "").strip("：: ")
+            if not pref_text:
+                continue
             for key, value in mapping.items():
-                if key in pref:
+                if key in pref_text:
                     keywords.append(value)
                     break
             else:
-                keywords.append(pref)
+                keywords.append(pref_text)
         
         return keywords
     

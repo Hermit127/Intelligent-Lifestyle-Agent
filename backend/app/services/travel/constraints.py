@@ -147,6 +147,12 @@ class TravelConstraintBuilder:
     @classmethod
     def _extract_soft_constraints(cls, text: str, constraint_set: ConstraintSet) -> None:
         soft = constraint_set.soft
+        extracted_foods = cls._extract_food_items(text)
+        if extracted_foods:
+            for item in extracted_foods:
+                cls._append_unique(soft.food_preferences, item)
+            constraint_set.extracted_from_text.append("food_preferences")
+
         for pace, keywords in cls._PACE_KEYWORDS.items():
             if any(keyword in text for keyword in keywords):
                 soft.pace_preference = pace
@@ -251,8 +257,10 @@ class TravelConstraintBuilder:
         patterns = [
             r"(?:必去|必须去|一定要去|想去|一定打卡)([^。；;\n]+)",
             r"(?:包含|安排上)([^。；;\n]+)",
+            r"(?:要|想|打算)?(?:去|爬|逛|看|游览|参观|打卡)([^。；;\n，,]+)",
         ]
         stop_words = {"一下", "一下子", "一下吧", "那里", "那边", "景点", "地方"}
+        food_tokens = ["烤鸭", "火锅", "涮羊肉", "小吃", "餐厅", "美食", "咖啡", "甜品", "奶茶"]
         for pattern in patterns:
             for raw_segment in re.findall(pattern, text):
                 segment = raw_segment
@@ -264,11 +272,40 @@ class TravelConstraintBuilder:
                         continue
                     if any(prefix in cleaned for prefix in ["预算", "行程", "酒店", "住宿"]):
                         continue
+                    if any(token in cleaned for token in food_tokens):
+                        continue
                     poi_names.append(cleaned)
         deduped: List[str] = []
         for poi in poi_names:
             if poi not in deduped:
                 deduped.append(poi)
+        return deduped[:6]
+
+    @staticmethod
+    def _extract_food_items(text: str) -> List[str]:
+        food_items: List[str] = []
+        patterns = [
+            r"(?:想吃|要吃|还要吃|吃|安排吃|品尝|尝尝)([^。；;\n]+)",
+            r"(?:美食包括|想吃的有)([^。；;\n]+)",
+        ]
+        stop_words = {"饭", "美食", "东西", "当地特色", "特色", "餐", "午餐", "晚餐"}
+        for pattern in patterns:
+            for raw_segment in re.findall(pattern, text):
+                segment = raw_segment
+                for token in ["，", ",", "和", "及", "还有", "再来", "再吃", "以及"]:
+                    segment = segment.replace(token, "、")
+                for candidate in segment.split("、"):
+                    cleaned = candidate.strip(" ：:。；;，,")
+                    cleaned = re.sub(r"^(一份|一顿|点|来份|来点)", "", cleaned)
+                    if len(cleaned) < 2 or cleaned in stop_words:
+                        continue
+                    if any(prefix in cleaned for prefix in ["预算", "行程", "酒店", "住宿", "门票"]):
+                        continue
+                    food_items.append(cleaned)
+        deduped: List[str] = []
+        for item in food_items:
+            if item not in deduped:
+                deduped.append(item)
         return deduped[:6]
 
     @staticmethod

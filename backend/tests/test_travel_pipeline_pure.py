@@ -3,14 +3,10 @@
 Covers TravelConstraintBuilder, ItineraryGenerator, ItineraryScorer, ReplanService.
 """
 
-import pytest
 from datetime import date
 
-from app.services.context.weather_context_service import WeatherContext
 from app.services.travel.constraints import (
     ConstraintSet,
-    HardConstraints,
-    SoftConstraints,
     TravelConstraintBuilder,
 )
 from app.services.travel.itinerary_generator import (
@@ -110,6 +106,13 @@ class TestTravelConstraintBuilder:
         )
         assert "故宫" in cs.hard.must_visit_pois
         assert "天坛" in cs.hard.must_visit_pois
+
+    def test_extract_natural_language_poi_and_food(self):
+        text = "我想去北京玩两天。我要爬长城，还要吃北京烤鸭和老北京涮羊肉。我预算3000块钱，别弄太贵了"
+        cs = TravelConstraintBuilder.build(destination="北京", text_input=text, days=2)
+        assert any("长城" in poi for poi in cs.hard.must_visit_pois)
+        assert any("烤鸭" in item for item in cs.soft.food_preferences)
+        assert any("涮羊肉" in item for item in cs.soft.food_preferences)
 
     def test_extract_soft_food(self):
         cs = TravelConstraintBuilder.build(
@@ -356,6 +359,52 @@ class TestItineraryGenerator:
         pois = [_poi("A", cost=200)]
         conflicts = self.gen._collect_hard_conflicts(pois, cs)
         assert any("超出" in c for c in conflicts)
+
+    def test_pick_pois_respects_daily_budget_limit(self):
+        cs = ConstraintSet()
+        cs.hard.destination = "测试"
+        cs.hard.daily_budget_limit = 120
+        cs.hard.total_days = 1
+        pool = [
+            _poi("高价景点", ["outdoor"], cost=500),
+            _poi("平价景点A", ["outdoor"], cost=60),
+            _poi("平价景点B", ["outdoor"], cost=40),
+            _poi("平价景点C", ["indoor"], cost=20),
+        ]
+
+        candidates = self.gen.generate_candidates(
+            destination="测试",
+            start_date=date(2025, 5, 1),
+            end_date=date(2025, 5, 1),
+            constraint_set=cs,
+            poi_pool=pool,
+            weather_forecast=None,
+        )
+
+        for c in candidates:
+            assert all(poi.name != "高价景点" for poi in c.selected_pois)
+
+    def test_pick_pois_enforces_preference_coverage(self):
+        cs = ConstraintSet()
+        cs.hard.destination = "测试"
+        cs.soft.shopping_preference = "high"
+        pool = [
+            _poi("自然公园", ["outdoor"], cost=20),
+            _poi("城市商场", ["shopping", "indoor"], indoor=0.9, shopping_friendly=True, cost=50),
+            _poi("历史街区", ["outdoor"], cost=30),
+        ]
+
+        candidates = self.gen.generate_candidates(
+            destination="测试",
+            start_date=date(2025, 5, 1),
+            end_date=date(2025, 5, 1),
+            constraint_set=cs,
+            poi_pool=pool,
+            weather_forecast=None,
+        )
+
+        for c in candidates:
+            assert any(poi.shopping_friendly for poi in c.selected_pois)
 
     def test_weather_forecast_lookup(self):
         forecast = {
