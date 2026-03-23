@@ -231,340 +231,32 @@ class _TravelScreenState extends State<TravelScreen> {
     final l10n = AppLocalizations.of(context)!;
     final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.intelligentTravel),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          _buildLearningModeToggle(),
-        ],
-      ),
+      backgroundColor: const Color(0xFFF0F4F8),
+      floatingActionButton: _buildVoiceFab(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          20, MediaQuery.of(context).padding.top + 12, 20, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 功能说明
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFE7F3FB).withValues(alpha: cardOpacity),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: (cardOpacity * 0.75).clamp(0.00, 0.62)),
-                  width: 1.2,
-                ),
-              ),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD4EEF8).withValues(alpha: 0.92),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.luggage,
-                      size: 48,
-                      color: Color(0xFF0F2B44),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n.describeTravelNeeds,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F2B44),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.describeTravelNeedsDesc,
-                    style: const TextStyle(color: Color(0xFF1F4666), fontSize: 14),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
+            _buildTopNavBar(l10n),
+            const SizedBox(height: 20),
+            _buildHeroCard(l10n, cardOpacity),
+            const SizedBox(height: 24),
+            _buildInputSection(l10n),
+            const SizedBox(height: 24),
+            _buildAttractionModeSection(),
+            const SizedBox(height: 24),
+            _buildDaysSelector(),
+            const SizedBox(height: 20),
+            _buildPlanTypeHintBar(),
             const SizedBox(height: 16),
-            
-            // 输入框
-            TextField(
-              controller: _textController,
-              maxLines: 5,
-              decoration: InputDecoration(
-                hintText: l10n.needsPlaceholder,
-                labelText: l10n.yourNeeds,
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // 用户偏好输入（手动输入）
-            TextField(
-              controller: _preferencesController,
-              decoration: const InputDecoration(
-                labelText: '个人偏好（选填）',
-                hintText: '例如：历史，文化，美食，自然（用逗号分隔）',
-                helperText: '输入您的旅游偏好，如：历史、文化、美食、亲子等',
-                prefixIcon: Icon(Icons.favorite_border),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            
-            // 景点推荐模式选择
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.explore, size: 20),
-                        const SizedBox(width: 8),
-                        const Text(
-                          '景点推荐模式',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildAttractionModeChip(
-                            icon: '🔍',
-                            label: '尝鲜模式',
-                            subtitle: '小众景点',
-                            value: 'exploratory',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildAttractionModeChip(
-                            icon: '👤',
-                            label: '保守模式',
-                            subtitle: '基于偏好',
-                            value: 'conservative',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildAttractionModeChip(
-                            icon: '⚖️',
-                            label: '标准模式',
-                            subtitle: '推荐',
-                            value: 'standard',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            
-            // 天数选择器 - 优化版本
-            Card(
-              elevation: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(Icons.calendar_today, size: 24, color: Colors.blue),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          '旅游天数',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Colors.blue.shade400, Colors.blue.shade600],
-                            ),
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.blue.withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            '$_selectedDays天',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [1, 2, 3, 4, 5, 7].map((days) {
-                        final isSelected = _selectedDays == days;
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedDays = days;
-                            });
-                          },
-                          child: Container(
-                            width: 70,
-                            height: 70,
-                            decoration: BoxDecoration(
-                              gradient: isSelected 
-                                ? LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [Colors.blue.shade400, Colors.blue.shade600],
-                                  )
-                                : null,
-                              color: isSelected ? null : Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isSelected ? Colors.blue.shade700 : Colors.grey.shade300,
-                                width: isSelected ? 3 : 1.5,
-                              ),
-                              boxShadow: isSelected ? [
-                                BoxShadow(
-                                  color: Colors.blue.withOpacity(0.4),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ] : [],
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  '$days',
-                                  style: TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                    color: isSelected ? Colors.white : Colors.grey.shade700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '天',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                                    color: isSelected ? Colors.white : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // 方案选择按钮
-            OutlinedButton.icon(
-              onPressed: _showPlanTypeSelector,
-              icon: const Icon(Icons.wb_sunny_outlined, size: 20),
-              label: Text(_getPlanTypeLabel()),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-            ),
-            
-            const SizedBox(height: 12),
-            
-            // 生成按钮
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton.icon(
-                onPressed: _isPlanning ? null : _createPlan,
-                icon: _isPlanning
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : const Icon(Icons.auto_awesome, size: 24),
-                label: Text(
-                  _isPlanning ? l10n.generating : l10n.generateItinerary,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-            
-            // 示例提示
+            _buildGenerateButton(l10n),
             if (_planResult == null) ...[
               const SizedBox(height: 24),
-              Card(
-                color: Colors.blue.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                        Row(
-                        children: [
-                          Icon(Icons.lightbulb, color: Colors.blue.shade700),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.trySaying,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.blue.shade700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(l10n.travelExample1),
-                      Text(l10n.travelExample2),
-                      Text(l10n.travelExample3),
-                    ],
-                  ),
-                ),
-              ),
+              _buildExamplesCard(l10n),
             ],
+
             
             // 显示行程结果
             if (_planResult != null) ...[
@@ -595,6 +287,664 @@ class _TravelScreenState extends State<TravelScreen> {
     );
   }
   
+
+  List<BoxShadow> _neumorphicShadow({double intensity = 1.0}) => [
+    BoxShadow(
+      color: Colors.white.withOpacity(0.8 * intensity),
+      offset: const Offset(-4, -4),
+      blurRadius: 10,
+    ),
+    BoxShadow(
+      color: const Color(0xFFD1D9E6).withOpacity(0.45 * intensity),
+      offset: const Offset(4, 4),
+      blurRadius: 10,
+    ),
+  ];
+
+  Widget _buildTopNavBar(AppLocalizations l10n) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => context.pop(),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDF1F7),
+              shape: BoxShape.circle,
+              boxShadow: _neumorphicShadow(),
+            ),
+            child: const Icon(
+              Icons.arrow_back_ios_new,
+              size: 18,
+              color: Color(0xFF3A4A5C),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: Text(
+              l10n.intelligentTravel,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1A2B3C),
+              ),
+            ),
+          ),
+        ),
+        _buildLearningModeToggle(),
+      ],
+    );
+  }
+
+  Widget _buildHeroCard(AppLocalizations l10n, double cardOpacity) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAEFF6).withOpacity(cardOpacity.clamp(0.8, 1.0)),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withOpacity(0.85),
+            offset: const Offset(-6, -6),
+            blurRadius: 16,
+          ),
+          BoxShadow(
+            color: const Color(0xFFCDD5E0).withOpacity(0.5),
+            offset: const Offset(6, 6),
+            blurRadius: 16,
+          ),
+          BoxShadow(
+            color: const Color(0xFFD8DEE8).withOpacity(0.25),
+            offset: const Offset(0, 2),
+            blurRadius: 6,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+      child: Column(
+        children: [
+          Container(
+            width: 100,
+            height: 100,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFFF2F5FA),
+                  const Color(0xFFE4E9F2),
+                ],
+              ),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.6),
+                width: 3,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.white.withOpacity(0.9),
+                  offset: const Offset(-4, -4),
+                  blurRadius: 10,
+                ),
+                BoxShadow(
+                  color: const Color(0xFFCCD3DF).withOpacity(0.55),
+                  offset: const Offset(4, 4),
+                  blurRadius: 10,
+                ),
+                BoxShadow(
+                  color: const Color(0xFFD0D8E4).withOpacity(0.3),
+                  offset: const Offset(0, 2),
+                  blurRadius: 4,
+                  spreadRadius: 2,
+                ),
+              ],
+            ),
+            child: Center(
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6B8AFF), Color(0xFF5B6FE6)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5B7FFF).withOpacity(0.45),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                      spreadRadius: -2,
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF5B7FFF).withOpacity(0.2),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.luggage, size: 30, color: Colors.white),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            l10n.describeTravelNeeds,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B3C),
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l10n.describeTravelNeedsDesc,
+            style: const TextStyle(
+              color: Color(0xFF8E9BB5),
+              fontSize: 14,
+              height: 1.5,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title, Color barColor) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 20,
+          decoration: BoxDecoration(
+            color: barColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1A2B3C),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInputSection(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('需求详情', const Color(0xFF5B7FFF)),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.5),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.white.withOpacity(0.8),
+                offset: const Offset(-5, -5),
+                blurRadius: 12,
+              ),
+              BoxShadow(
+                color: const Color(0xFFCDD5E0).withOpacity(0.5),
+                offset: const Offset(5, 5),
+                blurRadius: 12,
+              ),
+              BoxShadow(
+                color: const Color(0xFFD5DCE6).withOpacity(0.2),
+                offset: const Offset(0, 2),
+                blurRadius: 4,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _buildNeumorphicInputField(
+                controller: _textController,
+                hintText: l10n.needsPlaceholder,
+                icon: Icons.flight_takeoff,
+                iconColor: const Color(0xFF5B7FFF),
+                maxLines: 3,
+              ),
+              const SizedBox(height: 14),
+              _buildNeumorphicInputField(
+                controller: _preferencesController,
+                hintText: '个人偏好（选填）',
+                icon: Icons.favorite,
+                iconColor: const Color(0xFFFF6B8A),
+                maxLines: 1,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNeumorphicInputField({
+    required TextEditingController controller,
+    required String hintText,
+    required IconData icon,
+    required Color iconColor,
+    int maxLines = 1,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF7F9FD), Color(0xFFF1F4FA)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.6),
+          width: 1,
+        ),
+        boxShadow: [
+          const BoxShadow(
+            color: Color(0x18C5CFDC),
+            offset: Offset(3, 3),
+            blurRadius: 8,
+          ),
+          BoxShadow(
+            color: Colors.white.withOpacity(0.75),
+            offset: const Offset(-3, -3),
+            blurRadius: 8,
+          ),
+          const BoxShadow(
+            color: Color(0x0AD0D8E4),
+            offset: Offset(0, 1),
+            blurRadius: 2,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: const TextStyle(color: Color(0xFFABB8CC), fontSize: 14),
+          prefixIcon: Padding(
+            padding: EdgeInsets.only(
+                left: 14, right: 8, bottom: maxLines > 1 ? 40 : 0),
+            child: Icon(icon, color: iconColor, size: 22),
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 44),
+          border: InputBorder.none,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttractionModeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('景点推荐模式', const Color(0xFF9B6FFF)),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _buildAttractionModeChip(
+                icon: '🔍',
+                label: '尝鲜模式',
+                subtitle: '小众景点',
+                value: 'exploratory',
+                themeColor: const Color(0xFF4ECDC4),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildAttractionModeChip(
+                icon: '🛡️',
+                label: '保守模式',
+                subtitle: '基于偏好',
+                value: 'conservative',
+                themeColor: const Color(0xFF5B8DEF),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildAttractionModeChip(
+                icon: '⚖️',
+                label: '标准模式',
+                subtitle: '官方推荐',
+                value: 'standard',
+                themeColor: const Color(0xFF9B6FFF),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDaysSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _buildSectionTitle('旅游天数', const Color(0xFFFFA726)),
+            const Spacer(),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF5B7FFF),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '$_selectedDays天',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDF2F8),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: _neumorphicShadow(intensity: 0.7),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [1, 2, 3, 4, 5, 7].map((days) {
+              final isSelected = _selectedDays == days;
+              return GestureDetector(
+                onTap: () => setState(() => _selectedDays = days),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 72,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    gradient: isSelected
+                        ? const LinearGradient(
+                            colors: [Color(0xFF5B8EFF), Color(0xFF5B7FFF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : null,
+                    color: isSelected ? null : const Color(0xFFF3F6FB),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFF5B7FFF)
+                                  .withOpacity(0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ]
+                        : _neumorphicShadow(intensity: 0.4),
+                  ),
+                  child: Stack(
+                    children: [
+                      if (isSelected)
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.7),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '$days',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.bold,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF6B7A8D),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '天',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isSelected
+                                    ? Colors.white.withOpacity(0.85)
+                                    : const Color(0xFF9AA8B8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlanTypeHintBar() {
+    return GestureDetector(
+      onTap: _showPlanTypeSelector,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(
+            color: const Color(0xFF5B7FFF).withOpacity(0.35),
+            width: 1.5,
+          ),
+          color: const Color(0xFFF5F8FF),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+                Icons.auto_awesome, size: 18, color: Color(0xFF5B7FFF)),
+            const SizedBox(width: 8),
+            Text(
+              _getPlanTypeLabel(),
+              style: const TextStyle(
+                color: Color(0xFF5B7FFF),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGenerateButton(AppLocalizations l10n) {
+    return GestureDetector(
+      onTap: _isPlanning ? null : _createPlan,
+      child: Container(
+        height: 56,
+        decoration: BoxDecoration(
+          gradient: _isPlanning
+              ? LinearGradient(
+                  colors: [Colors.grey.shade400, Colors.grey.shade500],
+                )
+              : const LinearGradient(
+                  colors: [Color(0xFF5B8EFF), Color(0xFF7C5BFF)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: _isPlanning
+              ? []
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF5B7FFF).withOpacity(0.4),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (_isPlanning)
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            else
+              const Icon(
+                  Icons.auto_awesome, color: Colors.white, size: 22),
+            const SizedBox(width: 10),
+            Text(
+              _isPlanning ? l10n.generating : l10n.generateItinerary,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExamplesCard(AppLocalizations l10n) {
+    final examples = [
+      l10n.travelExample1,
+      l10n.travelExample2,
+      l10n.travelExample3,
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF2F8),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: _neumorphicShadow(intensity: 0.7),
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Text('💡', style: TextStyle(fontSize: 20)),
+              SizedBox(width: 8),
+              Text(
+                '试试这样说',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: Color(0xFF1A2B3C),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...examples.map((example) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GestureDetector(
+                  onTap: () {
+                    _textController.text =
+                        example.replaceFirst('• ', '');
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F8FC),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFD1D9E6)
+                              .withOpacity(0.2),
+                          offset: const Offset(2, 2),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      example,
+                      style: const TextStyle(
+                        color: Color(0xFF3A4A5C),
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVoiceFab() {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5B8EFF), Color(0xFF5B7FFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF5B7FFF).withOpacity(0.4),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: const Icon(Icons.mic, color: Colors.white, size: 26),
+    );
+  }
+
+
   Widget _buildHotelRecommendButton() {
     final destination = _planResult?['destination'];
     final itinerary = _planResult?['itinerary'];
@@ -1473,67 +1823,87 @@ class _TravelScreenState extends State<TravelScreen> {
     required String label,
     required String subtitle,
     required String value,
+    required Color themeColor,
   }) {
     final isSelected = _attractionMode == value;
-    
+    final selectedBg = Color.lerp(themeColor, Colors.white, 0.88)!;
+    final selectedIconBg = Color.lerp(themeColor, Colors.white, 0.82)!;
+    final selectedTextColor = Color.lerp(themeColor, Colors.black, 0.35)!;
+
     return GestureDetector(
       onTap: () {
         setState(() {
           _attractionMode = value;
         });
-        
-        String message = '';
-        switch (value) {
-          case 'exploratory':
-            message = '已选择尝新模式：将推荐小众景点';
-            break;
-          case 'conservative':
-            message = '已选择保守模式：将根据您的偏好推荐';
-            break;
-          case 'standard':
-            message = '已选择标准模式：兼顾热门和小众';
-            break;
-        }
-        
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(message),
-            duration: const Duration(seconds: 2),
-          ),
-        );
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.blue.withOpacity(0.1) : Colors.grey.withOpacity(0.05),
-          border: Border.all(
-            color: isSelected ? Colors.blue : Colors.grey.withOpacity(0.3),
-            width: isSelected ? 2 : 1,
-          ),
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? selectedBg : const Color(0xFFEDF2F8),
+          borderRadius: BorderRadius.circular(18),
+          border: isSelected
+              ? Border.all(
+                  color: themeColor.withOpacity(0.45), width: 1.8)
+              : null,
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: themeColor.withOpacity(0.18),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                    spreadRadius: -1,
+                  ),
+                  BoxShadow(
+                    color: themeColor.withOpacity(0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : _neumorphicShadow(intensity: 0.5),
         ),
         child: Column(
           children: [
-            Text(
-              icon,
-              style: const TextStyle(fontSize: 24),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: isSelected ? selectedIconBg : const Color(0xFFF3F6FB),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: themeColor.withOpacity(0.12),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Center(
+                child: Text(icon, style: const TextStyle(fontSize: 22)),
+              ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? Colors.blue : Colors.black87,
+                fontWeight: FontWeight.bold,
+                color: isSelected
+                    ? selectedTextColor
+                    : const Color(0xFF3A4A5C),
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? Colors.blue : Colors.grey.shade600,
+                color: isSelected
+                    ? themeColor
+                    : const Color(0xFF9AA8B8),
               ),
               textAlign: TextAlign.center,
             ),
@@ -1542,6 +1912,7 @@ class _TravelScreenState extends State<TravelScreen> {
       ),
     );
   }
+
   
   /// 地图展示区域 - 使用静态地图图片
   Widget _buildMapSection() {

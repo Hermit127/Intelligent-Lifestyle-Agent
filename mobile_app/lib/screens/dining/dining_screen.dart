@@ -255,12 +255,14 @@ class _DiningScreenState extends State<DiningScreen> {
 
   static const _primaryText = Color(0xFF1C1C1E);
   static const _secondaryText = Color(0xFF8E8E93);
+  static const _pageBg = Color(0xFFE8ECF4);
+  static const _accentBlue = Color(0xFF007AFF);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _pageBg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
@@ -274,42 +276,77 @@ class _DiningScreenState extends State<DiningScreen> {
               if (_todayCalories != null) const SizedBox(height: 16),
 
               // 拍摄或上传菜单图片
-              _elevatedCard(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  color: const Color(0xFFE4E9F1),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFB0BEC5).withValues(alpha: 0.4),
+                      blurRadius: 16,
+                      offset: const Offset(4, 6),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      blurRadius: 14,
+                      offset: const Offset(-4, -4),
+                    ),
+                  ],
+                ),
                 child: Column(
                   children: [
                     Container(
-                      width: 80,
-                      height: 80,
+                      width: 76,
+                      height: 76,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFFF2F2F7),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFF8FAFE),
+                            Color(0xFFE8ECF4),
+                          ],
+                        ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                            color: const Color(0xFFB0BEC5).withValues(alpha: 0.45),
+                            blurRadius: 12,
+                            offset: const Offset(3, 5),
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.95),
+                            blurRadius: 10,
+                            offset: const Offset(-3, -3),
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.add,
-                          size: 36, color: _secondaryText),
+                      child: const Icon(Icons.add_rounded,
+                          size: 34, color: Color(0xFF7A8699)),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
                     Text(
                       l10n.scanMenu,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                         color: _primaryText,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       l10n.scanMenuDesc,
-                      style:
-                          const TextStyle(color: _secondaryText, fontSize: 14),
+                      style: const TextStyle(
+                        color: Color(0xFFA0AABC),
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -358,42 +395,54 @@ class _DiningScreenState extends State<DiningScreen> {
                   l10n.selectHealthPreferences, const Color(0xFFFF3B30)),
               const SizedBox(height: 12),
               _elevatedCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        color: const Color(0xFFF5F5FA),
+                        borderRadius: BorderRadius.circular(28),
+                        color: const Color(0xFFF2F4F8),
+                        border: Border.all(
+                          color: const Color(0xFFE0E4EC),
+                          width: 0.8,
+                        ),
                       ),
                       child: TextField(
                         controller: _healthPreferenceController,
                         decoration: InputDecoration(
                           hintText: l10n.preferencesHintShort,
-                          hintStyle: TextStyle(
-                              color: _secondaryText.withValues(alpha: 0.72)),
+                          hintStyle: const TextStyle(
+                            color: Color(0xFFB0B8C4),
+                            fontSize: 14,
+                          ),
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.all(14),
-                          prefixIcon: const Icon(Icons.favorite,
-                              color: Colors.redAccent),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          prefixIcon: const Padding(
+                            padding: EdgeInsets.only(left: 14, right: 8),
+                            child: Icon(Icons.favorite,
+                                color: Color(0xFFFF6B6B), size: 20),
+                          ),
+                          prefixIconConstraints:
+                              const BoxConstraints(minWidth: 0, minHeight: 0),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 10,
+                      runSpacing: 10,
                       children: [
-                        _buildExampleChip(l10n.healthTagLowOilSalt,
+                        _buildHealthTagChip(l10n.healthTagLowOilSalt,
                             _healthPreferenceController),
-                        _buildExampleChip(l10n.healthTagSugarControl,
+                        _buildHealthTagChip(l10n.healthTagSugarControl,
                             _healthPreferenceController),
-                        _buildExampleChip(
+                        _buildHealthTagChip(
                             l10n.healthTagLowFat, _healthPreferenceController),
-                        _buildExampleChip(l10n.healthTagHighProtein,
+                        _buildHealthTagChip(l10n.healthTagHighProtein,
                             _healthPreferenceController),
-                        _buildExampleChip(l10n.healthTagVegetarian,
+                        _buildHealthTagChip(l10n.healthTagVegetarian,
                             _healthPreferenceController),
                       ],
                     ),
@@ -456,26 +505,28 @@ class _DiningScreenState extends State<DiningScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(24)),
+                            top: Radius.circular(28)),
                         child: Image.file(_imageFile!, fit: BoxFit.cover),
                       ),
                       Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         child: Row(
                           children: [
                             Expanded(
                               child: _buildGradientActionButton(
                                 onPressed: _isAnalyzing ? null : _analyzeMenu,
-                                icon: Icons.analytics,
+                                icon: Icons.analytics_rounded,
                                 label: _isAnalyzing
                                     ? l10n.analyzing
                                     : l10n.startAnalysis,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 10),
                             Container(
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF2F2F7),
+                                color: const Color(0xFFF2F4F8),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: IconButton(
@@ -485,8 +536,8 @@ class _DiningScreenState extends State<DiningScreen> {
                                     _result = null;
                                   });
                                 },
-                                icon: const Icon(Icons.close,
-                                    color: _secondaryText),
+                                icon: const Icon(Icons.close_rounded,
+                                    color: Color(0xFF8E99A8)),
                               ),
                             ),
                           ],
@@ -565,7 +616,7 @@ class _DiningScreenState extends State<DiningScreen> {
 
   Widget _buildTopBar(BuildContext context, AppLocalizations l10n) {
     return SizedBox(
-      height: 48,
+      height: 52,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -574,17 +625,23 @@ class _DiningScreenState extends State<DiningScreen> {
             child: GestureDetector(
               onTap: () => context.pop(),
               child: Container(
-                width: 48,
-                height: 48,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  color: const Color(0xFFF2F2F7),
-                  border: Border.all(color: const Color(0xFFE5E5EA)),
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.85),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF9BAEC8).withValues(alpha: 0.2),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: Color(0xFF007AFF),
-                  size: 20,
+                  Icons.chevron_left_rounded,
+                  color: Color(0xFF3A4A5C),
+                  size: 26,
                 ),
               ),
             ),
@@ -593,9 +650,10 @@ class _DiningScreenState extends State<DiningScreen> {
             child: Text(
               l10n.intelligentDining,
               style: const TextStyle(
-                color: _primaryText,
+                color: Color(0xFF2C3E50),
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
               ),
             ),
           ),
@@ -619,19 +677,19 @@ class _DiningScreenState extends State<DiningScreen> {
       margin: margin,
       padding: padding ?? const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: color ?? Colors.white,
-        border: Border.all(color: const Color(0xFFE8E8ED), width: 1.2),
+        borderRadius: BorderRadius.circular(28),
+        color: color ?? Colors.white.withValues(alpha: 0.92),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: const Color(0xFF9BAEC8).withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.white.withValues(alpha: 0.7),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
@@ -643,20 +701,21 @@ class _DiningScreenState extends State<DiningScreen> {
     return Row(
       children: [
         Container(
-          width: 4,
-          height: 20,
+          width: 4.5,
+          height: 22,
           decoration: BoxDecoration(
             color: barColor,
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: BorderRadius.circular(2.5),
           ),
         ),
         const SizedBox(width: 10),
         Text(
           title,
           style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
             color: _primaryText,
+            letterSpacing: 0.2,
           ),
         ),
       ],
@@ -710,16 +769,24 @@ class _DiningScreenState extends State<DiningScreen> {
         );
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE8E8ED), width: 1.2),
+          borderRadius: BorderRadius.circular(100),
+          color: Colors.white.withValues(alpha: 0.92),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.6),
+            width: 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: const Color(0xFF9BAEC8).withValues(alpha: 0.15),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.6),
+              blurRadius: 6,
+              offset: const Offset(0, -2),
             ),
           ],
         ),
@@ -730,18 +797,21 @@ class _DiningScreenState extends State<DiningScreen> {
               height: 40,
               decoration: BoxDecoration(
                 color: iconBgColor,
-                borderRadius: BorderRadius.circular(12),
+                shape: BoxShape.circle,
               ),
               child: Icon(icon, color: iconColor, size: 20),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label,
-                      style:
-                          const TextStyle(fontSize: 12, color: _secondaryText)),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF8E99A8),
+                        fontWeight: FontWeight.w500,
+                      )),
                   const SizedBox(height: 2),
                   Text(
                     controller.text.isEmpty
@@ -749,7 +819,7 @@ class _DiningScreenState extends State<DiningScreen> {
                         : '$prefix${controller.text}$suffix',
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       color: _primaryText,
                     ),
                   ),
@@ -769,37 +839,58 @@ class _DiningScreenState extends State<DiningScreen> {
     bool isOutlined = false,
   }) {
     if (isOutlined) {
-      return SizedBox(
+      return Container(
         width: double.infinity,
-        height: 56,
-        child: OutlinedButton.icon(
-          onPressed: onPressed,
-          icon: Icon(icon),
-          label: Text(label,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.orange,
-            side: const BorderSide(color: Colors.orange, width: 1.5),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        height: 58,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          color: Colors.white.withValues(alpha: 0.9),
+          border: Border.all(
+            color: const Color(0xFFFFB74D).withValues(alpha: 0.6),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF9BAEC8).withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(28),
+            child: Center(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFFE8870E),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       );
     }
     return Container(
       width: double.infinity,
-      height: 56,
+      height: 58,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(28),
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF9800), Color(0xFFFFB74D)],
+          colors: [Color(0xFFFFB020), Color(0xFFFF8C00)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.orange.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: const Color(0xFFFF9500).withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -807,19 +898,20 @@ class _DiningScreenState extends State<DiningScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(28),
           child: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, color: Colors.white, size: 22),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Text(
                   label,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
                   ),
                 ),
               ],
@@ -983,31 +1075,11 @@ class _DiningScreenState extends State<DiningScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _isAddingToCalories ? null : _addToTodayCalories,
-              icon: _isAddingToCalories
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.add_circle, color: Colors.white),
-              label: Text(
+          _buildGradientActionButton(
+            onPressed: _isAddingToCalories ? null : _addToTodayCalories,
+            icon: Icons.add_circle_rounded,
+            label:
                 _isAddingToCalories ? l10n.adding : l10n.addToTodayCalories,
-                style: const TextStyle(color: Colors.white),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -1114,16 +1186,19 @@ class _DiningScreenState extends State<DiningScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: isSelected ? const Color(0xFFF0FFF4) : Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          color: isSelected
+              ? const Color(0xFFF0FFF4).withValues(alpha: 0.95)
+              : Colors.white.withValues(alpha: 0.9),
           border: Border.all(
-            color:
-                isSelected ? const Color(0xFF34C759) : const Color(0xFFE8E8ED),
-            width: isSelected ? 1.5 : 1.2,
+            color: isSelected
+                ? const Color(0xFF34C759)
+                : const Color(0xFFDDE2EA),
+            width: isSelected ? 1.5 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: const Color(0xFF9BAEC8).withValues(alpha: 0.12),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -1228,24 +1303,127 @@ class _DiningScreenState extends State<DiningScreen> {
     );
   }
 
-  /// 构建示例芯片
-  Widget _buildExampleChip(String text, TextEditingController controller) {
-    return ActionChip(
-      label: Text(
-        text,
-        style: const TextStyle(fontSize: 12, color: Colors.black87),
-      ),
-      onPressed: () {
-        final currentText = controller.text.trim();
-        if (currentText.isEmpty) {
-          controller.text = text;
-        } else if (!currentText.contains(text)) {
-          controller.text = '$currentText、$text';
-        }
+  Widget _buildHealthTagChip(String text, TextEditingController controller) {
+    final isActive = _selectedTags.contains(text);
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          if (isActive) {
+            _selectedTags.remove(text);
+            final current = controller.text.trim();
+            final parts = current
+                .split(RegExp(r'[、,，]'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty && e != text)
+                .toList();
+            controller.text = parts.join('、');
+          } else {
+            _selectedTags.add(text);
+            final currentText = controller.text.trim();
+            if (currentText.isEmpty) {
+              controller.text = text;
+            } else if (!currentText.contains(text)) {
+              controller.text = '$currentText、$text';
+            }
+          }
+        });
       },
-      backgroundColor: Colors.grey.shade100,
-      side: BorderSide(color: Colors.grey.shade300),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(100),
+          color: isActive ? _accentBlue : const Color(0xFFECEFF5),
+          border: Border.all(
+            color: isActive
+                ? _accentBlue
+                : Colors.white.withValues(alpha: 0.8),
+            width: 1.2,
+          ),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: _accentBlue.withValues(alpha: 0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFFB0BEC5).withValues(alpha: 0.35),
+                    blurRadius: 6,
+                    offset: const Offset(2, 3),
+                  ),
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    blurRadius: 6,
+                    offset: const Offset(-2, -2),
+                  ),
+                ],
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+            color: isActive ? Colors.white : const Color(0xFF4A5568),
+          ),
+        ),
+      ),
     );
+  }
+
+  IconData _getModeIcon(String value) {
+    switch (value) {
+      case 'exploratory':
+        return Icons.search_rounded;
+      case 'conservative':
+        return Icons.person_outline_rounded;
+      case 'standard':
+        return Icons.balance_rounded;
+      default:
+        return Icons.circle;
+    }
+  }
+
+  Color _getModeColor(String value) {
+    switch (value) {
+      case 'exploratory':
+        return const Color(0xFFE8A317); // amber/gold
+      case 'conservative':
+        return const Color(0xFF007AFF); // blue
+      case 'standard':
+        return const Color(0xFF34C759); // green
+      default:
+        return const Color(0xFF8E99A8);
+    }
+  }
+
+  Color _getModeBgColor(String value) {
+    switch (value) {
+      case 'exploratory':
+        return const Color(0xFFFFF3E0);
+      case 'conservative':
+        return const Color(0xFFE3F0FF);
+      case 'standard':
+        return const Color(0xFFE8F9ED);
+      default:
+        return const Color(0xFFF2F4F8);
+    }
+  }
+
+  Color _getModeDarkColor(String value) {
+    switch (value) {
+      case 'exploratory':
+        return const Color(0xFF8B6914);
+      case 'conservative':
+        return const Color(0xFF005EC4);
+      case 'standard':
+        return const Color(0xFF1E8E3E);
+      default:
+        return _primaryText;
+    }
   }
 
   Widget _buildRecommendationModeChip({
@@ -1255,6 +1433,10 @@ class _DiningScreenState extends State<DiningScreen> {
     required String value,
   }) {
     final isSelected = _recommendationMode == value;
+    final modeIcon = _getModeIcon(value);
+    final modeColor = _getModeColor(value);
+    final modeBg = _getModeBgColor(value);
+    final modeDark = _getModeDarkColor(value);
 
     return GestureDetector(
       onTap: () {
@@ -1281,46 +1463,68 @@ class _DiningScreenState extends State<DiningScreen> {
               content: Text(message), duration: const Duration(seconds: 2)),
         );
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFF8E1) : const Color(0xFFF8F8FC),
+          color: isSelected
+              ? Colors.white.withValues(alpha: 0.95)
+              : Colors.white.withValues(alpha: 0.7),
           border: Border.all(
-            color: isSelected ? Colors.orange : const Color(0xFFE8E8ED),
-            width: isSelected ? 2 : 1,
+            color: isSelected ? modeColor : const Color(0xFFDDE2EA),
+            width: isSelected ? 2.2 : 1,
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: modeColor.withValues(alpha: 0.18),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF9BAEC8).withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         child: Column(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              width: 52,
+              height: 52,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFFFFF3E0)
-                    : const Color(0xFFF0F0F5),
-                borderRadius: BorderRadius.circular(14),
+                color: isSelected ? modeBg : const Color(0xFFF2F4F8),
+                borderRadius: BorderRadius.circular(16),
               ),
               alignment: Alignment.center,
-              child: Text(icon, style: const TextStyle(fontSize: 22)),
+              child: Icon(
+                modeIcon,
+                size: 26,
+                color: isSelected ? modeColor : const Color(0xFF8E99A8),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? Colors.orange.shade800 : _primaryText,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? modeDark : _primaryText,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected ? Colors.orange : _secondaryText,
+                color: isSelected
+                    ? modeColor.withValues(alpha: 0.7)
+                    : const Color(0xFFA0AABC),
               ),
               textAlign: TextAlign.center,
             ),
@@ -1351,8 +1555,19 @@ class _DiningScreenState extends State<DiningScreen> {
     return Consumer<LearningModeProvider>(
       builder: (context, provider, child) {
         final l10n = AppLocalizations.of(context)!;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF9BAEC8).withValues(alpha: 0.12),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1360,25 +1575,35 @@ class _DiningScreenState extends State<DiningScreen> {
                 provider.isLearningMode
                     ? Icons.school
                     : Icons.psychology_outlined,
-                size: 20,
-                color: provider.isLearningMode ? Colors.amber : Colors.grey,
+                size: 18,
+                color: provider.isLearningMode
+                    ? const Color(0xFFE8A317)
+                    : const Color(0xFFB0B8C4),
               ),
-              const SizedBox(width: 4),
-              Switch(
-                value: provider.isLearningMode,
-                onChanged: (_) {
-                  provider.toggleMode();
-                  final message = provider.isLearningMode
-                      ? l10n.learningModeOn
-                      : l10n.normalMode;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(message),
-                      duration: const Duration(seconds: 1),
-                    ),
-                  );
-                },
-                activeThumbColor: Colors.amber,
+              const SizedBox(width: 2),
+              SizedBox(
+                height: 28,
+                child: FittedBox(
+                  child: Switch(
+                    value: provider.isLearningMode,
+                    onChanged: (_) {
+                      provider.toggleMode();
+                      final message = provider.isLearningMode
+                          ? l10n.learningModeOn
+                          : l10n.normalMode;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(message),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                    activeTrackColor: const Color(0xFFFFD54F),
+                    activeColor: Colors.white,
+                    inactiveTrackColor: const Color(0xFFD8DCE2),
+                    inactiveThumbColor: Colors.white,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1480,19 +1705,22 @@ class _DiningScreenState extends State<DiningScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE8E8ED), width: 1.2),
+        borderRadius: BorderRadius.circular(28),
+        color: Colors.white.withValues(alpha: 0.92),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.6),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: const Color(0xFF9BAEC8).withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.white.withValues(alpha: 0.7),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
@@ -1635,33 +1863,42 @@ class _DiningScreenState extends State<DiningScreen> {
               Row(
                 children: [
                   Container(
-                    width: 36,
-                    height: 36,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF3E0),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.local_fire_department,
-                        color: Colors.orange, size: 20),
+                        color: Color(0xFFFF6B35), size: 20),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     l10n.todayCalories,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       color: _primaryText,
                     ),
                   ),
                 ],
               ),
-              TextButton.icon(
-                onPressed: _loadTodayCalories,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: Text(l10n.refresh, style: const TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              GestureDetector(
+                onTap: _loadTodayCalories,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.refresh_rounded, size: 15, color: _accentBlue),
+                    const SizedBox(width: 4),
+                    Text(
+                      l10n.refresh,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _accentBlue,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -1674,41 +1911,53 @@ class _DiningScreenState extends State<DiningScreen> {
                 label: l10n.target,
                 value: '$target',
                 unit: 'kcal',
-                color: Colors.blue,
+                color: const Color(0xFF3478F6),
               ),
               Container(
-                height: 40,
+                height: 36,
                 width: 1,
-                color: Colors.grey.shade300,
+                color: const Color(0xFFE0E4EC),
               ),
               _buildCalorieMetric(
                 label: l10n.consumed,
                 value: '$consumed',
                 unit: 'kcal',
-                color: isOverTarget ? Colors.red : Colors.green,
+                color: isOverTarget ? Colors.red : const Color(0xFF34C759),
               ),
               Container(
-                height: 40,
+                height: 36,
                 width: 1,
-                color: Colors.grey.shade300,
+                color: const Color(0xFFE0E4EC),
               ),
               _buildCalorieMetric(
                 label: l10n.remaining,
                 value: remaining >= 0 ? '$remaining' : '${remaining.abs()}',
                 unit: 'kcal',
-                color: isOverTarget ? Colors.red : Colors.orange,
+                color: isOverTarget ? Colors.red : const Color(0xFFFF9500),
                 prefix: isOverTarget ? l10n.overTarget : '',
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percentage / 100,
-              backgroundColor: Colors.grey.shade300,
-              color: isOverTarget ? Colors.red : Colors.blue,
-              minHeight: 8,
+          const SizedBox(height: 18),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(5),
+              color: const Color(0xFFE8ECF2),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: (percentage / 100).clamp(0.0, 1.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  gradient: LinearGradient(
+                    colors: isOverTarget
+                        ? [Colors.red.shade400, Colors.red.shade600]
+                        : [const Color(0xFF6B8EF5), const Color(0xFF8B5CF6)],
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -1718,7 +1967,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 : l10n.completedPercent(percentage),
             style: TextStyle(
               fontSize: 12,
-              color: isOverTarget ? Colors.red : Colors.grey.shade600,
+              color: isOverTarget ? Colors.red : const Color(0xFF8E99A8),
             ),
           ),
         ],
@@ -1737,12 +1986,13 @@ class _DiningScreenState extends State<DiningScreen> {
       children: [
         Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade600,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Color(0xFF8E99A8),
+            fontWeight: FontWeight.w500,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
@@ -1762,17 +2012,18 @@ class _DiningScreenState extends State<DiningScreen> {
             Text(
               value,
               style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
                 color: color,
               ),
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: 3),
             Text(
               unit,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey.shade600,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF8E99A8),
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -2036,14 +2287,26 @@ class _DiningScreenState extends State<DiningScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percentage / 100,
-              backgroundColor: Colors.grey.shade200,
-              color: withinTarget ? Colors.blue : Colors.orange,
-              minHeight: 8,
+          const SizedBox(height: 14),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(5),
+              color: const Color(0xFFE8ECF2),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: (percentage / 100).clamp(0.0, 1.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  gradient: LinearGradient(
+                    colors: withinTarget
+                        ? [const Color(0xFF6B8EF5), const Color(0xFF8B5CF6)]
+                        : [const Color(0xFFFF9500), const Color(0xFFFF6B00)],
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -2051,7 +2314,7 @@ class _DiningScreenState extends State<DiningScreen> {
             l10n.reachedTargetPercent(percentage),
             style: const TextStyle(
               fontSize: 12,
-              color: _secondaryText,
+              color: Color(0xFF8E99A8),
             ),
           ),
           if (items.isNotEmpty) ...[
@@ -2119,4 +2382,51 @@ class _DiningScreenState extends State<DiningScreen> {
       ),
     );
   }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  final double strokeWidth;
+  final double dashWidth;
+  final double dashSpace;
+
+  _DashedBorderPainter({
+    required this.color,
+    required this.radius,
+    this.strokeWidth = 1.5,
+    this.dashWidth = 6,
+    this.dashSpace = 4,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(radius),
+      ));
+
+    final dashPath = Path();
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final end = (distance + dashWidth).clamp(0, metric.length).toDouble();
+        dashPath.addPath(metric.extractPath(distance, end), Offset.zero);
+        distance += dashWidth + dashSpace;
+      }
+    }
+    canvas.drawPath(dashPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      color != oldDelegate.color ||
+      radius != oldDelegate.radius ||
+      strokeWidth != oldDelegate.strokeWidth;
 }
