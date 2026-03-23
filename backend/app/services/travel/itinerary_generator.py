@@ -249,29 +249,92 @@ class ItineraryGenerator:
         )
 
         selected: List[POICandidate] = []
+        must_visit_names = set(constraint_set.hard.must_visit_pois or [])
         for required_name in constraint_set.hard.must_visit_pois:
             match = self._find_matching_poi(required_name, ranked)
             if match and match not in selected:
                 selected.append(match)
+
+        # Soft constraints are not just scoring hints: ensure at least one POI is selected
+        # for each explicit high-priority preference when candidates are available.
+        selected = self._ensure_preference_coverage(
+            selected=selected,
+            ranked=ranked,
+            constraint_set=constraint_set,
+        )
 
         target_per_day = 3 if constraint_set.soft.pace_preference == "high" else 2
         if strategy == "relaxed":
             target_per_day = 2
         if strategy == "weather_safe":
             target_per_day = 2
+        if strategy == "balanced":
+            target_per_day = 4
+        if strategy == "budget":
+            target_per_day = 3
+        if constraint_set.soft.pace_preference == "high":
+            target_per_day = max(target_per_day, 5)
         if weather_context and weather_context.is_extreme:
             target_per_day = max(1, target_per_day - 1)
         if float(mode_policy.get("route_complexity_tolerance") or 1.0) > 1.1:
             target_per_day += 1
         needed_total = max(day_count * target_per_day, len(selected))
+        budget_limit = constraint_set.hard.daily_budget_limit
+        max_total_budget = budget_limit * max(day_count, 1) if budget_limit is not None else None
+
+        running_cost = sum(poi.cost_value for poi in selected)
 
         for poi in ranked:
             if poi in selected:
                 continue
             if len(selected) >= needed_total:
                 break
+            if max_total_budget is not None and not any(
+                required in poi.name or poi.name in required for required in must_visit_names
+            ):
+                if running_cost + poi.cost_value > max_total_budget:
+                    continue
             selected.append(poi)
+            running_cost += poi.cost_value
         return selected
+
+    def _ensure_preference_coverage(
+        self,
+        *,
+        selected: List[POICandidate],
+        ranked: List[POICandidate],
+        constraint_set: ConstraintSet,
+    ) -> List[POICandidate]:
+        coverage_rules: List[str] = []
+        if constraint_set.soft.shopping_preference == "high":
+            coverage_rules.append("shopping")
+        if constraint_set.soft.photography_preference == "high":
+            coverage_rules.append("photo")
+        if constraint_set.soft.nightlife_preference == "high":
+            coverage_rules.append("nightlife")
+        if constraint_set.soft.food_preferences:
+            coverage_rules.append("food")
+
+        for rule in coverage_rules:
+            if any(self._poi_matches_preference(poi, rule) for poi in selected):
+                continue
+            match = next((poi for poi in ranked if self._poi_matches_preference(poi, rule)), None)
+            if match and match not in selected:
+                selected.append(match)
+
+        return selected
+
+    @staticmethod
+    def _poi_matches_preference(poi: POICandidate, rule: str) -> bool:
+        if rule == "shopping":
+            return poi.shopping_friendly or "shopping" in poi.tags
+        if rule == "photo":
+            return poi.photo_friendly or "photo" in poi.tags
+        if rule == "nightlife":
+            return poi.nightlife_friendly or "nightlife" in poi.tags
+        if rule == "food":
+            return poi.food_friendly or "food" in poi.tags
+        return False
 
     def _score_poi_for_strategy(
         self,
@@ -349,15 +412,29 @@ class ItineraryGenerator:
         route_hint_km = 0.0
         rest_slots = 0
         meal_slots = 0
+        previous_poi: Optional[POICandidate] = None
 
-        time_plan = [("09:30", 0), ("14:00", 1), ("16:30", 2)]
+        time_plan = [("09:00", 0), ("11:00", 1), ("14:00", 2), ("16:30", 3)]
         if strategy == "relaxed":
-            time_plan = [("10:00", 0), ("14:30", 1)]
+            time_plan = [("10:00", 0), ("13:30", 1), ("16:30", 2)]
+        if strategy == "weather_safe":
+            time_plan = [("09:30", 0), ("13:30", 1), ("16:30", 2)]
+
+        activities.append(
+            ActivityItem(
+                time="08:30",
+                title="出发与路线确认",
+                description="检查交通和预约信息，预留入园与安检缓冲。",
+                location=f"{destination}当日出发点",
+                duration="30分钟",
+            )
+        )
 
         for slot_time, slot_index in time_plan:
             if slot_index >= len(pois):
-                continue
-            poi = pois[slot_index]
+                poi = self._build_generic_city_walk(destination, is_last_day=False)
+            else:
+                poi = pois[slot_index]
             activities.append(
                 ActivityItem(
                     time=slot_time,
@@ -376,16 +453,22 @@ class ItineraryGenerator:
                 )
             )
             estimated_cost += poi.cost_value
-            if slot_index > 0:
-                route_hint_km += self._estimate_distance_km(pois[slot_index - 1], poi)
+            if previous_poi is not None:
+                route_hint_km += self._estimate_distance_km(previous_poi, poi)
+            previous_poi = poi
 
+        preferred_foods = self._extract_specific_food_items(constraint_set.soft.food_preferences)
         lunch_title = "午餐：当地特色美食" if constraint_set.soft.food_preferences else "午餐：就近用餐"
+        lunch_desc = "预留合理用餐时间，避免长时间空腹移动"
+        if preferred_foods:
+            lunch_title = f"午餐：{preferred_foods[0]}"
+            lunch_desc = f"优先安排你点名的美食（{'、'.join(preferred_foods[:2])}），并控制排队与步行成本。"
         activities.insert(
-            1 if len(activities) >= 1 else 0,
+            2 if len(activities) >= 2 else 1,
             ActivityItem(
                 time="12:30",
                 title=lunch_title,
-                description="预留合理用餐时间，避免长时间空腹移动",
+                description=lunch_desc,
                 location=f"{destination}市区",
                 duration="1.5小时",
             ),
@@ -415,6 +498,21 @@ class ItineraryGenerator:
                     description="结合夜景或轻度夜生活安排，保持弹性",
                     location=f"{destination}核心商圈",
                     duration="1.5小时",
+                )
+            )
+        else:
+            dinner_desc = "根据体力和天气，确认次日重点与可替换项。"
+            if len(preferred_foods) >= 2:
+                dinner_desc = f"晚餐优先考虑 {preferred_foods[1]}，并复盘次日路线。"
+            elif preferred_foods:
+                dinner_desc = f"晚餐继续围绕 {preferred_foods[0]} 做同类备选，避免踩雷。"
+            activities.append(
+                ActivityItem(
+                    time="19:00",
+                    title="晚餐与当日复盘",
+                    description=dinner_desc,
+                    location=f"{destination}住宿区附近",
+                    duration="1小时",
                 )
             )
 
@@ -450,6 +548,25 @@ class ItineraryGenerator:
                     f"日均成本约 {per_day_average:.0f} 元，超出预算上限 {daily_budget:.0f} 元"
                 )
         return conflicts
+
+    @staticmethod
+    def _extract_specific_food_items(food_preferences: List[str]) -> List[str]:
+        generic_tokens = {
+            "美食", "小吃", "咖啡", "火锅", "餐厅", "甜品", "夜宵",
+            "food", "shopping", "nightlife", "photo",
+        }
+        result: List[str] = []
+        for item in food_preferences or []:
+            value = str(item).strip()
+            if not value:
+                continue
+            if value in generic_tokens:
+                continue
+            if len(value) < 2:
+                continue
+            if value not in result:
+                result.append(value)
+        return result[:3]
 
     @staticmethod
     def _build_candidate_notes(
@@ -559,13 +676,15 @@ class ItineraryGenerator:
 
     @staticmethod
     def _build_activity_description(poi: POICandidate, weather_mode: str) -> str:
+        price_hint = poi.ticketing.get("reference_price") or poi.cost or "价格以现场为准"
+        open_hint = poi.ticketing.get("opening_hours") or "营业时间以官方公告为准"
         if weather_mode == "rainy" and poi.indoor_score >= 0.5:
-            return "雨天友好候选，减少长时间暴露在户外。"
+            return f"雨天友好候选，减少长时间暴露在户外。建议提前确认开放时段：{open_hint}。"
         if poi.photo_friendly:
-            return "兼顾打卡拍照与游览节奏。"
+            return f"兼顾打卡拍照与游览节奏，建议错峰拍摄；参考消费：{price_hint}。"
         if poi.family_friendly:
-            return "对亲子同行更友好，停留时长控制在可接受范围。"
-        return "按照顺路与约束匹配度选入候选池。"
+            return f"对亲子同行更友好，停留时长控制在可接受范围，开放信息：{open_hint}。"
+        return f"按照顺路与约束匹配度选入候选池，参考消费：{price_hint}。"
 
     @staticmethod
     def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

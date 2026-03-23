@@ -4,6 +4,7 @@
 import asyncio
 import json
 import logging
+import re
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -336,6 +337,11 @@ class TravelService:
             structured_constraints=constraint_set,
             user_context=user_context,
         )
+        effective_preferences = self._build_effective_preferences(
+            user_input=user_input,
+            explicit_preferences=preferences,
+            constraint_set=constraint_set_obj,
+        )
 
         # Step 1: 并行获取城市信息和天气预报（Phase 1.1）
         city_info = None
@@ -395,7 +401,7 @@ class TravelService:
                     {
                         "city": destination,
                         "mode": normalized_mode.value,
-                        "user_preferences": preferences,
+                        "user_preferences": effective_preferences,
                         "limit": 15,
                     },
                 )
@@ -407,6 +413,41 @@ class TravelService:
             print(f"高德地图搜索景点失败: {e}")
             # 返回空列表，由后续流程处理
             attractions_raw = []
+
+        # 回退检索：若推荐检索为空，优先按必去点和通用关键词补齐，确保地图与路线能力可用。
+        if not attractions_raw:
+            fallback_keywords: List[str] = []
+            for poi in (constraint_set_obj.hard.must_visit_pois or [])[:3]:
+                cleaned = str(poi).strip()
+                if cleaned and cleaned not in fallback_keywords:
+                    fallback_keywords.append(cleaned)
+            fallback_keywords.extend(["热门景点", "旅游景点", "地标"])
+
+            for keyword in fallback_keywords:
+                try:
+                    fallback_items = await self.amap_service.search_pois(
+                        city=destination,
+                        keywords=keyword,
+                        poi_type="风景名胜;旅游景点",
+                        limit=8,
+                    )
+                    if fallback_items:
+                        attractions_raw.extend(fallback_items)
+                except Exception as exc:
+                    print(f"景点回退检索失败({keyword}): {exc}")
+
+            if attractions_raw:
+                # 基于 POI id + 名称去重
+                deduped: List[Dict[str, Any]] = []
+                seen = set()
+                for item in attractions_raw:
+                    key = (item.get("id"), item.get("name"))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    deduped.append(item)
+                attractions_raw = deduped[:15]
+                print(f"📍 回退检索补齐后景点数: {len(attractions_raw)}")
         attractions_raw = self.ticketing_service.enrich_pois(attractions_raw)
 
         # Step 4: 候选 POI -> 日程草案 -> 评分排序
@@ -473,6 +514,8 @@ class TravelService:
                 itinerary, 
                 attractions_raw
             )
+            if not attractions_list and attractions_raw:
+                attractions_list = self._build_attractions_from_raw(attractions_raw)
             self.ticketing_service.apply_to_itinerary(itinerary, attractions_raw)
             self.ticketing_service.apply_to_attractions(attractions_list, attractions_raw)
             
@@ -585,7 +628,7 @@ class TravelService:
             learning_details = await self._generate_learning_insights(
                 user_input=user_input,
                 destination=destination,
-                preferences=preferences,
+                preferences=effective_preferences,
                 itinerary=itinerary,
             )
 
@@ -633,7 +676,7 @@ class TravelService:
             summary=weather_summary,
             learning_details=learning_details,
             destination=destination,
-            preferences=preferences,
+            preferences=effective_preferences,
             itinerary=itinerary,
             route_info=route_info,
             user_context=user_context,
@@ -925,6 +968,19 @@ class TravelService:
         """
 从用户输入中提取目的地
 """
+        text = (user_input or "").strip()
+        if text:
+            rule_patterns = [
+                r"(?:去|到|前往|想去|计划去|飞往)([\u4e00-\u9fa5A-Za-z]{2,12})(?:旅游|旅行|出差|玩|游)?",
+                r"([\u4e00-\u9fa5]{2,10})(?:市|州|县|区)",
+            ]
+            for pattern in rule_patterns:
+                match = re.search(pattern, text)
+                if match:
+                    candidate = re.sub(r"(旅游|旅行|出差|玩|游)$", "", match.group(1)).strip()
+                    if candidate:
+                        return candidate
+
         messages = [
             {
                 "role": "user",
@@ -940,7 +996,15 @@ class TravelService:
                     "max_tokens": 50,
                 },
             )
-            return result.text.strip() or "苏州"
+            raw = (result.text or "").strip()
+            cleaned = re.sub(r"[\r\n\t\"'`]+", "", raw).strip()
+            cleaned = re.sub(r"(旅游|旅行|出差|玩|游)$", "", cleaned).strip()
+            if re.fullmatch(r"[\u4e00-\u9fa5A-Za-z]{2,12}", cleaned):
+                return cleaned
+            city_match = re.search(r"([\u4e00-\u9fa5]{2,10})", cleaned)
+            if city_match:
+                return city_match.group(1)
+            return "苏州"
         except Exception:
             return "苏州"  # 默认值
 
@@ -2100,6 +2164,102 @@ class TravelService:
             "key_factors": {factor.key: factor.detail for factor in reasoning.key_factors},
             "alternatives": reasoning.alternatives,
         }
+
+    def _build_effective_preferences(
+        self,
+        *,
+        user_input: str,
+        explicit_preferences: Optional[List[str]],
+        constraint_set: ConstraintSet,
+    ) -> List[str]:
+        """Merge explicit preferences with extracted constraints for better POI retrieval."""
+        merged: List[str] = []
+
+        for item in explicit_preferences or []:
+            value = str(item).strip()
+            if value and value not in merged:
+                merged.append(value)
+
+        for tag in constraint_set.soft.food_preferences:
+            if tag not in merged:
+                merged.append(tag)
+
+        if constraint_set.soft.shopping_preference == "high" and "购物" not in merged:
+            merged.append("购物")
+        if constraint_set.soft.photography_preference == "high" and "拍照打卡" not in merged:
+            merged.append("拍照打卡")
+        if constraint_set.soft.nightlife_preference == "high" and "夜生活" not in merged:
+            merged.append("夜生活")
+
+        if constraint_set.soft.pace_preference == "low" and "少走路" not in merged:
+            merged.append("少走路")
+        if constraint_set.soft.pace_preference == "high" and "高强度" not in merged:
+            merged.append("高强度")
+
+        for group in constraint_set.hard.traveler_groups:
+            mapping = {
+                "family": "亲子",
+                "elderly": "老人同行",
+                "couple": "情侣",
+                "solo": "独行",
+                "friends": "朋友出游",
+            }
+            label = mapping.get(group)
+            if label and label not in merged:
+                merged.append(label)
+
+        for need in constraint_set.hard.accessibility_needs:
+            mapping = {
+                "limited_walking": "少走路",
+                "wheelchair_access": "无障碍",
+                "stroller_access": "婴儿车友好",
+            }
+            label = mapping.get(need)
+            if label and label not in merged:
+                merged.append(label)
+
+        for poi in constraint_set.hard.must_visit_pois[:4]:
+            tag = str(poi).strip()
+            if tag not in merged:
+                merged.append(tag)
+
+        if "雨" in (user_input or "") and "雨天室内" not in merged:
+            merged.append("雨天室内")
+
+        return merged[:12]
+
+    def _build_attractions_from_raw(self, attractions_raw: List[Dict[str, Any]]) -> List[Attraction]:
+        """Fallback: build attraction markers directly from raw POI results when itinerary matching fails."""
+        attractions: List[Attraction] = []
+        visit_order = 1
+        for item in attractions_raw:
+            if not isinstance(item, dict):
+                continue
+            location = item.get("location") or {}
+            lon = float(location.get("longitude") or 0)
+            lat = float(location.get("latitude") or 0)
+            if not lon or not lat:
+                continue
+            name = str(item.get("name") or "").strip()
+            if not name:
+                continue
+            attractions.append(
+                Attraction(
+                    id=item.get("id"),
+                    name=name,
+                    location=Location(longitude=lon, latitude=lat),
+                    address=str(item.get("address") or ""),
+                    type=str(item.get("type") or ""),
+                    rating=str(item.get("rating") or ""),
+                    cost=str(item.get("cost") or ""),
+                    tel=str(item.get("tel") or ""),
+                    visit_order=visit_order,
+                )
+            )
+            visit_order += 1
+            if len(attractions) >= 10:
+                break
+        return attractions
     
     def _extract_attractions_from_itinerary(
         self,

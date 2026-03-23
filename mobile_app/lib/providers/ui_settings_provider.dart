@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,12 +64,13 @@ class UiSettingsProvider extends ChangeNotifier {
     }
   }
 
-  /// Set background from a picked image file — copies to app directory for persistence.
-  Future<void> setBackgroundImage(File sourceFile) async {
+  /// Set background from picked image bytes and persist to app directory.
+  Future<void> setBackgroundImage(XFile sourceFile) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final dest = File('${dir.path}/bg_custom.jpg');
-      await sourceFile.copy(dest.path);
+      final bytes = await sourceFile.readAsBytes();
+      await dest.writeAsBytes(bytes, flush: true);
 
       _bgType = 'image';
       _bgValue = dest.path;

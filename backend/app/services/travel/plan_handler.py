@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Any, Dict, List, Optional
 
@@ -94,6 +95,66 @@ async def create_travel_plan_for_user(
         description=plan_desc,
     )
     db.add(token_record)
+    def _jsonable(value: Any) -> Any:
+        if value is None:
+            return None
+        if hasattr(value, "model_dump"):
+            return value.model_dump(mode="json")
+        if isinstance(value, list):
+            return [_jsonable(item) for item in value]
+        if isinstance(value, dict):
+            return {k: _jsonable(v) for k, v in value.items()}
+        return value
+
+    weather_payload = {}
+    if plan_result.get("weather_json"):
+        try:
+            weather_payload = json.loads(plan_result.get("weather_json") or "{}")
+        except json.JSONDecodeError:
+            weather_payload = {}
+    weather_payload.update(
+        {
+            "mode": plan_result.get("mode"),
+            "cost_estimate": plan_result.get("cost_estimate"),
+            "tips_snapshot": plan_result.get("tips") or [],
+            "planning_snapshot": _jsonable(plan_result.get("planning")),
+            "reasoning_snapshot": _jsonable(plan_result.get("reasoning")),
+            "constraint_set": _jsonable(plan_result.get("constraint_set")),
+            "best_plan": _jsonable(plan_result.get("best_plan")),
+            "secondary_plan": _jsonable(plan_result.get("secondary_plan")),
+            "rejected_plans": _jsonable(plan_result.get("rejected_plans") or []),
+            "current_plan_type": plan_result.get("current_plan_type", "sunny"),
+            "has_dual_plan": bool(plan_result.get("has_dual_plan", False)),
+            "sunny_plan": _jsonable(plan_result.get("sunny_plan")),
+            "rainy_plan": _jsonable(plan_result.get("rainy_plan")),
+            "primary_plan": _jsonable(plan_result.get("primary_plan")),
+            "alternate_weather_plan": _jsonable(plan_result.get("alternate_weather_plan")),
+            "switch_conditions": _jsonable(plan_result.get("switch_conditions") or []),
+            "weather_impacted_items": _jsonable(plan_result.get("weather_impacted_items") or []),
+        }
+    )
+
+    route_payload = {}
+    if plan_result.get("route_json"):
+        try:
+            route_payload = json.loads(plan_result.get("route_json") or "{}")
+        except json.JSONDecodeError:
+            route_payload = {}
+    route_payload.update(
+        {
+            "summary": plan_result.get("route_summary") or route_payload.get("summary"),
+            "map_config": _jsonable(plan_result.get("map_config")),
+            "attractions": _jsonable(plan_result.get("attractions")),
+            "route": _jsonable(plan_result.get("route")),
+            "real_time_weather": _jsonable(plan_result.get("real_time_weather")),
+            "timeline": _jsonable(plan_result.get("timeline")),
+            "weather_context": _jsonable(plan_result.get("weather_context")),
+            "recommended_area_to_stay": _jsonable(plan_result.get("recommended_area_to_stay")),
+            "meal_spot_insertions": _jsonable(plan_result.get("meal_spot_insertions") or []),
+            "travel_dining_balance_notes": _jsonable(plan_result.get("travel_dining_balance_notes") or []),
+        }
+    )
+
     travel_plan = TravelPlan(
         user_id=user.id,
         title=plan_result["title"],
@@ -102,8 +163,8 @@ async def create_travel_plan_for_user(
         end_date=end_date,
         user_input=voice_input or text_input,
         itinerary=plan_result["itinerary_json"],
-        weather_info=plan_result.get("weather_json"),
-        route_info=plan_result.get("route_json"),
+        weather_info=json.dumps(weather_payload, ensure_ascii=False),
+        route_info=json.dumps(route_payload, ensure_ascii=False),
         ticket_links=plan_result.get("tickets_json"),
         tokens_used=token_cost,
     )

@@ -158,8 +158,13 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          context.push('/travel/history/${plan['id']}?title=${Uri.encodeComponent(title)}');
+        onTap: () async {
+          final changed = await context.push<bool>(
+            '/travel/history/${plan['id']}?title=${Uri.encodeComponent(title)}',
+          );
+          if (changed == true && mounted) {
+            _loadHistory();
+          }
         },
         child: Padding(
           padding: const EdgeInsets.all(16),

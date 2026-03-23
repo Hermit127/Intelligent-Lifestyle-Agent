@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.api.v1.api import api_router
 from app.db.session import engine
 from app.db.base import Base
+from app.db.schema_patch import patch_legacy_calorie_columns, patch_legacy_user_columns
 from app.services.travel.amap_service import AMapService
 
 
@@ -40,6 +41,8 @@ async def lifespan(app: FastAPI):
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+            await patch_legacy_user_columns(engine)
+            await patch_legacy_calorie_columns(engine)
         except Exception as e:
             print(f"数据库初始化失败: {e}")
             raise

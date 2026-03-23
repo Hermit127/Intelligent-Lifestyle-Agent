@@ -20,6 +20,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   final ApiService _apiService = ApiService();
   Map<String, dynamic>? _planDetail;
   bool _isLoading = true;
+  bool _isOperating = false;
   String? _errorMessage;
 
   @override
@@ -62,7 +63,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
 
     final title = _planDetail!['title'] ?? '旅游规划';
     final destination = _planDetail!['destination'] ?? '';
-    final itinerary = _planDetail!['itinerary'] as List? ?? [];
+    final itinerary = _normalizedItinerary();
     
     final buffer = StringBuffer();
     buffer.writeln('📍 $title');
@@ -70,15 +71,15 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     buffer.writeln();
     
     for (var i = 0; i < itinerary.length; i++) {
-      final day = itinerary[i] as Map<String, dynamic>? ?? {};
-      final dayNumber = day['day_number'] ?? (i + 1);
+      final day = itinerary[i];
+      final dayLabel = _extractDayLabel(day, i);
       final activities = day['activities'] as List? ?? [];
       
-      buffer.writeln('第$dayNumber天');
+      buffer.writeln(dayLabel);
       for (var activity in activities) {
         if (activity is Map) {
           final time = activity['time'] ?? '';
-          final description = activity['description'] ?? activity['activity'] ?? '';
+          final description = _extractActivityText(activity);
           buffer.writeln('  $time $description');
         }
       }
@@ -86,6 +87,111 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     }
     
     await Share.share(buffer.toString(), subject: title);
+  }
+
+  Future<void> _markSavedLocally() async {
+    if (_planDetail == null || _isOperating) return;
+    setState(() {
+      _isOperating = true;
+    });
+    try {
+      final result = await _apiService.markTravelPlanSavedLocally(planId: widget.planId);
+      if (!mounted) return;
+      if (result != null && result['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已标记为本地保存')),
+        );
+        Navigator.of(context).pop(true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('标记失败，请稍后重试')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOperating = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _deletePlan() async {
+    if (_planDetail == null || _isOperating) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('删除历史规划'),
+          content: const Text('删除后无法恢复，是否继续？'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _isOperating = true;
+    });
+    try {
+      final result = await _apiService.deleteTravelPlan(planId: widget.planId);
+      if (!mounted) return;
+      if (result != null && result['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已删除历史规划')),
+        );
+        Navigator.of(context).pop(true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('删除失败，请稍后重试')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOperating = false;
+        });
+      }
+    }
+  }
+
+  List<Map<String, dynamic>> _normalizedItinerary() {
+    final raw = _planDetail?['itinerary'];
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
+  String _extractDayLabel(Map<String, dynamic> dayData, int index) {
+    final title = dayData['day_title']?.toString();
+    if (title != null && title.trim().isNotEmpty) {
+      return title.trim();
+    }
+    final dayNumber = dayData['day_number'];
+    if (dayNumber != null) {
+      return '第$dayNumber天';
+    }
+    final date = dayData['date']?.toString();
+    if (date != null && date.isNotEmpty) {
+      return '第${index + 1}天 · $date';
+    }
+    return '第${index + 1}天';
+  }
+
+  String _extractActivityText(Map activity) {
+    final value = activity['title'] ?? activity['description'] ?? activity['activity'] ?? '';
+    return value.toString();
   }
 
   @override
@@ -98,6 +204,24 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
             IconButton(
               icon: const Icon(Icons.share),
               onPressed: _shareItinerary,
+            ),
+          if (_planDetail != null)
+            IconButton(
+              icon: _isOperating
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_done),
+              onPressed: _isOperating ? null : _markSavedLocally,
+              tooltip: '标记本地保存',
+            ),
+          if (_planDetail != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _isOperating ? null : _deletePlan,
+              tooltip: '删除历史规划',
             ),
         ],
       ),
@@ -251,7 +375,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   }
 
   Widget _buildItinerarySection() {
-    final itinerary = _planDetail!['itinerary'] as List? ?? [];
+    final itinerary = _normalizedItinerary();
     
     if (itinerary.isEmpty) {
       return const Padding(
@@ -274,16 +398,18 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
           ),
           const SizedBox(height: 12),
           ...itinerary.asMap().entries.map((entry) {
-            final dayData = entry.value as Map<String, dynamic>? ?? {};
-            return _buildDayItinerary(dayData);
+            final dayData = entry.value;
+            return _buildDayItinerary(dayData, entry.key);
           }),
         ],
       ),
     );
   }
 
-  Widget _buildDayItinerary(Map<String, dynamic> dayData) {
-    final dayNumber = dayData['day_number']?.toString() ?? '1';
+  Widget _buildDayItinerary(Map<String, dynamic> dayData, int index) {
+    final dayLabel = _extractDayLabel(dayData, index);
+    final weather = dayData['weather']?.toString();
+    final dayDate = dayData['date']?.toString();
     final activities = dayData['activities'] as List? ?? [];
 
     return Card(
@@ -303,7 +429,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
-                '第$dayNumber天',
+                dayLabel,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -311,6 +437,28 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                 ),
               ),
             ),
+            if ((dayDate != null && dayDate.isNotEmpty) || (weather != null && weather.isNotEmpty)) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (dayDate != null && dayDate.isNotEmpty)
+                    Text(
+                      dayDate,
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                  if (weather != null && weather.isNotEmpty) ...[
+                    if (dayDate != null && dayDate.isNotEmpty)
+                      const SizedBox(width: 8),
+                    Icon(Icons.wb_cloudy_outlined, size: 14, color: Colors.grey.shade600),
+                    const SizedBox(width: 4),
+                    Text(
+                      weather,
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             ...activities.asMap().entries.map((entry) {
               final activity = entry.value as Map<String, dynamic>? ?? {};
@@ -324,8 +472,8 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
 
   Widget _buildActivityItem(Map<String, dynamic> activity) {
     final time = activity['time']?.toString() ?? '';
-    final description = activity['description']?.toString() ?? 
-                       activity['activity']?.toString() ?? '';
+    final description = _extractActivityText(activity);
+    final location = activity['location']?.toString() ?? '';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -351,9 +499,21 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
             const SizedBox(width: 12),
           ],
           Expanded(
-            child: Text(
-              description,
-              style: const TextStyle(fontSize: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  description,
+                  style: const TextStyle(fontSize: 14),
+                ),
+                if (location.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    location,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
