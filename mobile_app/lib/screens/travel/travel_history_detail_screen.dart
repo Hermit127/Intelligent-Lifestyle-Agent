@@ -36,13 +36,18 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     });
 
     try {
+      debugPrint('🌐 正在获取 ID 为 ${widget.planId} 的详情...');
       final response = await _apiService.getTravelPlanDetail(planId: widget.planId);
-      
+    
+      // 打印原始数据，方便排查
+      debugPrint('📥 收到响应数据: $response');
+
       if (response == null) {
-        throw Exception('加载失败');
+        throw Exception('服务器返回空数据');
       }
-      
-      if (response['success'] == false) {
+    
+      // 注意：后端返回的 TravelPlanResponse 中 success 字段是 bool
+      if (response['success'] != true) {
         throw Exception(response['message'] ?? '加载失败');
       }
 
@@ -50,7 +55,9 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
         _planDetail = response;
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('❌ 详情加载或解析崩溃: $e');
+      debugPrint('❌ 堆栈: $stack');
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -190,7 +197,10 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   }
 
   String _extractActivityText(Map activity) {
-    final value = activity['title'] ?? activity['description'] ?? activity['activity'] ?? '';
+    final value = activity['title'] ?? 
+                activity['description'] ?? 
+                activity['activity'] ?? 
+                activity['content'] ?? '';
     return value.toString();
   }
 
@@ -283,10 +293,10 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   }
 
   Widget _buildHeaderSection() {
-    final destination = _planDetail!['destination'] ?? '';
-    final weatherSummary = _planDetail!['weather_summary'];
-    final routeInfo = _planDetail!['route_info'];
-    final estimatedCost = _planDetail!['estimated_cost'];
+    final destination = _planDetail?['destination']?.toString() ?? '未知目的地';
+    final weatherSummary = _planDetail?['weather_summary']?.toString();
+    final routeInfo = _planDetail?['route_info']?.toString();
+    final estimatedCost = _planDetail?['estimated_cost']?.toString();
 
     return Container(
       width: double.infinity,
@@ -308,69 +318,35 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
               Expanded(
                 child: Text(
                   destination,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
             ],
           ),
-          if (weatherSummary != null) ...[
+          if (weatherSummary != null && weatherSummary.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(Icons.wb_sunny, color: Colors.white70, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    weatherSummary,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _buildHeaderItem(Icons.wb_sunny, weatherSummary),
           ],
-          if (routeInfo != null) ...[
+          if (routeInfo != null && routeInfo.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.directions_car, color: Colors.white70, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    routeInfo,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            _buildHeaderItem(Icons.directions_car, routeInfo),
           ],
-          if (estimatedCost != null) ...[
+          if (estimatedCost != null && estimatedCost.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.account_balance_wallet, color: Colors.white70, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  estimatedCost,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
+            _buildHeaderItem(Icons.account_balance_wallet, estimatedCost),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildHeaderItem(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white70, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Colors.white70))),
+      ],
     );
   }
 

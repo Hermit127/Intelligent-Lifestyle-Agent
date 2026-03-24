@@ -75,6 +75,8 @@ async def get_travel_history(
     db: AsyncSession = Depends(get_db)
 ):
     """获取旅游规划历史（支持分页）"""
+    import json
+    
     result = await db.execute(
         select(TravelPlan)
         .where(TravelPlan.user_id == user_id)
@@ -84,21 +86,34 @@ async def get_travel_history(
     )
     plans = result.scalars().all()
     
-    # 转换 JSON 字段
-    import json
+    # 转换为列表并返回
     history_list = []
     for plan in plans:
-        history_list.append({
-            "id": plan.id,
-            "title": plan.title,
-            "destination": plan.destination,
-            "start_date": plan.start_date,
-            "end_date": plan.end_date,
-            "itinerary": json.loads(plan.itinerary) if plan.itinerary else [],
-            "tokens_used": plan.tokens_used,
-            "is_saved_locally": bool(plan.is_saved_locally),
-            "created_at": plan.created_at,
-        })
+        try:
+            # 安全地解析 itinerary JSON
+            itinerary_data = []
+            if plan.itinerary:
+                try:
+                    parsed = json.loads(plan.itinerary)
+                    itinerary_data = parsed if isinstance(parsed, list) else [parsed]
+                except (json.JSONDecodeError, ValueError):
+                    # JSON 解析失败时使用空列表
+                    itinerary_data = []
+            
+            history_list.append({
+                "id": plan.id,
+                "title": plan.title,
+                "destination": plan.destination,
+                "start_date": plan.start_date,
+                "end_date": plan.end_date,
+                "itinerary": itinerary_data,
+                "tokens_used": plan.tokens_used,
+                "is_saved_locally": bool(plan.is_saved_locally),
+                "created_at": plan.created_at,
+            })
+        except Exception as e:
+            # 跳过有问题的记录
+            continue
     
     return history_list
 
@@ -127,6 +142,11 @@ async def get_travel_plan_detail(
     plan = result.scalar_one_or_none()
     
     if not plan:
+        exists = await db.execute(select(TravelPlan).where(TravelPlan.id == plan_id))
+        if exists.scalar_one_or_none():
+            detail_msg = f"权限错误：记录 {plan_id} 不属于用户 {user_id}"
+        else:
+            detail_msg = f"记录 {plan_id} 在数据库中不存在"
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="规划不存在"

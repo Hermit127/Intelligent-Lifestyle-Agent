@@ -258,7 +258,7 @@ class TravelPlanHistory(BaseModel):
     destination: str
     start_date: Optional[date] = None
     end_date: Optional[date] = None
-    itinerary: List[DayItinerary]
+    itinerary: List[Dict[str, Any]] = Field(default_factory=list)  # 使用宽松类型允许任意结构
     tokens_used: int
     is_saved_locally: bool
     created_at: datetime

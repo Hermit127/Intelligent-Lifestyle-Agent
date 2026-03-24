@@ -29,19 +29,36 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
     });
 
     try {
+      debugPrint('🔄 开始加载旅游规划历史...');
       final response = await _apiService.getTravelHistory(limit: 50);
       
       if (response == null) {
-        throw Exception('加载失败');
+        debugPrint('❌ API 返回 null');
+        throw Exception('服务器无响应，请检查网络连接');
       }
 
+      if (response.isEmpty) {
+        debugPrint('ℹ️ 暂无历史记录');
+      } else {
+        debugPrint('✅ 成功获取 ${response.length} 条历史记录');
+      }
+      
       setState(() {
         _historyList = List<Map<String, dynamic>>.from(response);
         _isLoading = false;
       });
     } catch (e) {
+      final errorMsg = e.toString();
+      debugPrint('❌ 加载失败: $errorMsg');
+      
       setState(() {
-        _errorMessage = e.toString();
+        if (errorMsg.contains('Connection')) {
+          _errorMessage = '无法连接到服务器\n请检查网络连接';
+        } else if (errorMsg.contains('TimeoutException')) {
+          _errorMessage = '请求超时\n请稍后重试';
+        } else {
+          _errorMessage = errorMsg.replaceFirst('Exception: ', '');
+        }
         _isLoading = false;
       });
     }

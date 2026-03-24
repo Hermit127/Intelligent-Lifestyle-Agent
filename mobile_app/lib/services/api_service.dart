@@ -374,21 +374,45 @@ class ApiService {
   
   Future<List<dynamic>?> getTravelHistory({int limit = 10}) async {
     try {
+      debugPrint('📤 请求旅游规划历史 - limit: $limit');
       final response = await _dio.get(
         ApiConstants.travelHistory,
         queryParameters: {'limit': limit},
       );
-      return response.data;
+      
+      debugPrint('✅ 旅游规划历史响应: 状态码 ${response.statusCode}');
+      if (response.statusCode == 200 && response.data is List) {
+        debugPrint('📊 获取到 ${response.data.length} 条历史记录');
+        return response.data as List<dynamic>;
+      }
+      debugPrint('⚠️ 响应格式异常');
+      return null;
+    } on DioException catch (e) {
+      debugPrint('❌ 网络错误: ${e.type} - ${e.message}');
+      if (e.response != null) {
+        debugPrint('❌ 响应状态: ${e.response!.statusCode}');
+        debugPrint('❌ 响应体: ${e.response!.data}');
+      }
+      return null;
     } catch (e) {
-      debugPrint('获取旅游历史失败: $e');
+      debugPrint('❌ 获取旅游历史失败: $e');
       return null;
     }
   }
   
   Future<Map<String, dynamic>?> getTravelPlanDetail({required int planId}) async {
     try {
-      final response = await _dio.get('/api/v1/travel/$planId');
+      final response = await _dio.get('/travel/$planId');
+      debugPrint('DEBUG: 后端原始响应类型: ${response.data.runtimeType}');
+      debugPrint('DEBUG: 后端原始响应内容: ${response.data}');
       return response.data;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        debugPrint('⚠️ 旅行规划记录不存在，可能已删除。planId=$planId');
+        return {'success': false, 'message': '规划记录未找到'};
+      }
+      debugPrint('获取旅游规划详情失败: ${e.message}');
+      return null;
     } catch (e) {
       debugPrint('获取旅游规划详情失败: $e');
       return null;
@@ -397,7 +421,7 @@ class ApiService {
 
   Future<Map<String, dynamic>?> markTravelPlanSavedLocally({required int planId}) async {
     try {
-      final response = await _dio.put('/api/v1/travel/$planId/save-locally');
+      final response = await _dio.put('/travel/$planId/save-locally');
       return response.data;
     } catch (e) {
       debugPrint('标记历史规划本地保存失败: $e');
@@ -407,7 +431,7 @@ class ApiService {
 
   Future<Map<String, dynamic>?> deleteTravelPlan({required int planId}) async {
     try {
-      final response = await _dio.delete('/api/v1/travel/$planId');
+      final response = await _dio.delete('/travel/$planId');
       return response.data;
     } catch (e) {
       debugPrint('删除历史规划失败: $e');
