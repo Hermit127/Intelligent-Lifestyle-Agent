@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_windows/webview_windows.dart';
 
 /// 高德地图 WebView 组件
 class AMapWidget extends StatefulWidget {
@@ -23,7 +25,9 @@ class AMapWidget extends StatefulWidget {
 }
 
 class _AMapWidgetState extends State<AMapWidget> {
-  late final WebViewController controller;
+  WebViewController? _mobileController;
+  WebviewController? _windowsController;
+  bool _windowsReady = false;
 
   @override
   void initState() {
@@ -32,9 +36,33 @@ class _AMapWidgetState extends State<AMapWidget> {
   }
 
   void _initWebView() {
-    controller = WebViewController()
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      _initWindowsWebView();
+      return;
+    }
+
+    _mobileController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..loadHtmlString(_generateMapHtml());
+  }
+
+  Future<void> _initWindowsWebView() async {
+    final controller = WebviewController();
+    try {
+      await controller.initialize();
+      await controller.setBackgroundColor(Colors.transparent);
+      await controller.loadStringContent(_generateWindowsMapHtml());
+      if (!mounted) return;
+      setState(() {
+        _windowsController = controller;
+        _windowsReady = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _windowsReady = false;
+      });
+    }
   }
 
   String _generateMapHtml() {
@@ -119,9 +147,80 @@ class _AMapWidgetState extends State<AMapWidget> {
     ''';
   }
 
+  String _generateWindowsMapHtml() {
+    String markersJs = '';
+    if (widget.markers != null && widget.markers!.isNotEmpty) {
+      for (var i = 0; i < widget.markers!.length; i++) {
+        final marker = widget.markers![i];
+        final safeTitle = marker.title.replaceAll("'", "\\'").replaceAll('\n', ' ');
+        final orderNum = marker.order ?? (i + 1);
+        markersJs += """
+          var marker$i = L.marker([${marker.lat}, ${marker.lng}]).addTo(map);
+          marker$i.bindPopup('<b>$orderNum.</b> $safeTitle');
+          markerBounds.push([${marker.lat}, ${marker.lng}]);
+        """;
+      }
+    }
+
+    String routesJs = '';
+    if (widget.routes != null && widget.routes!.isNotEmpty) {
+      for (var i = 0; i < widget.routes!.length; i++) {
+        final route = widget.routes![i];
+        final pathString = route.points.map((p) => '[${p.lat}, ${p.lng}]').join(',');
+        routesJs += """
+          var line$i = L.polyline([$pathString], {color: '#2E86DE', weight: 4, opacity: 0.85}).addTo(map);
+        """;
+      }
+    }
+
+    return """
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset=\"utf-8\" />
+  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />
+  <link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\" />
+  <style>
+    html, body, #map { margin:0; padding:0; width:100%; height:100%; }
+    .leaflet-container { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  </style>
+  <script src=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js\"></script>
+</head>
+<body>
+  <div id=\"map\"></div>
+  <script>
+    var map = L.map('map', {zoomControl: true}).setView([${widget.centerLat}, ${widget.centerLng}], ${widget.zoom});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    var markerBounds = [];
+    $markersJs
+    $routesJs
+
+    if (markerBounds.length > 1) {
+      map.fitBounds(markerBounds, {padding: [24, 24]});
+    }
+  </script>
+</body>
+</html>
+    """;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WebViewWidget(controller: controller);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      if (!_windowsReady || _windowsController == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Webview(_windowsController!);
+    }
+
+    if (_mobileController == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return WebViewWidget(controller: _mobileController!);
   }
 }
 

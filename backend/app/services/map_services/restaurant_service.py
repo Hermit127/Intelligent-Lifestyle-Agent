@@ -36,10 +36,10 @@ class RestaurantRecommendationService:
     
     def __init__(self):
         self.amap_service = AMapService()
-        # 使用DeepSeek进行意图理解
+        # 使用主力模型（默认豆包）进行意图理解
         self.ai_client = AsyncOpenAI(
-            api_key=settings.DEEPSEEK_API_KEY,
-            base_url=settings.DEEPSEEK_API_BASE
+            api_key=settings.DOUBAO_API_KEY or settings.DEEPSEEK_API_KEY,
+            base_url=settings.DOUBAO_API_BASE or settings.DEEPSEEK_API_BASE,
         )
     
     async def recommend_restaurants(
@@ -115,6 +115,12 @@ class RestaurantRecommendationService:
         
         # 6. 生成推荐摘要
         summary = self._generate_summary(intent, ranked_restaurants, weather_context)
+        comparison_table = self._build_comparison_table(ranked_restaurants)
+        attractions = await self.amap_service.search_nearby_attractions(
+            location=(request.user_location.longitude, request.user_location.latitude),
+            radius=min(max(request.radius, 1500), 5000),
+            limit=6,
+        )
         
         return RestaurantRecommendationResponse(
             success=True,
@@ -124,6 +130,8 @@ class RestaurantRecommendationService:
             search_radius=request.radius,
             recommendation_summary=summary,
             filter_stats=filter_stats,
+            comparison_table=comparison_table,
+            attractions=attractions,
         )
     
     async def _parse_dining_intent(self, user_input: str) -> DiningIntent:
@@ -161,7 +169,7 @@ class RestaurantRecommendationService:
 
         try:
             response = await self.ai_client.chat.completions.create(
-                model="deepseek-chat",
+                model=settings.DOUBAO_MODEL or settings.REACT_LLM_MODEL,
                 messages=[
                     {"role": "system", "content": "你是一个专业的饮食意图分析助手，只返回JSON格式的结果。"},
                     {"role": "user", "content": prompt}
@@ -303,6 +311,9 @@ class RestaurantRecommendationService:
                 open_status=r.get("open_status"),
                 recommendation_score=score,
                 matched_terms=r.get("matched_terms", []),
+                amap_link=r.get("amap_link"),
+                image_url=r.get("image_url"),
+                photo_urls=r.get("photo_urls", []),
             )
             
             scored_restaurants.append(restaurant)
@@ -311,6 +322,30 @@ class RestaurantRecommendationService:
         scored_restaurants.sort(key=lambda x: x.recommendation_score, reverse=True)
         
         return scored_restaurants[:limit]
+
+    def _build_comparison_table(self, restaurants: List[Restaurant]) -> List[Dict[str, Any]]:
+        """构建货比三家数据，便于前端直接展示对比。"""
+        top3 = restaurants[:3]
+        if not top3:
+            return []
+
+        rows: List[Dict[str, Any]] = []
+        for idx, item in enumerate(top3, start=1):
+            value_score = round(item.rating_float * 10 - (item.cost_int / 20 if item.cost_int > 0 else 0), 2)
+            rows.append({
+                "rank": idx,
+                "name": item.name,
+                "distance": item.distance,
+                "rating": item.rating,
+                "rating_float": item.rating_float,
+                "cost": item.cost,
+                "cost_int": item.cost_int,
+                "recommendation_score": round(item.recommendation_score, 2),
+                "value_score": value_score,
+                "amap_link": item.amap_link,
+                "image_url": item.image_url,
+            })
+        return rows
     
     def _generate_recommendation_reason(
         self,

@@ -25,10 +25,10 @@ class EmergencyServiceRecommendationService:
     
     def __init__(self):
         self.amap_service = AMapService()
-        # 使用DeepSeek进行场景识别
+        # 使用主力模型（默认豆包）进行场景识别
         self.ai_client = AsyncOpenAI(
-            api_key=settings.DEEPSEEK_API_KEY,
-            base_url=settings.DEEPSEEK_API_BASE
+            api_key=settings.DOUBAO_API_KEY or settings.DEEPSEEK_API_KEY,
+            base_url=settings.DOUBAO_API_BASE or settings.DEEPSEEK_API_BASE,
         )
     
     async def recommend_emergency_services(
@@ -168,7 +168,7 @@ class EmergencyServiceRecommendationService:
 
         try:
             response = await self.ai_client.chat.completions.create(
-                model="deepseek-chat",
+                model=settings.DOUBAO_MODEL or settings.REACT_LLM_MODEL,
                 messages=[
                     {"role": "system", "content": "你是一个专业的紧急场景识别助手，只返回JSON格式的结果。"},
                     {"role": "user", "content": prompt}

@@ -2,7 +2,7 @@
 酒店推荐服务
 基于旅游规划结果，推荐合适的酒店
 """
-from typing import List, Dict, Tuple, Optional
+from typing import List, Dict, Tuple, Optional, Any
 from app.services.travel.amap_service import AMapService
 from app.schemas.map_services import (
     Hotel,
@@ -205,6 +205,10 @@ class HotelRecommendationService:
                         if "商务" in h["name"] or "酒店" in h["name"]:
                             score += 15
             
+            hotel_type = self._infer_hotel_type(h)
+            star_level = self._infer_star_level(h)
+            star_label = self._format_star_label(star_level)
+
             hotel = Hotel(
                 id=h["id"],
                 name=h["name"],
@@ -220,6 +224,9 @@ class HotelRecommendationService:
                 cost_int=h.get("cost_int", 0),
                 tel=h.get("tel"),
                 business_area=h.get("business_area"),
+                hotel_type=hotel_type,
+                star_level=star_level,
+                star_label=star_label,
                 recommendation_score=score
             )
             
@@ -227,8 +234,83 @@ class HotelRecommendationService:
         
         # 按分数降序排序
         scored_hotels.sort(key=lambda x: x.recommendation_score, reverse=True)
-        
-        return scored_hotels[:limit]
+
+        # 先保证类型/星级多样性，再补齐剩余名额
+        return self._select_diverse_hotels(scored_hotels, limit)
+
+    @staticmethod
+    def _infer_hotel_type(hotel: Dict[str, Any]) -> str:
+        name = str(hotel.get("name") or "")
+        typ = str(hotel.get("type") or "")
+        text = f"{name} {typ}"
+
+        if any(k in text for k in ["民宿", "客栈", "公寓", "青年旅舍", "青旅"]):
+            return "民宿/公寓"
+        if any(k in text for k in ["商务", "会议", "商旅"]):
+            return "商务酒店"
+        if any(k in text for k in ["度假", "温泉", "亲子", "度假村", "resort"]):
+            return "度假酒店"
+        if any(k in text for k in ["精品", "设计", "艺术"]):
+            return "精品酒店"
+        return "综合酒店"
+
+    @staticmethod
+    def _infer_star_level(hotel: Dict[str, Any]) -> int:
+        rating = float(hotel.get("rating_float") or 0)
+        cost = int(hotel.get("cost_int") or 0)
+        name = str(hotel.get("name") or "")
+
+        if any(k in name for k in ["五星", "奢华", "豪华"]):
+            return 5
+        if any(k in name for k in ["四星", "高端"]):
+            return 4
+        if any(k in name for k in ["三星", "舒适"]):
+            return 3
+
+        if rating >= 4.7 or cost >= 900:
+            return 5
+        if rating >= 4.4 or cost >= 600:
+            return 4
+        if rating >= 4.0 or cost >= 300:
+            return 3
+        return 2
+
+    @staticmethod
+    def _format_star_label(star_level: Optional[int]) -> Optional[str]:
+        if not star_level:
+            return None
+        if star_level >= 5:
+            return "豪华五星"
+        if star_level == 4:
+            return "高档四星"
+        if star_level == 3:
+            return "舒适三星"
+        return "经济型"
+
+    @staticmethod
+    def _select_diverse_hotels(hotels: List[Hotel], limit: int) -> List[Hotel]:
+        if len(hotels) <= limit:
+            return hotels
+
+        selected: List[Hotel] = []
+        used_signatures: set[tuple[str, int]] = set()
+
+        for hotel in hotels:
+            signature = (hotel.hotel_type or "综合酒店", int(hotel.star_level or 0))
+            if signature in used_signatures:
+                continue
+            selected.append(hotel)
+            used_signatures.add(signature)
+            if len(selected) >= limit:
+                return selected
+
+        for hotel in hotels:
+            if hotel in selected:
+                continue
+            selected.append(hotel)
+            if len(selected) >= limit:
+                break
+        return selected
     
     def _generate_recommendation_reason(
         self,
@@ -279,6 +361,11 @@ class HotelRecommendationService:
                     if any(kw in hotel.name for kw in ["亲子", "家庭", "套房"]):
                         reasons.append("适合家庭出行")
                         break
+
+        if hotel.star_label:
+            reasons.append(hotel.star_label)
+        if hotel.hotel_type:
+            reasons.append(hotel.hotel_type)
         
         # 商圈信息
         if hotel.business_area:

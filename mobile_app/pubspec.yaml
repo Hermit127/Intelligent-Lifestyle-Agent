@@ -61,6 +61,7 @@ dependencies:
   
   # 地图展示（使用 WebView 展示高德地图）
   webview_flutter: ^4.5.0
+  webview_windows: ^0.4.0
   url_launcher: ^6.2.3
   
   # 分享功能

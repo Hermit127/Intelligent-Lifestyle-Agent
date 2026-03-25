@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
@@ -8,6 +12,7 @@ import '../../providers/learning_mode_provider.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
+import '../../widgets/amap_widget.dart';
 
 /// 智能出行助手页面
 class TravelScreen extends StatefulWidget {
@@ -42,14 +47,17 @@ class _TravelScreenState extends State<TravelScreen> {
   
   // 新增：旅游天数选择
   int _selectedDays = 2; // 默认2天
+  String _selectedMapPointKey = 'all';
+  bool _showMealMarkersOnMap = true;
   
   @override
   void initState() {
     super.initState();
-    final e = widget.extra;
+    final e = _normalizeExtraPayload(widget.extra);
     if (e is Map<String, dynamic> && (e['success'] == true) && (e['itinerary'] != null)) {
       _planResult = e;
       _weatherForecast = e['weather_forecast'] as Map<String, dynamic>?;
+      _selectedMapPointKey = 'all';
       try {
         if (e['learning_insights'] != null) {
           _learningInsights = LearningInsights.fromJson(
@@ -60,6 +68,24 @@ class _TravelScreenState extends State<TravelScreen> {
         _learningInsights = null;
       }
     }
+  }
+
+  Object? _normalizeExtraPayload(Object? raw) {
+    if (raw == null) return null;
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is String) {
+      final text = raw.trim();
+      if (text.isEmpty) return null;
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        }
+      } catch (_) {
+        // 忽略无效 JSON，避免 "The document is empty" 这类解析异常影响输入区域。
+      }
+    }
+    return null;
   }
 
   @override
@@ -110,6 +136,8 @@ class _TravelScreenState extends State<TravelScreen> {
         setState(() {
           _planResult = result;
           _weatherForecast = result['weather_forecast'];
+          _selectedMapPointKey = 'all';
+          _showMealMarkersOnMap = true;
 
           // Capture dual plans if available (plan_type == 'both')
           if (result['sunny_plan'] != null) {
@@ -582,6 +610,15 @@ class _TravelScreenState extends State<TravelScreen> {
       child: TextField(
         controller: controller,
         maxLines: maxLines,
+        keyboardType: maxLines > 1 ? TextInputType.multiline : TextInputType.text,
+        textInputAction: maxLines > 1 ? TextInputAction.newline : TextInputAction.done,
+        smartQuotesType: SmartQuotesType.disabled,
+        smartDashesType: SmartDashesType.disabled,
+        onChanged: (_) {
+          if (mounted) {
+            setState(() {});
+          }
+        },
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: const TextStyle(color: Color(0xFFABB8CC), fontSize: 14),
@@ -591,6 +628,18 @@ class _TravelScreenState extends State<TravelScreen> {
             child: Icon(icon, color: iconColor, size: 22),
           ),
           prefixIconConstraints: const BoxConstraints(minWidth: 44),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: '清空输入',
+                  icon: const Icon(Icons.clear_rounded, size: 18),
+                  onPressed: () {
+                    controller.clear();
+                    if (mounted) {
+                      setState(() {});
+                    }
+                  },
+                ),
           border: InputBorder.none,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -1108,10 +1157,8 @@ class _TravelScreenState extends State<TravelScreen> {
 
   Widget _buildMealRecommendations() {
     final crossDomain = _planResult?['cross_domain_linkage'] as Map<String, dynamic>?;
-    if (crossDomain == null) return const SizedBox.shrink();
-
-    final meals = crossDomain['meal_insertions'] as List? ?? [];
-    final balanceNotes = crossDomain['balance_notes'] as List? ?? [];
+    final meals = (_planResult?['meal_spot_insertions'] as List?) ?? (crossDomain?['meal_insertions'] as List? ?? []);
+    final balanceNotes = (_planResult?['travel_dining_balance_notes'] as List?) ?? (crossDomain?['balance_notes'] as List? ?? []);
 
     if (meals.isEmpty) return const SizedBox.shrink();
 
@@ -1348,6 +1395,10 @@ class _TravelScreenState extends State<TravelScreen> {
     final title = activity['title']?.toString() ?? '';
     final description = activity['description']?.toString();
     final duration = activity['duration']?.toString();
+    final durationReason = activity['visit_duration_reason']?.toString();
+    final durationSource = activity['visit_duration_source']?.toString();
+    final confidenceRaw = activity['visit_duration_confidence'];
+    final confidence = confidenceRaw is num ? confidenceRaw.toDouble() : null;
     final address = activity['address']?.toString();
     final ticketLink = activity['ticket_link']?.toString();
     final mapLink = activity['map_link']?.toString();
@@ -1454,6 +1505,40 @@ class _TravelScreenState extends State<TravelScreen> {
                       ),
                     ),
                   ],
+                  if ((durationReason != null && durationReason.isNotEmpty) ||
+                      (durationSource != null && durationSource.isNotEmpty) ||
+                      confidence != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F7FB),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFDCE6F4)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '时长依据: ${durationReason ?? '模型与规则综合估算'}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF425466),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '来源: ${_mapDurationSourceLabel(durationSource)}${confidence != null ? ' · 置信度 ${(confidence * 100).clamp(0, 100).toStringAsFixed(0)}%' : ''}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF6B7C93),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (address != null) ...[
                     const SizedBox(height: 8),
                     Row(
@@ -1516,6 +1601,14 @@ class _TravelScreenState extends State<TravelScreen> {
         ],
       ),
     );
+  }
+
+  String _mapDurationSourceLabel(String? source) {
+    final value = (source ?? '').trim().toLowerCase();
+    if (value.isEmpty) return '规则估算';
+    if (value.contains('web')) return '联网检索+模型';
+    if (value.contains('experience')) return '模型经验估算';
+    return source ?? '规则估算';
   }
   
   void _openUrl(String url) async {
@@ -1916,49 +2009,51 @@ class _TravelScreenState extends State<TravelScreen> {
   
   /// 地图展示区域 - 使用静态地图图片
   Widget _buildMapSection() {
-    final attractions = _planResult?['attractions'] as List?;
+    final attractions = _collectAttractionMapPoints();
+    final restaurants = _collectRestaurantMapPoints();
     final mapConfig = _planResult?['map_config'];
-    
-    // 调试日志
-    print('=== 地图调试信息 ===');
-    print('mapConfig: $mapConfig');
-    print('attractions: $attractions');
-    print('attractions length: ${attractions?.length}');
-    
-    if (attractions == null || attractions.isEmpty) {
-      print('⚠️ 景点列表为空，不显示地图');
+
+    if (attractions.isEmpty && restaurants.isEmpty) {
       return const SizedBox.shrink();
     }
-    
+
+    final selectedAttraction = _selectedMapPointKey == 'all'
+        ? null
+        : attractions.cast<Map<String, dynamic>?>().firstWhere(
+              (item) => item?['key'] == _selectedMapPointKey,
+              orElse: () => null,
+            );
+
+    final displayRestaurants = _showMealMarkersOnMap ? restaurants : <Map<String, dynamic>>[];
+    final pointsForCenter = [
+      ...attractions.cast<Map<String, dynamic>>(),
+      ...displayRestaurants.cast<Map<String, dynamic>>(),
+    ];
+
     // 获取地图中心点
     double? centerLat;
     double? centerLng;
+    if (selectedAttraction != null) {
+      centerLat = _toDouble(selectedAttraction['lat']);
+      centerLng = _toDouble(selectedAttraction['lng']);
+    }
+
     if (mapConfig != null && mapConfig is Map) {
       final center = mapConfig['center'];
       if (center != null && center is Map) {
-        centerLat = _toDouble(center['latitude']);
-        centerLng = _toDouble(center['longitude']);
+        centerLat ??= _toDouble(center['latitude']);
+        centerLng ??= _toDouble(center['longitude']);
       }
     }
-    
-    // 如果没有中心点，尝试从第一个景点获取
+
+    // 如果没有中心点，尝试从点位列表获取
     if (centerLat == null || centerLng == null) {
-      print('⚠️ 地图配置中心点为空，尝试从景点列表获取');
-      if (attractions.isNotEmpty) {
-        final firstAttr = attractions[0] as Map<String, dynamic>?;
-        if (firstAttr != null) {
-          final location = firstAttr['location'];
-          if (location != null && location is Map) {
-            centerLat = _toDouble(location['latitude']);
-            centerLng = _toDouble(location['longitude']);
-            print('✅ 从第一个景点获取中心点: $centerLat, $centerLng');
-          }
-        }
+      if (pointsForCenter.isNotEmpty) {
+        centerLat = _toDouble(pointsForCenter.first['lat']);
+        centerLng = _toDouble(pointsForCenter.first['lng']);
       }
     }
-    
-    print('中心点坐标: lat=$centerLat, lng=$centerLng');
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1967,18 +2062,62 @@ class _TravelScreenState extends State<TravelScreen> {
             const Icon(Icons.place, color: Colors.blue),
             const SizedBox(width: 8),
             const Text(
-              '景点地图',
+              '行程地图',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             Text(
-              '共 ${attractions.length} 个景点',
+              '景点 ${attractions.length} · 餐馆 ${restaurants.length}',
               style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('全部点位'),
+              selected: _selectedMapPointKey == 'all',
+              onSelected: (_) {
+                setState(() {
+                  _selectedMapPointKey = 'all';
+                });
+              },
+            ),
+            ...attractions.take(8).map((item) {
+              final point = item as Map<String, dynamic>;
+              final label = point['name']?.toString() ?? '景点';
+              final key = point['key']?.toString() ?? '';
+              return ChoiceChip(
+                label: Text(label, overflow: TextOverflow.ellipsis),
+                selected: _selectedMapPointKey == key,
+                onSelected: (_) {
+                  setState(() {
+                    _selectedMapPointKey = key;
+                  });
+                },
+              );
+            }),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Switch(
+              value: _showMealMarkersOnMap,
+              onChanged: (value) {
+                setState(() {
+                  _showMealMarkersOnMap = value;
+                });
+              },
+            ),
+            const Text('地图显示餐馆标记'),
+          ],
+        ),
         const SizedBox(height: 12),
-        
+
         // 使用高德地图静态图片API
         if (centerLat != null && centerLng != null) ...[
           Container(
@@ -1988,48 +2127,80 @@ class _TravelScreenState extends State<TravelScreen> {
               border: Border.all(color: Colors.grey.shade300),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Image.network(
-              _buildStaticMapUrl(centerLat, centerLng, attractions),
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: Colors.grey.shade100,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.map, size: 48, color: Colors.grey.shade400),
-                      const SizedBox(height: 8),
-                      Text(
-                        '地图加载失败',
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    ],
-                  ),
-                );
-              },
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
-                return Container(
-                  color: Colors.grey.shade100,
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      value: loadingProgress.expectedTotalBytes != null
-                          ? loadingProgress.cumulativeBytesLoaded /
-                              loadingProgress.expectedTotalBytes!
-                          : null,
+            child: _supportsEmbeddedWebView()
+                ? AMapWidget(
+                    centerLat: centerLat,
+                    centerLng: centerLng,
+                    zoom: _selectedMapPointKey == 'all' ? 12 : 14,
+                    markers: _buildMapMarkers(
+                      attractions.cast<Map<String, dynamic>>(),
+                      displayRestaurants.cast<Map<String, dynamic>>(),
                     ),
+                  )
+                : Image.network(
+                    _buildStaticMapUrl(
+                      centerLat,
+                      centerLng,
+                      attractions.cast<Map<String, dynamic>>(),
+                      displayRestaurants.cast<Map<String, dynamic>>(),
+                      _selectedMapPointKey,
+                    ),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        color: Colors.grey.shade100,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.map, size: 48, color: Colors.grey.shade400),
+                              const SizedBox(height: 8),
+                              Text(
+                                '地图加载失败',
+                                style: TextStyle(color: Colors.grey.shade600),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  _openMapInBrowser(
+                                    centerLat!,
+                                    centerLng!,
+                                    attractions.cast<Map<String, dynamic>>(),
+                                    displayRestaurants.cast<Map<String, dynamic>>(),
+                                    _selectedMapPointKey,
+                                  );
+                                },
+                                icon: const Icon(Icons.open_in_browser, size: 16),
+                                label: const Text('浏览器打开地图'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Container(
+                        color: Colors.grey.shade100,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            value: loadingProgress.expectedTotalBytes != null
+                                ? loadingProgress.cumulativeBytesLoaded /
+                                    loadingProgress.expectedTotalBytes!
+                                : null,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
           const SizedBox(height: 12),
-          
+
           // AI路线推荐卡片
-          _buildRouteRecommendation(attractions),
+          _buildRouteRecommendation(_planResult?['attractions'] as List? ?? []),
           const SizedBox(height: 12),
         ],
-        
+
         // 景点列表
         Container(
           decoration: BoxDecoration(
@@ -2046,6 +2217,9 @@ class _TravelScreenState extends State<TravelScreen> {
               final name = attrMap['name']?.toString() ?? '未知景点';
               final address = attrMap['address']?.toString();
               final visitTime = attrMap['visit_time']?.toString();
+              final rating = attrMap['rating']?.toString();
+              final socialHeat = attrMap['social_heat_score'];
+              final hotComment = attrMap['hot_comment']?.toString();
               
               // 安全转换 visit_order
               int displayOrder = index + 1;
@@ -2132,36 +2306,253 @@ class _TravelScreenState extends State<TravelScreen> {
                         ],
                       ),
                     ],
+                    if ((rating ?? '').isNotEmpty || socialHeat != null) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if ((rating ?? '').isNotEmpty)
+                            Text(
+                              '评分 $rating',
+                              style: TextStyle(fontSize: 12, color: Colors.amber.shade800),
+                            ),
+                          if (socialHeat != null)
+                            Text(
+                              '小红书热度 ${socialHeat.toString()}',
+                              style: TextStyle(fontSize: 12, color: Colors.pink.shade700),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (hotComment != null && hotComment.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        hotComment,
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                      ),
+                    ],
                   ],
                 ),
               );
             },
           ),
         ),
+        if (restaurants.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.shade200),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: restaurants.length,
+              separatorBuilder: (context, index) => Divider(height: 1, color: Colors.orange.shade100),
+              itemBuilder: (context, index) {
+                final item = restaurants[index] as Map<String, dynamic>? ?? {};
+                return ListTile(
+                  leading: const Text('🍜', style: TextStyle(fontSize: 24)),
+                  title: Text(item['name']?.toString() ?? '推荐餐馆'),
+                  subtitle: Text(item['address']?.toString() ?? ''),
+                );
+              },
+            ),
+          ),
+        ],
+        if (!_supportsEmbeddedWebView()) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                _openMapInBrowser(
+                  centerLat!,
+                  centerLng!,
+                  attractions.cast<Map<String, dynamic>>(),
+                  displayRestaurants.cast<Map<String, dynamic>>(),
+                  _selectedMapPointKey,
+                );
+              },
+              icon: const Icon(Icons.open_in_browser, size: 16),
+              label: const Text('在浏览器查看完整地图'),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
       ],
     );
   }
-  
+
+  List<Map<String, dynamic>> _collectAttractionMapPoints() {
+    final List<Map<String, dynamic>> points = [];
+    final seen = <String>{};
+
+    final attractions = _planResult?['attractions'] as List? ?? [];
+    for (int i = 0; i < attractions.length; i++) {
+      final attr = attractions[i] as Map<String, dynamic>? ?? {};
+      final location = attr['location'];
+      if (location is! Map) continue;
+      final lat = _toDouble(location['latitude']);
+      final lng = _toDouble(location['longitude']);
+      if (lat == null || lng == null) continue;
+      final name = attr['name']?.toString() ?? '景点${i + 1}';
+      final key = 'attr_$i';
+      points.add({
+        'key': key,
+        'name': name,
+        'lat': lat,
+        'lng': lng,
+        'address': attr['address']?.toString() ?? '',
+        'visit_time': attr['visit_time']?.toString() ?? '',
+        'type': attr['type']?.toString() ?? '',
+      });
+      seen.add('$name:${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}');
+    }
+
+    final itinerary = _planResult?['itinerary'] as List? ?? [];
+    for (final day in itinerary) {
+      if (day is! Map) continue;
+      final activities = day['activities'] as List? ?? [];
+      for (final act in activities) {
+        if (act is! Map) continue;
+        final coords = act['location_coords'];
+        if (coords is! Map) continue;
+        final lat = _toDouble(coords['latitude']);
+        final lng = _toDouble(coords['longitude']);
+        if (lat == null || lng == null) continue;
+        final name = act['title']?.toString() ?? '行程点位';
+        final sign = '$name:${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
+        if (seen.contains(sign)) continue;
+        points.add({
+          'key': 'itinerary_${points.length}',
+          'name': name,
+          'lat': lat,
+          'lng': lng,
+          'address': act['location']?.toString() ?? '',
+          'visit_time': act['time']?.toString() ?? '',
+          'type': 'itinerary',
+        });
+        seen.add(sign);
+      }
+    }
+
+    return points;
+  }
+
+  List<Map<String, dynamic>> _collectRestaurantMapPoints() {
+    final List<Map<String, dynamic>> points = [];
+    final meals = _planResult?['meal_spot_insertions'] as List? ?? [];
+    for (int i = 0; i < meals.length; i++) {
+      final item = meals[i] as Map<String, dynamic>? ?? {};
+      final location = item['location'];
+      if (location is! Map) continue;
+      final lat = _toDouble(location['latitude']);
+      final lng = _toDouble(location['longitude']);
+      if (lat == null || lng == null) continue;
+      points.add({
+        'key': 'meal_$i',
+        'name': item['restaurant_name']?.toString() ?? '推荐餐馆',
+        'lat': lat,
+        'lng': lng,
+        'address': item['address']?.toString() ?? '',
+        'type': 'restaurant',
+      });
+    }
+    return points;
+  }
+
+  List<MapMarker> _buildMapMarkers(
+    List<Map<String, dynamic>> attractions,
+    List<Map<String, dynamic>> restaurants,
+  ) {
+    final markers = <MapMarker>[];
+    for (int i = 0; i < attractions.length; i++) {
+      final item = attractions[i];
+      final lat = _toDouble(item['lat']);
+      final lng = _toDouble(item['lng']);
+      if (lat == null || lng == null) continue;
+      markers.add(
+        MapMarker(
+          lat: lat,
+          lng: lng,
+          title: item['name']?.toString() ?? '景点',
+          order: i + 1,
+        ),
+      );
+    }
+
+    for (final item in restaurants) {
+      final lat = _toDouble(item['lat']);
+      final lng = _toDouble(item['lng']);
+      if (lat == null || lng == null) continue;
+      markers.add(
+        MapMarker(
+          lat: lat,
+          lng: lng,
+          title: '餐馆: ${item['name']?.toString() ?? '推荐餐馆'}',
+        ),
+      );
+    }
+    return markers;
+  }
+
+  bool _supportsEmbeddedWebView() {
+    if (kIsWeb) return false;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.windows;
+  }
+
+  Future<void> _openMapInBrowser(
+    double centerLat,
+    double centerLng,
+    List<Map<String, dynamic>> attractions,
+    List<Map<String, dynamic>> restaurants,
+    String selectedAttractionKey,
+  ) async {
+    final mapUrl = _buildStaticMapUrl(
+      centerLat,
+      centerLng,
+      attractions,
+      restaurants,
+      selectedAttractionKey,
+    );
+    final uri = Uri.tryParse(mapUrl);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   /// 生成高德地图静态图片URL
-  String _buildStaticMapUrl(double lat, double lng, List attractions) {
+  String _buildStaticMapUrl(
+    double lat,
+    double lng,
+    List<Map<String, dynamic>> attractions,
+    List<Map<String, dynamic>> restaurants,
+    String selectedAttractionKey,
+  ) {
     // 使用高德地图静态图API
     // 文档: https://lbs.amap.com/api/webservice/guide/api/staticmaps
     final apiKey = '476f2a1254a75e35740c3551683deddb';
     
     // 构建标记点参数 - 每个标记都需要单独的标签
     List<String> markerList = [];
-    for (int i = 0; i < attractions.length && i < 10; i++) {
-      final attr = attractions[i] as Map<String, dynamic>? ?? {};
-      final location = attr['location'];
-      if (location != null && location is Map) {
-        final attrLng = _toDouble(location['longitude']);
-        final attrLat = _toDouble(location['latitude']);
-        if (attrLng != null && attrLat != null) {
-          // 使用序号作为标记标签: -1 表示小标记, 0xFF0000 是红色
-          markerList.add('mid,0xFF0000,${i + 1}:$attrLng,$attrLat');
-        }
-      }
+    for (int i = 0; i < attractions.length && i < 20; i++) {
+      final attr = attractions[i];
+      final attrLng = _toDouble(attr['lng']);
+      final attrLat = _toDouble(attr['lat']);
+      if (attrLng == null || attrLat == null) continue;
+      final label = selectedAttractionKey == attr['key'] ? '★' : '${i + 1}';
+      markerList.add('mid,0x2E86DE,$label:$attrLng,$attrLat');
+    }
+    for (int i = 0; i < restaurants.length && i < 20; i++) {
+      final meal = restaurants[i];
+      final mealLng = _toDouble(meal['lng']);
+      final mealLat = _toDouble(meal['lat']);
+      if (mealLng == null || mealLat == null) continue;
+      markerList.add('small,0xFF6B35,R:$mealLng,$mealLat');
     }
     
     // 如果没有标记点，就不添加 markers 参数
@@ -2175,8 +2566,6 @@ class _TravelScreenState extends State<TravelScreen> {
         'scale=2$markersParam&'  // 移除多余空格
         'key=$apiKey';
     
-    print('📍 地图URL: $url');
-    print('📍 标记点数量: ${markerList.length}');
     return url;
   }
   

@@ -40,8 +40,14 @@ class Settings(BaseSettings):
     QWEN_API_KEY: str = "sk-326918771505490b95636fb3975bfc0b"
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
-    DEEPSEEK_API_KEY: str = "sk-91a9b5248d3b4f5aa4656b01169d0999"
+    DEEPSEEK_API_KEY: str = ""
     DEEPSEEK_API_BASE: str = "https://api.deepseek.com/v1"
+
+    # 豆包（火山方舟 Ark）主力模型配置
+    PRIMARY_LLM_PROVIDER: str = "doubao"
+    DOUBAO_API_KEY: str = ""
+    DOUBAO_API_BASE: str = "https://ark.cn-beijing.volces.com/api/v3"
+    DOUBAO_MODEL: str = "doubao-seed-2-0-lite-260215"
     EMBEDDING_API_KEY: Optional[str] = None
     EMBEDDING_API_BASE: Optional[str] = None
     EMBEDDING_MODEL: str = "text-embedding-3-small"
@@ -64,7 +70,7 @@ class Settings(BaseSettings):
 
     # ReAct 自主循环
     REACT_MAX_STEPS: int = 8
-    REACT_LLM_MODEL: str = "deepseek-chat"
+    REACT_LLM_MODEL: str = "doubao-seed-2-0-lite-260215"
 
     # 地图API（硬编码方式）
     AMAP_API_KEY: str = "476f2a1254a75e35740c3551683deddb"

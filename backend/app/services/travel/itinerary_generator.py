@@ -35,6 +35,9 @@ class POICandidate(BaseModel):
     nightlife_friendly: bool = False
     food_friendly: bool = False
     estimated_visit_minutes: int = 120
+    visit_duration_reason: Optional[str] = None
+    visit_duration_source: Optional[str] = None
+    visit_duration_confidence: Optional[float] = None
     weather_risk: float = 0.0
     ticketing: Dict[str, Any] = Field(default_factory=dict)
     source: Dict[str, Any] = Field(default_factory=dict)
@@ -68,6 +71,9 @@ class ItineraryGenerator:
     _NIGHT_HINTS = ("夜景", "夜游", "酒吧", "演出", "livehouse", "江边", "码头")
     _FAMILY_HINTS = ("乐园", "动物园", "海洋", "亲子", "公园")
     _ELDERLY_HINTS = ("博物馆", "园林", "古镇", "寺", "馆")
+    _LONG_STAY_HINTS = ("长城", "景区", "国家公园", "度假区", "古镇", "古城", "主题乐园", "欢乐谷", "迪士尼", "海洋馆", "动物园")
+    _MEDIUM_STAY_HINTS = ("博物馆", "美术馆", "科技馆", "宫", "故宫", "寺", "园林", "湿地", "植物园", "湖", "山", "步行街")
+    _SHORT_STAY_HINTS = ("商场", "市集", "文创", "街区", "塔", "观景", "广场", "公园")
 
     def build_poi_pool(
         self,
@@ -101,7 +107,14 @@ class ItineraryGenerator:
                     shopping_friendly="shopping" in tags,
                     nightlife_friendly="nightlife" in tags,
                     food_friendly="food" in tags,
-                    estimated_visit_minutes=90 if "shopping" in tags else 120,
+                    estimated_visit_minutes=self._estimate_visit_minutes(raw=raw, tags=tags),
+                    visit_duration_reason=str(raw.get("visit_duration_reason") or "") or None,
+                    visit_duration_source=str(raw.get("visit_duration_source") or "") or None,
+                    visit_duration_confidence=(
+                        float(raw.get("visit_duration_confidence"))
+                        if raw.get("visit_duration_confidence") not in (None, "", [])
+                        else None
+                    ),
                     weather_risk=0.9 if "outdoor" in tags else 0.2,
                     ticketing=ticketing,
                     source=raw,
@@ -413,16 +426,27 @@ class ItineraryGenerator:
         rest_slots = 0
         meal_slots = 0
         previous_poi: Optional[POICandidate] = None
+        has_planned_poi = False
 
-        time_plan = [("09:00", 0), ("11:00", 1), ("14:00", 2), ("16:30", 3)]
-        if strategy == "relaxed":
-            time_plan = [("10:00", 0), ("13:30", 1), ("16:30", 2)]
-        if strategy == "weather_safe":
-            time_plan = [("09:30", 0), ("13:30", 1), ("16:30", 2)]
+        day_start = self._choose_day_start_minutes(constraint_set, strategy)
+        day_end = self._choose_day_end_minutes(constraint_set, strategy)
+        lunch_start = 12 * 60
+        lunch_end = 13 * 60 + 30
+        dinner_start = 18 * 60
+        latest_dinner_start = 20 * 60
+        current_minutes = day_start + 30
+        lunch_inserted = False
+
+        preferred_foods = self._extract_specific_food_items(constraint_set.soft.food_preferences)
+        lunch_title = "午餐：当地特色美食" if constraint_set.soft.food_preferences else "午餐：就近用餐"
+        lunch_desc = "预留合理用餐时间，避免长时间空腹移动"
+        if preferred_foods:
+            lunch_title = f"午餐：{preferred_foods[0]}"
+            lunch_desc = f"优先安排你点名的美食（{'、'.join(preferred_foods[:2])}），并控制排队与步行成本。"
 
         activities.append(
             ActivityItem(
-                time="08:30",
+                time=self._format_clock(day_start),
                 title="出发与路线确认",
                 description="检查交通和预约信息，预留入园与安检缓冲。",
                 location=f"{destination}当日出发点",
@@ -430,18 +454,41 @@ class ItineraryGenerator:
             )
         )
 
-        for slot_time, slot_index in time_plan:
-            if slot_index >= len(pois):
-                poi = self._build_generic_city_walk(destination, is_last_day=False)
-            else:
-                poi = pois[slot_index]
+        for poi in pois:
+            transfer_minutes = 25 if previous_poi is None else self._estimate_transfer_minutes(previous_poi, poi)
+            poi_duration = self._adjust_visit_minutes_for_profile(
+                poi=poi,
+                base_minutes=poi.estimated_visit_minutes,
+                constraint_set=constraint_set,
+                strategy=strategy,
+            )
+
+            if (not lunch_inserted) and (current_minutes >= lunch_start or current_minutes + transfer_minutes >= lunch_start):
+                lunch_time = min(max(current_minutes, lunch_start), lunch_end)
+                activities.append(
+                    ActivityItem(
+                        time=self._format_clock(lunch_time),
+                        title=lunch_title,
+                        description=lunch_desc,
+                        location=f"{destination}市区",
+                        duration="1.2小时",
+                    )
+                )
+                meal_slots += 1
+                lunch_inserted = True
+                current_minutes = lunch_time + 72
+
+            poi_start = current_minutes + transfer_minutes
+            if poi_start + poi_duration > day_end - 75:
+                break
+
             activities.append(
                 ActivityItem(
-                    time=slot_time,
+                    time=self._format_clock(poi_start),
                     title=poi.name,
                     description=self._build_activity_description(poi, weather_mode),
                     location=poi.address or f"{destination}{poi.name}",
-                    duration=self._format_minutes(poi.estimated_visit_minutes),
+                    duration=self._format_minutes(poi_duration),
                     location_coords=poi.location or None,
                     attraction_id=poi.id,
                     ticket_link=poi.ticketing.get("external_link"),
@@ -450,50 +497,88 @@ class ItineraryGenerator:
                     reservation_required=poi.ticketing.get("reservation_required"),
                     reference_price=poi.ticketing.get("reference_price"),
                     external_link=poi.ticketing.get("external_link"),
+                    visit_duration_reason=poi.visit_duration_reason,
+                    visit_duration_source=poi.visit_duration_source,
+                    visit_duration_confidence=poi.visit_duration_confidence,
                 )
             )
+            has_planned_poi = True
             estimated_cost += poi.cost_value
             if previous_poi is not None:
                 route_hint_km += self._estimate_distance_km(previous_poi, poi)
             previous_poi = poi
+            current_minutes = poi_start + poi_duration
 
-        preferred_foods = self._extract_specific_food_items(constraint_set.soft.food_preferences)
-        lunch_title = "午餐：当地特色美食" if constraint_set.soft.food_preferences else "午餐：就近用餐"
-        lunch_desc = "预留合理用餐时间，避免长时间空腹移动"
-        if preferred_foods:
-            lunch_title = f"午餐：{preferred_foods[0]}"
-            lunch_desc = f"优先安排你点名的美食（{'、'.join(preferred_foods[:2])}），并控制排队与步行成本。"
-        activities.insert(
-            2 if len(activities) >= 2 else 1,
-            ActivityItem(
-                time="12:30",
-                title=lunch_title,
-                description=lunch_desc,
-                location=f"{destination}市区",
-                duration="1.5小时",
-            ),
-        )
-        meal_slots += 1
+            if self._needs_mid_break(constraint_set=constraint_set, strategy=strategy, poi=poi):
+                break_minutes = 20 if "elderly" in constraint_set.hard.traveler_groups else 15
+                if current_minutes + break_minutes < day_end - 60:
+                    activities.append(
+                        ActivityItem(
+                            time=self._format_clock(current_minutes),
+                            title="补水与短休",
+                            description="在景点间补充体力，避免连续高强度步行。",
+                            location="景区休息区",
+                            duration=self._format_minutes(break_minutes),
+                        )
+                    )
+                    current_minutes += break_minutes
+                    rest_slots += 1
+
+        if not has_planned_poi:
+            poi = self._build_generic_city_walk(destination, is_last_day=False)
+            fallback_minutes = self._adjust_visit_minutes_for_profile(
+                poi=poi,
+                base_minutes=poi.estimated_visit_minutes,
+                constraint_set=constraint_set,
+                strategy=strategy,
+            )
+            activities.append(
+                ActivityItem(
+                    time=self._format_clock(max(current_minutes, day_start + 90)),
+                    title=poi.name,
+                    description=self._build_activity_description(poi, weather_mode),
+                    location=poi.address or f"{destination}{poi.name}",
+                    duration=self._format_minutes(fallback_minutes),
+                )
+            )
+            has_planned_poi = True
+
+        if not lunch_inserted:
+            lunch_time = min(max(current_minutes, lunch_start), lunch_end)
+            activities.append(
+                ActivityItem(
+                    time=self._format_clock(lunch_time),
+                    title=lunch_title,
+                    description=lunch_desc,
+                    location=f"{destination}市区",
+                    duration="1.2小时",
+                )
+            )
+            meal_slots += 1
+            current_minutes = lunch_time + 72
 
         needs_rest = strategy == "relaxed" or constraint_set.common_sense.preserve_rest_time
-        if needs_rest:
-            insert_index = 3 if len(activities) >= 3 else len(activities)
-            activities.insert(
-                insert_index,
+        if needs_rest and rest_slots == 0:
+            rest_time = min(max(current_minutes, 15 * 60), 17 * 60)
+            if rest_time + 45 < day_end:
+                activities.append(
                 ActivityItem(
-                    time="15:30",
+                    time=self._format_clock(rest_time),
                     title="休息/自由活动",
                     description="预留缓冲时间，避免连续赶路导致疲劳",
                     location="酒店或附近休息点",
-                    duration="1小时",
-                ),
-            )
-            rest_slots += 1
+                    duration="45分钟",
+                )
+                )
+                rest_slots += 1
+                current_minutes = max(current_minutes, rest_time + 45)
 
+        dinner_time = max(current_minutes + 20, dinner_start)
+        dinner_time = min(dinner_time, latest_dinner_start)
         if constraint_set.soft.nightlife_preference == "high":
             activities.append(
                 ActivityItem(
-                    time="19:30",
+                    time=self._format_clock(max(dinner_time, 19 * 60 + 30)),
                     title="夜间漫游",
                     description="结合夜景或轻度夜生活安排，保持弹性",
                     location=f"{destination}核心商圈",
@@ -508,13 +593,16 @@ class ItineraryGenerator:
                 dinner_desc = f"晚餐继续围绕 {preferred_foods[0]} 做同类备选，避免踩雷。"
             activities.append(
                 ActivityItem(
-                    time="19:00",
+                    time=self._format_clock(dinner_time),
                     title="晚餐与当日复盘",
                     description=dinner_desc,
                     location=f"{destination}住宿区附近",
                     duration="1小时",
                 )
             )
+            meal_slots += 1
+
+        activities.sort(key=lambda item: item.time or "")
 
         day_title = f"第{day_index + 1}天：{destination}{'雨天' if weather_mode == 'rainy' else ''}行程"
         return {
@@ -593,21 +681,22 @@ class ItineraryGenerator:
         return weather_forecast.get("recommendation", "天气待确认")
 
     def _build_generic_city_walk(self, destination: str, is_last_day: bool) -> POICandidate:
-        name = "返程前整理与自由活动" if is_last_day else f"{destination}城市漫游"
+        name = f"{destination}城市历史文化馆" if is_last_day else f"{destination}城市博物馆"
         return POICandidate(
             id=None,
             name=name,
-            address=f"{destination}核心城区",
+            address=f"{destination}市中心文化区",
             poi_type="fallback",
-            tags=["indoor", "rest"],
-            indoor_score=0.8,
+            tags=["indoor", "photo", "family", "elderly"],
+            indoor_score=0.9,
             elderly_friendly=True,
+            family_friendly=True,
             budget_friendly=True,
-            estimated_visit_minutes=90,
+            estimated_visit_minutes=120,
             ticketing={
-                "opening_hours": "以现场营业时间为准",
+                "opening_hours": "09:00-17:00",
                 "reservation_required": False,
-                "reference_price": "免费",
+                "reference_price": "0-60元",
                 "external_link": None,
             },
         )
@@ -624,6 +713,88 @@ class ItineraryGenerator:
         if hours.is_integer():
             return f"{int(hours)}小时"
         return f"{hours:.1f}小时"
+
+    @staticmethod
+    def _format_clock(total_minutes: int) -> str:
+        safe = max(0, min(total_minutes, 23 * 60 + 59))
+        hour = safe // 60
+        minute = safe % 60
+        return f"{hour:02d}:{minute:02d}"
+
+    def _choose_day_start_minutes(self, constraint_set: ConstraintSet, strategy: str) -> int:
+        raw_text = str(getattr(constraint_set, "raw_text", "") or "")
+        lowered = raw_text.lower()
+
+        late_start_hints = ["不想早起", "晚点", "晚一点", "睡到自然醒", "慢慢来", "别太早", "不早起"]
+        early_start_hints = ["早起", "赶早", "一早", "越早越好", "早出发"]
+
+        if any(token in raw_text for token in late_start_hints):
+            return 10 * 60
+        if any(token in raw_text for token in ["中午出发", "下午出发"]):
+            return 11 * 60
+        if any(token in lowered for token in ["late start", "sleep in"]):
+            return 10 * 60
+        if any(token in raw_text for token in early_start_hints) or any(token in lowered for token in ["early start"]):
+            return 8 * 60
+
+        if strategy == "relaxed" or constraint_set.soft.pace_preference == "low":
+            return 9 * 60 + 30
+        if "elderly" in constraint_set.hard.traveler_groups or "family" in constraint_set.hard.traveler_groups:
+            return 9 * 60 + 30
+        if strategy == "weather_safe":
+            return 9 * 60
+        if constraint_set.soft.pace_preference == "high":
+            return 8 * 60 + 30
+        return 9 * 60
+
+    def _choose_day_end_minutes(self, constraint_set: ConstraintSet, strategy: str) -> int:
+        if strategy == "relaxed" or constraint_set.soft.pace_preference == "low":
+            return 20 * 60
+        if "elderly" in constraint_set.hard.traveler_groups or "family" in constraint_set.hard.traveler_groups:
+            return 20 * 60
+        return 21 * 60
+
+    def _adjust_visit_minutes_for_profile(
+        self,
+        *,
+        poi: POICandidate,
+        base_minutes: int,
+        constraint_set: ConstraintSet,
+        strategy: str,
+    ) -> int:
+        factor = 1.0
+        if "elderly" in constraint_set.hard.traveler_groups:
+            factor += 0.2
+        if "family" in constraint_set.hard.traveler_groups:
+            factor += 0.1
+        if "limited_walking" in constraint_set.hard.accessibility_needs:
+            factor += 0.15 if "outdoor" in poi.tags else 0.08
+        if strategy == "relaxed" or constraint_set.soft.pace_preference == "low":
+            factor += 0.15
+        if constraint_set.soft.pace_preference == "high":
+            factor -= 0.15
+        adjusted = int(round(base_minutes * factor))
+        return max(45, min(adjusted, 360))
+
+    def _estimate_transfer_minutes(self, a: POICandidate, b: POICandidate) -> int:
+        distance_km = self._estimate_distance_km(a, b)
+        raw_minutes = int(distance_km * 12) + 12
+        return max(12, min(raw_minutes, 60))
+
+    @staticmethod
+    def _needs_mid_break(
+        *,
+        constraint_set: ConstraintSet,
+        strategy: str,
+        poi: POICandidate,
+    ) -> bool:
+        if strategy == "relaxed":
+            return True
+        if "elderly" in constraint_set.hard.traveler_groups:
+            return True
+        if "family" in constraint_set.hard.traveler_groups and "outdoor" in poi.tags:
+            return True
+        return False
 
     def _infer_tags(self, raw: Dict[str, Any]) -> List[str]:
         name = str(raw.get("name") or "")
@@ -684,7 +855,70 @@ class ItineraryGenerator:
             return f"兼顾打卡拍照与游览节奏，建议错峰拍摄；参考消费：{price_hint}。"
         if poi.family_friendly:
             return f"对亲子同行更友好，停留时长控制在可接受范围，开放信息：{open_hint}。"
-        return f"按照顺路与约束匹配度选入候选池，参考消费：{price_hint}。"
+        return f"结合通行距离与开放时段安排该站点，建议按现场排队情况微调；参考消费：{price_hint}。"
+
+    def _estimate_visit_minutes(self, raw: Dict[str, Any], tags: List[str]) -> int:
+        """Estimate realistic dwell time from POI metadata and common attraction patterns."""
+        ticketing = raw.get("ticketing") or {}
+        candidate_values = [
+            raw.get("estimated_visit_minutes"),
+            raw.get("visit_minutes"),
+            raw.get("visit_duration"),
+            ticketing.get("visit_minutes"),
+            ticketing.get("estimated_visit_minutes"),
+        ]
+
+        for value in candidate_values:
+            parsed = self._parse_minutes_value(value)
+            if parsed is not None:
+                return max(45, min(parsed, 480))
+
+        name = str(raw.get("name") or "")
+        poi_type = str(raw.get("type") or "")
+        text = f"{name} {poi_type}"
+
+        if "长城" in text:
+            # Public travel guides commonly suggest 2-3h hiking sections; with queue and transfer it is often half-day.
+            return 240
+        if any(token in text for token in self._LONG_STAY_HINTS):
+            return 180
+        if any(token in text for token in self._MEDIUM_STAY_HINTS):
+            return 120
+        if any(token in text for token in self._SHORT_STAY_HINTS):
+            return 90
+        if "shopping" in tags:
+            return 90
+        if "outdoor" in tags:
+            return 150
+        return 120
+
+    @staticmethod
+    def _parse_minutes_value(value: Any) -> Optional[int]:
+        if value in (None, "", [], {}):
+            return None
+        if isinstance(value, (int, float)):
+            minutes = int(value)
+            return minutes if 20 <= minutes <= 720 else None
+
+        text = str(value)
+        hour_match = re.search(r"(\d+(?:\.\d+)?)\s*(小时|h)", text, flags=re.IGNORECASE)
+        minute_match = re.search(r"(\d+)\s*(分钟|min)", text, flags=re.IGNORECASE)
+        if hour_match:
+            total = int(float(hour_match.group(1)) * 60)
+            if minute_match:
+                total += int(minute_match.group(1))
+            return total
+
+        number_match = re.search(r"(\d+)", text)
+        if not number_match:
+            return None
+        number = int(number_match.group(1))
+        lower = text.lower()
+        if "天" in text:
+            return max(360, number * 360)
+        if "小时" in text or "h" in lower:
+            return number * 60
+        return number
 
     @staticmethod
     def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

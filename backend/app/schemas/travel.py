@@ -35,6 +35,12 @@ class Attraction(BaseModel):
     reservation_required: Optional[bool] = None
     reference_price: Optional[str] = None
     external_link: Optional[str] = None
+    visit_duration_reason: Optional[str] = None
+    visit_duration_source: Optional[str] = None
+    visit_duration_confidence: Optional[float] = None
+    social_heat_score: Optional[float] = None
+    social_source: Optional[str] = None
+    hot_comment: Optional[str] = None
 
 
 class RoutePolyline(BaseModel):
@@ -118,6 +124,9 @@ class ActivityItem(BaseModel):
     reservation_required: Optional[bool] = None
     reference_price: Optional[str] = None
     external_link: Optional[str] = None
+    visit_duration_reason: Optional[str] = None
+    visit_duration_source: Optional[str] = None
+    visit_duration_confidence: Optional[float] = None
 
 
 class DayItinerary(BaseModel):

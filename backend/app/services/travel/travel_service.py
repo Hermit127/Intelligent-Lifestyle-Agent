@@ -263,6 +263,133 @@ class TravelService:
         logger.warning("Using empty list fallback due to error: %s", error)
         return {"items": []}
 
+    async def _enrich_attraction_durations_with_llm(
+        self,
+        *,
+        destination: str,
+        attractions_raw: List[Dict[str, Any]],
+        constraint_set_obj: ConstraintSet,
+    ) -> List[Dict[str, Any]]:
+        """Ask LLM for realistic visit durations per POI, with fallback to local heuristics."""
+        if not attractions_raw:
+            return attractions_raw
+
+        sample_items = attractions_raw[:20]
+        poi_lines = []
+        for idx, item in enumerate(sample_items, start=1):
+            poi_lines.append(
+                f"{idx}. {item.get('name', '未知')} | type={item.get('type', '')} | address={item.get('address', '')}"
+            )
+
+        groups = ",".join(constraint_set_obj.hard.traveler_groups or []) or "none"
+        needs = ",".join(constraint_set_obj.hard.accessibility_needs or []) or "none"
+        pace = constraint_set_obj.soft.pace_preference or "normal"
+
+        prompt = (
+            "你是旅行时间估算助手。请对给定景点输出现实游玩时长。"
+            "优先参考公开旅游攻略和官方建议时长；若你当前无法联网检索，请明确按常见经验估算。"
+            "\n\n输出要求：仅输出 JSON 对象，结构为"
+            "{\"items\":[{\"name\":\"景点名\",\"visit_minutes\":120,\"reason\":\"简短理由\",\"source_mode\":\"web_or_experience\",\"confidence\":0.82}]}"
+            "\nvisit_minutes 要为 45-480 的整数。长城相关景点最少 240 分钟。"
+            "\nconfidence 为 0-1 之间浮点数。"
+            "\n\n目的地：" + destination +
+            "\n出行特征：traveler_groups=" + groups + ", accessibility_needs=" + needs + ", pace=" + pace +
+            "\n景点列表：\n" + "\n".join(poi_lines)
+        )
+
+        try:
+            response = (
+                await self.tool_executor.execute(
+                    "travel.chat_completion",
+                    {
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.1,
+                        "max_tokens": 2200,
+                        "response_format": {"type": "json_object"},
+                    },
+                )
+            ).text
+            payload = self._extract_json_payload(response)
+            duration_items = payload.get("items", []) if isinstance(payload, dict) else []
+            if not isinstance(duration_items, list):
+                return attractions_raw
+
+            duration_map: Dict[str, Dict[str, Any]] = {}
+            for row in duration_items:
+                if not isinstance(row, dict):
+                    continue
+                name = str(row.get("name") or "").strip()
+                minutes = row.get("visit_minutes")
+                if not name:
+                    continue
+                try:
+                    minutes_int = int(minutes)
+                except Exception:
+                    continue
+                if minutes_int < 45 or minutes_int > 480:
+                    continue
+                if "长城" in name:
+                    minutes_int = max(minutes_int, 240)
+                confidence_raw = row.get("confidence")
+                confidence: Optional[float] = None
+                try:
+                    if confidence_raw not in (None, "", []):
+                        confidence = max(0.0, min(float(confidence_raw), 1.0))
+                except Exception:
+                    confidence = None
+                duration_map[name] = {
+                    "visit_minutes": minutes_int,
+                    "reason": str(row.get("reason") or ""),
+                    "source_mode": str(row.get("source_mode") or ""),
+                    "confidence": confidence,
+                }
+
+            if not duration_map:
+                return attractions_raw
+
+            enriched: List[Dict[str, Any]] = []
+            for item in attractions_raw:
+                current = dict(item)
+                name = str(current.get("name") or "").strip()
+                selected: Optional[Dict[str, Any]] = None
+                if name in duration_map:
+                    selected = duration_map[name]
+                else:
+                    for key, value in duration_map.items():
+                        if key and (key in name or name in key):
+                            selected = value
+                            break
+                if selected:
+                    current["estimated_visit_minutes"] = selected["visit_minutes"]
+                    current["visit_duration_reason"] = selected["reason"]
+                    current["visit_duration_source"] = selected["source_mode"]
+                    if selected.get("confidence") is not None:
+                        current["visit_duration_confidence"] = selected["confidence"]
+                enriched.append(current)
+            return enriched
+        except Exception as exc:
+            logger.warning("LLM 景点时长估算失败，使用规则估算: %s", exc)
+            return attractions_raw
+
+    @staticmethod
+    def _extract_json_payload(text: str) -> Dict[str, Any]:
+        raw = (text or "").strip()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            pass
+        match = re.search(r"\{.*\}", raw, re.DOTALL)
+        if not match:
+            return {}
+        try:
+            data = json.loads(match.group(0))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
     async def generate_plan(
         self,
         voice_input: Optional[str] = None,
@@ -414,14 +541,16 @@ class TravelService:
             # 返回空列表，由后续流程处理
             attractions_raw = []
 
-        # 回退检索：若推荐检索为空，优先按必去点和通用关键词补齐，确保地图与路线能力可用。
-        if not attractions_raw:
+        # 回退检索：若推荐结果不足以覆盖用户天数，按必去点和通用关键词补齐。
+        requested_days = max((end_date - start_date).days + 1, 1)
+        min_attractions_target = max(6, requested_days * 3)
+        if len(attractions_raw) < min_attractions_target:
             fallback_keywords: List[str] = []
             for poi in (constraint_set_obj.hard.must_visit_pois or [])[:3]:
                 cleaned = str(poi).strip()
                 if cleaned and cleaned not in fallback_keywords:
                     fallback_keywords.append(cleaned)
-            fallback_keywords.extend(["热门景点", "旅游景点", "地标"])
+            fallback_keywords.extend(["热门景点", "旅游景点", "地标", "博物馆", "公园", "历史古迹"])
 
             for keyword in fallback_keywords:
                 try:
@@ -436,6 +565,9 @@ class TravelService:
                 except Exception as exc:
                     print(f"景点回退检索失败({keyword}): {exc}")
 
+                if len(attractions_raw) >= min_attractions_target:
+                    break
+
             if attractions_raw:
                 # 基于 POI id + 名称去重
                 deduped: List[Dict[str, Any]] = []
@@ -446,9 +578,14 @@ class TravelService:
                         continue
                     seen.add(key)
                     deduped.append(item)
-                attractions_raw = deduped[:15]
-                print(f"📍 回退检索补齐后景点数: {len(attractions_raw)}")
+                attractions_raw = deduped[:max(15, min_attractions_target)]
+                print(f"📍 回退检索补齐后景点数: {len(attractions_raw)} (目标至少 {min_attractions_target})")
         attractions_raw = self.ticketing_service.enrich_pois(attractions_raw)
+        attractions_raw = await self._enrich_attraction_durations_with_llm(
+            destination=destination,
+            attractions_raw=attractions_raw,
+            constraint_set_obj=constraint_set_obj,
+        )
 
         # Step 4: 候选 POI -> 日程草案 -> 评分排序
         rain_probability = weather_forecast["overall_rain_probability"] if weather_forecast else 20
@@ -2265,6 +2402,20 @@ class TravelService:
                     cost=str(item.get("cost") or ""),
                     tel=str(item.get("tel") or ""),
                     visit_order=visit_order,
+                    visit_duration_reason=str(item.get("visit_duration_reason") or "") or None,
+                    visit_duration_source=str(item.get("visit_duration_source") or "") or None,
+                    visit_duration_confidence=(
+                        float(item.get("visit_duration_confidence"))
+                        if item.get("visit_duration_confidence") not in (None, "", [])
+                        else None
+                    ),
+                    social_heat_score=(
+                        float(item.get("social_heat_score"))
+                        if item.get("social_heat_score") not in (None, "", [])
+                        else None
+                    ),
+                    social_source=str(item.get("social_source") or "") or None,
+                    hot_comment=str(item.get("hot_comment") or "") or None,
                 )
             )
             visit_order += 1
@@ -2363,7 +2514,37 @@ class TravelService:
                             tel=safe_str(matched_attr.get("tel")),
                             visit_order=visit_order,
                             visit_time=activity.time,
-                            duration=activity.duration
+                            duration=activity.duration,
+                            visit_duration_reason=(
+                                safe_str(activity.visit_duration_reason)
+                                or safe_str(matched_attr.get("visit_duration_reason"))
+                                or None
+                            ),
+                            visit_duration_source=(
+                                safe_str(activity.visit_duration_source)
+                                or safe_str(matched_attr.get("visit_duration_source"))
+                                or None
+                            ),
+                            visit_duration_confidence=(
+                                activity.visit_duration_confidence
+                                if activity.visit_duration_confidence is not None
+                                else (
+                                    float(matched_attr.get("visit_duration_confidence"))
+                                    if matched_attr.get("visit_duration_confidence") not in (None, "", [])
+                                    else None
+                                )
+                            ),
+                            social_heat_score=(
+                                float(matched_attr.get("social_heat_score"))
+                                if matched_attr.get("social_heat_score") not in (None, "", [])
+                                else None
+                            ),
+                            social_source=(
+                                safe_str(matched_attr.get("social_source")) or None
+                            ),
+                            hot_comment=(
+                                safe_str(matched_attr.get("hot_comment")) or None
+                            ),
                         ))
                         visit_order += 1
         

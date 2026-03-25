@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
@@ -113,6 +114,49 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _openMapForRestaurant(Map<String, dynamic> restaurant) async {
+    final name = restaurant['name'] as String? ?? '目标地点';
+    String? link = restaurant['amap_link'] as String?;
+
+    final location = restaurant['location'];
+    if ((link == null || link.isEmpty) && location is Map<String, dynamic>) {
+      final lng = location['longitude'];
+      final lat = location['latitude'];
+      if (lng is num && lat is num) {
+        link = 'https://uri.amap.com/marker?position=${lng.toDouble()},${lat.toDouble()}&name=$name&src=intelligent-lifestyle-agent';
+      }
+    }
+
+    if (link == null || link.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('未找到可用定位链接')),
+      );
+      return;
+    }
+
+    final uri = Uri.tryParse(link);
+    if (uri == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('定位链接格式无效')),
+      );
+      return;
+    }
+
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('无法打开地图: $name')),
+      );
+    }
+  }
+
+  void _jumpToMenuRecognition(Map<String, dynamic> restaurant) {
+    final name = restaurant['name'] as String? ?? '推荐餐厅';
+    context.go('/dining', extra: {'restaurant_name': name});
   }
 
   // ────────── Neumorphic helpers ──────────
@@ -769,6 +813,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     final restaurants = _result!['restaurants'] as List? ?? [];
     final summary = _result!['recommendation_summary'] as String?;
     final intent = _result!['intent'] as Map<String, dynamic>?;
+    final comparisonTable = _result!['comparison_table'] as List? ?? [];
+    final attractions = _result!['attractions'] as List? ?? [];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -809,6 +855,16 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
         if (intent != null) ...[
           _buildIntentCard(intent),
+          const SizedBox(height: 16),
+        ],
+
+        if (comparisonTable.isNotEmpty) ...[
+          _buildComparisonSection(comparisonTable),
+          const SizedBox(height: 16),
+        ],
+
+        if (attractions.isNotEmpty) ...[
+          _buildAttractionsSection(attractions),
           const SizedBox(height: 16),
         ],
 
@@ -919,6 +975,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     final cost = restaurant['cost'] as String?;
     final tel = restaurant['tel'] as String?;
     final reason = restaurant['recommendation_reason'] as String?;
+    final imageUrl = restaurant['image_url'] as String?;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -947,6 +1004,21 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (imageUrl != null && imageUrl.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.network(
+                imageUrl,
+                width: double.infinity,
+                height: 140,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Expanded(
@@ -1059,6 +1131,159 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
               ],
             ),
           ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openMapForRestaurant(restaurant),
+                  icon: const Icon(Icons.near_me_rounded, size: 16),
+                  label: const Text('地图定位'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _jumpToMenuRecognition(restaurant),
+                  icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                  label: const Text('去识别菜单'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildComparisonSection(List comparisonTable) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF6FF),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '货比三家',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B3C),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...comparisonTable.map((item) {
+            final row = item as Map<String, dynamic>;
+            final rank = row['rank']?.toString() ?? '-';
+            final name = row['name']?.toString() ?? '未知餐厅';
+            final rating = row['rating']?.toString() ?? '-';
+            final cost = row['cost']?.toString() ?? '-';
+            final distance = row['distance'];
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: const Color(0xFF5B7FFF),
+                    child: Text(
+                      rank,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text('⭐$rating  ¥$cost  ${distance ?? '-'}m'),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttractionsSection(List attractions) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7EC),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '附近景点评分',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1A2B3C),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...attractions.take(3).map((item) {
+            final row = item as Map<String, dynamic>;
+            final name = row['name']?.toString() ?? '景点';
+            final rating = row['rating']?.toString() ?? '-';
+            final imageUrl = row['image_url'] as String?;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: (imageUrl != null && imageUrl.isNotEmpty)
+                        ? Image.network(
+                            imageUrl,
+                            width: 56,
+                            height: 56,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              width: 56,
+                              height: 56,
+                              color: const Color(0xFFF2F2F2),
+                              child: const Icon(Icons.landscape),
+                            ),
+                          )
+                        : Container(
+                            width: 56,
+                            height: 56,
+                            color: const Color(0xFFF2F2F2),
+                            child: const Icon(Icons.landscape),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text('⭐$rating'),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

@@ -157,7 +157,12 @@ class AppRouter {
             ),
             GoRoute(
               path: '/dining',
-              builder: (context, state) => const DiningScreen(),
+              builder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>?;
+                return DiningScreen(
+                  initialRestaurantName: extra?['restaurant_name'] as String?,
+                );
+              },
             ),
             GoRoute(
               path: '/dining/calculator',

@@ -307,6 +307,16 @@ class ApiService {
         },
       );
       return response.data;
+    } on DioException catch (e) {
+      dynamic detail;
+      if (e.response?.data is Map) {
+        detail = (e.response!.data as Map)['detail'];
+      }
+      final status = e.response?.statusCode;
+      if (status == 402) {
+        throw Exception(detail?.toString() ?? 'Token 余额不足，请先签到获取 Token');
+      }
+      throw Exception(detail?.toString() ?? '创建旅游规划失败，请稍后再试');
     } catch (e) {
       debugPrint('创建旅游规划失败: $e');
       rethrow;  // 抛出异常以便前端能正确处理错误信息

@@ -302,9 +302,61 @@ class AMapService:
         for attraction in attractions:
             if attraction["id"] not in seen_ids:
                 seen_ids.add(attraction["id"])
+                social = self._estimate_social_hotness(attraction)
+                attraction["social_heat_score"] = social["score"]
+                attraction["social_source"] = "xhs_heuristic"
+                attraction["hot_comment"] = social["comment"]
+                attraction["composite_score"] = self._compute_attraction_composite_score(attraction)
                 unique_attractions.append(attraction)
-        
+
+        unique_attractions.sort(
+            key=lambda item: (
+                -float(item.get("composite_score") or 0),
+                -float(item.get("rating_float") or 0),
+                int(item.get("distance") or 10**9),
+            )
+        )
         return unique_attractions[:limit]
+
+    @staticmethod
+    def _compute_attraction_composite_score(attraction: Dict) -> float:
+        rating_score = float(attraction.get("rating_float") or 0) * 20
+        social_score = float(attraction.get("social_heat_score") or 0)
+        distance_score = max(0.0, 20 - (int(attraction.get("distance") or 9999) / 500))
+        return rating_score * 0.62 + social_score * 0.28 + distance_score * 0.10
+
+    @staticmethod
+    def _estimate_social_hotness(attraction: Dict) -> Dict[str, object]:
+        name = str(attraction.get("name") or "")
+        typ = str(attraction.get("type") or "")
+        text = f"{name} {typ}".lower()
+        rating = float(attraction.get("rating_float") or 0)
+
+        score = 40.0
+        if rating >= 4.7:
+            score += 30
+        elif rating >= 4.4:
+            score += 20
+        elif rating >= 4.1:
+            score += 10
+
+        hot_tokens = ["网红", "打卡", "古镇", "长城", "乐园", "博物馆", "夜景", "胡同", "citywalk", "拍照"]
+        if any(token in text for token in hot_tokens):
+            score += 15
+
+        if any(token in text for token in ["小众", "展览", "文创", "艺术"]):
+            score += 8
+
+        score = max(0.0, min(100.0, score))
+
+        if score >= 82:
+            comment = "小红书热门：出片率高，建议错峰前往。"
+        elif score >= 68:
+            comment = "热门评价：体验稳定，适合首次到访。"
+        else:
+            comment = "评价偏理性：建议结合当日路线顺路打卡。"
+
+        return {"score": round(score, 1), "comment": comment}
     
     def _map_preferences_to_keywords(self, preferences: List[str]) -> List[str]:
         """将用户偏好映射到搜索关键词"""
@@ -741,7 +793,14 @@ class AMapService:
                                     "cost": cost,
                                     "cost_int": cost_int,
                                     "business_area": business_area,
-                                    "open_status": self._parse_open_status(poi.get("biz_ext", {}))
+                                    "open_status": self._parse_open_status(poi.get("biz_ext", {})),
+                                    "amap_link": self._build_amap_marker_link(
+                                        poi.get("name"),
+                                        float(poi_location[0]),
+                                        float(poi_location[1]),
+                                    ),
+                                    "photo_urls": self._extract_photo_urls(poi),
+                                    "image_url": self._extract_first_image(poi),
                                 }
                                 
                                 restaurants.append(restaurant)
@@ -760,6 +819,74 @@ class AMapService:
             ))
         
         return restaurants[:limit]
+
+    async def search_nearby_attractions(
+        self,
+        location: Tuple[float, float],
+        radius: int = 3000,
+        limit: int = 6,
+    ) -> List[Dict]:
+        """在指定坐标附近搜索景点，用于餐饮推荐页联动展示。"""
+        if not self.api_key:
+            return []
+
+        url = f"{self.base_url}/place/around"
+        params = {
+            "key": self.api_key,
+            "location": f"{location[0]},{location[1]}",
+            "keywords": "景点",
+            "types": "110000|风景名胜",
+            "radius": radius,
+            "offset": min(limit, 25),
+            "extensions": "all",
+            "sortrule": "distance",
+        }
+
+        attractions: List[Dict] = []
+        try:
+            async with self._get_session_ctx() as session:
+                async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
+                    data = await response.json()
+                    if data.get("status") != "1" or not data.get("pois"):
+                        return []
+
+                    for poi in data.get("pois", []):
+                        poi_location = str(poi.get("location", "")).split(",")
+                        if len(poi_location) != 2:
+                            continue
+
+                        biz_ext = poi.get("biz_ext", {}) if isinstance(poi.get("biz_ext", {}), dict) else {}
+                        rating_raw = biz_ext.get("rating", "")
+                        try:
+                            rating_float = float(rating_raw) if rating_raw else 0.0
+                        except Exception:
+                            rating_float = 0.0
+
+                        attractions.append({
+                            "id": poi.get("id"),
+                            "name": poi.get("name"),
+                            "address": poi.get("address", ""),
+                            "distance": int(poi.get("distance", 0)),
+                            "rating": rating_raw,
+                            "rating_float": rating_float,
+                            "location": {
+                                "longitude": float(poi_location[0]),
+                                "latitude": float(poi_location[1]),
+                            },
+                            "amap_link": self._build_amap_marker_link(
+                                poi.get("name"),
+                                float(poi_location[0]),
+                                float(poi_location[1]),
+                            ),
+                            "photo_urls": self._extract_photo_urls(poi),
+                            "image_url": self._extract_first_image(poi),
+                        })
+        except Exception as exc:
+            print(f"搜索周边景点失败: {exc}")
+            return []
+
+        attractions.sort(key=lambda x: (-x.get("rating_float", 0.0), x.get("distance", 10**9)))
+        return attractions[:limit]
     
     async def search_hotels(
         self,
@@ -1091,6 +1218,23 @@ class AMapService:
             "https://uri.amap.com/marker"
             f"?position={longitude},{latitude}&name={quote(str(name))}&src=intelligent-lifestyle-agent"
         )
+
+    @staticmethod
+    def _extract_photo_urls(poi: Dict) -> List[str]:
+        photos = poi.get("photos")
+        if not isinstance(photos, list):
+            return []
+        urls: List[str] = []
+        for item in photos:
+            if isinstance(item, dict):
+                url = item.get("url")
+                if isinstance(url, str) and url.strip():
+                    urls.append(url.strip())
+        return urls[:5]
+
+    def _extract_first_image(self, poi: Dict) -> Optional[str]:
+        urls = self._extract_photo_urls(poi)
+        return urls[0] if urls else None
     
     async def calculate_walking_route(
         self,

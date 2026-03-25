@@ -14,7 +14,9 @@ import '../../models/learning_mode.dart';
 
 /// 智能餐饮助手页面
 class DiningScreen extends StatefulWidget {
-  const DiningScreen({super.key});
+  const DiningScreen({super.key, this.initialRestaurantName});
+
+  final String? initialRestaurantName;
 
   @override
   State<DiningScreen> createState() => _DiningScreenState();
@@ -271,6 +273,25 @@ class _DiningScreenState extends State<DiningScreen> {
             children: [
               _buildTopBar(context, l10n),
               const SizedBox(height: 16),
+
+              if ((widget.initialRestaurantName ?? '').isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF4FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '已从 ${widget.initialRestaurantName} 跳转，拍摄菜单即可继续识别。',
+                    style: const TextStyle(
+                      color: Color(0xFF24507A),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               if (_todayCalories != null) _buildTodayCaloriesCard(),
               if (_todayCalories != null) const SizedBox(height: 16),

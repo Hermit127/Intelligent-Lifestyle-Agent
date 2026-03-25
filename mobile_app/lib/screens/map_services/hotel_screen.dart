@@ -179,6 +179,8 @@ class _HotelScreenState extends State<HotelScreen> {
     final cost = hotel['cost'] as String?;
     final tel = hotel['tel'] as String?;
     final businessArea = hotel['business_area'] as String?;
+    final hotelType = hotel['hotel_type'] as String?;
+    final starLabel = hotel['star_label'] as String?;
     final reason = hotel['recommendation_reason'] as String?;
 
     return Card(
@@ -212,6 +214,16 @@ class _HotelScreenState extends State<HotelScreen> {
                         Text(
                           businessArea,
                           style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      if ((starLabel ?? '').isNotEmpty || (hotelType ?? '').isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            [starLabel, hotelType]
+                                .where((e) => (e ?? '').isNotEmpty)
+                                .join(' · '),
+                            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                          ),
                         ),
                     ],
                   ),

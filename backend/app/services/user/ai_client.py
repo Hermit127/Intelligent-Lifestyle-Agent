@@ -173,9 +173,28 @@ class DeepSeekClient:
     """DeepSeek-V3 推理客户端（支持兼容 OpenAI 格式的多种提供商）"""
 
     def __init__(self, api_key: Optional[str] = None, api_base: Optional[str] = None, model: Optional[str] = None):
-        self.api_key = api_key or settings.DEEPSEEK_API_KEY
-        self.api_base = api_base or settings.DEEPSEEK_API_BASE
-        self.model = model or "deepseek-chat"
+        provider = str(getattr(settings, "PRIMARY_LLM_PROVIDER", "doubao") or "doubao").strip().lower()
+
+        if api_key:
+            self.api_key = api_key
+        elif provider == "doubao":
+            self.api_key = settings.DOUBAO_API_KEY or settings.DEEPSEEK_API_KEY
+        else:
+            self.api_key = settings.DEEPSEEK_API_KEY or settings.DOUBAO_API_KEY
+
+        if api_base:
+            self.api_base = api_base
+        elif provider == "doubao":
+            self.api_base = settings.DOUBAO_API_BASE or settings.DEEPSEEK_API_BASE
+        else:
+            self.api_base = settings.DEEPSEEK_API_BASE or settings.DOUBAO_API_BASE
+
+        if model:
+            self.model = model
+        elif provider == "doubao":
+            self.model = settings.DOUBAO_MODEL or settings.REACT_LLM_MODEL
+        else:
+            self.model = settings.REACT_LLM_MODEL or "deepseek-chat"
 
     @staticmethod
     async def from_user_config(user_id: int, db) -> "DeepSeekClient":
@@ -213,7 +232,7 @@ class DeepSeekClient:
             回复文本
         """
         if not self.api_key:
-            raise ValueError("DEEPSEEK_API_KEY 未配置")
+            raise ValueError("主力 LLM API Key 未配置")
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -277,7 +296,7 @@ class DeepSeekClient:
         带 function calling 的对话补全，返回完整 message（含 tool_calls 或 content）。
         """
         if not self.api_key:
-            raise ValueError("DEEPSEEK_API_KEY 未配置")
+            raise ValueError("主力 LLM API Key 未配置")
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",

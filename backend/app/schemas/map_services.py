@@ -46,6 +46,9 @@ class Restaurant(BaseModel):
     recommendation_score: float = 0.0  # 推荐分数
     recommendation_reason: Optional[str] = None  # 推荐理由
     matched_terms: Optional[List[str]] = None  # 与用户需求命中的词
+    amap_link: Optional[str] = None  # 地图定位直达链接
+    image_url: Optional[str] = None  # 主图
+    photo_urls: Optional[List[str]] = None  # 图片列表
 
 
 class RestaurantRecommendationRequest(BaseModel):
@@ -69,6 +72,8 @@ class RestaurantRecommendationResponse(BaseModel):
     search_radius: int  # 实际搜索半径
     recommendation_summary: Optional[str] = None  # 推荐摘要
     filter_stats: Optional[Dict] = None  # 过滤统计（过滤前后数量/剔除原因）
+    comparison_table: Optional[List[Dict]] = None  # 货比三家对比表
+    attractions: Optional[List[Dict]] = None  # 附近景点评分与信息
 
 
 # ===== 酒店推荐相关 =====
@@ -85,6 +90,9 @@ class Hotel(BaseModel):
     cost_int: int = 0
     tel: Optional[str] = None
     business_area: Optional[str] = None
+    hotel_type: Optional[str] = None
+    star_level: Optional[int] = None
+    star_label: Optional[str] = None
     recommendation_score: float = 0.0
     recommendation_reason: Optional[str] = None
 

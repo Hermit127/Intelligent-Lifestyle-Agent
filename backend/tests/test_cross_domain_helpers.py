@@ -224,6 +224,7 @@ class TestBuildBalanceNotes:
             weather_context=None,
             recommended_area={"area": "国贸"},
             meal_insertions=[],
+            hotel_insertions=[],
         )
         assert any("国贸" in n for n in notes)
 
@@ -235,6 +236,7 @@ class TestBuildBalanceNotes:
             weather_context=None,
             recommended_area={"area": "核心区"},
             meal_insertions=[{"meal_type": "lunch"}, {"meal_type": "dinner"}],
+            hotel_insertions=[],
         )
         assert any("插入" in n for n in notes)
 
@@ -246,6 +248,7 @@ class TestBuildBalanceNotes:
             weather_context=None,
             recommended_area={"area": "x"},
             meal_insertions=[],
+            hotel_insertions=[],
         )
         assert any("轻食" in n for n in notes)
 
@@ -257,6 +260,7 @@ class TestBuildBalanceNotes:
             weather_context=None,
             recommended_area={"area": "x"},
             meal_insertions=[],
+            hotel_insertions=[],
         )
         assert any("蛋白" in n for n in notes)
 
@@ -269,6 +273,7 @@ class TestBuildBalanceNotes:
             weather_context=wc,
             recommended_area={"area": "x"},
             meal_insertions=[],
+            hotel_insertions=[],
         )
         assert any("雨天" in n for n in notes)
 
@@ -281,8 +286,21 @@ class TestBuildBalanceNotes:
             weather_context=None,
             recommended_area={"area": "x"},
             meal_insertions=[],
+            hotel_insertions=[],
         )
         assert any("预算" in n for n in notes)
+
+    def test_hotel_cycle_notes(self):
+        cs = ConstraintSet()
+        notes = CrossDomainLinkageService._build_balance_notes(
+            constraint_set=cs,
+            user_context=None,
+            weather_context=None,
+            recommended_area={"area": "x"},
+            meal_insertions=[],
+            hotel_insertions=[{"date": "2025-05-01", "title": "酒店办理入住"}],
+        )
+        assert any("酒店节点" in n for n in notes)
 
 
 class TestFindDayAnchor:
@@ -294,3 +312,74 @@ class TestFindDayAnchor:
             activities=[ActivityItem(time="09:00", title="A", location="B", duration="1h")],
         )
         assert CrossDomainLinkageService._find_day_anchor(day) is None
+
+
+class TestRestaurantGuards:
+    def test_beverage_only_restaurant_filtered(self):
+        assert CrossDomainLinkageService._is_beverage_only_restaurant(
+            {"name": "喜茶(国贸店)", "type": "餐饮服务;饮品店"}
+        ) is True
+
+    def test_meal_restaurant_not_filtered(self):
+        assert CrossDomainLinkageService._is_beverage_only_restaurant(
+            {"name": "港式茶餐厅", "type": "餐饮服务;中餐厅"}
+        ) is False
+
+    def test_normalize_restaurant_name(self):
+        assert CrossDomainLinkageService._normalize_restaurant_name("  东来顺饭庄 ") == "东来顺饭庄"
+
+
+class TestHotelDayInsertions:
+    def test_build_hotel_day_insertions(self):
+        itinerary = [
+            DayItinerary(
+                date="2025-05-01",
+                day_title="d1",
+                activities=[ActivityItem(time="10:00", title="景点A", location="A", duration="1h")],
+            ),
+            DayItinerary(
+                date="2025-05-02",
+                day_title="d2",
+                activities=[ActivityItem(time="10:00", title="景点B", location="B", duration="1h")],
+            ),
+        ]
+        insertions = CrossDomainLinkageService._build_hotel_day_insertions(
+            itinerary=itinerary,
+            recommended_area={"anchor_hotel": "测试酒店", "area": "核心区"},
+        )
+        assert len(insertions) == 4
+        assert any("测试酒店" in item["title"] for item in insertions)
+
+    def test_apply_hotel_insertions(self):
+        day = DayItinerary(
+            date="2025-05-01",
+            day_title="d1",
+            activities=[ActivityItem(time="10:00", title="景点A", location="A", duration="1h")],
+        )
+        CrossDomainLinkageService._apply_hotel_insertions_to_itinerary(
+            [day],
+            [
+                {
+                    "date": "2025-05-01",
+                    "time": "09:00",
+                    "title": "酒店办理入住",
+                    "location": "测试酒店",
+                }
+            ],
+        )
+        assert any("酒店" in a.title for a in day.activities)
+
+
+class TestDynamicTimeHelpers:
+    def test_infer_day_meal_times(self):
+        day = DayItinerary(
+            date="2025-05-01",
+            day_title="d1",
+            activities=[
+                ActivityItem(time="10:30", title="景点A", location="A", duration="1h"),
+                ActivityItem(time="17:20", title="景点B", location="B", duration="1h"),
+            ],
+        )
+        slots = CrossDomainLinkageService._infer_day_meal_times(day)
+        assert slots["breakfast"] >= "07:30"
+        assert slots["dinner"] <= "20:30"

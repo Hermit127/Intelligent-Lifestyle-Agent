@@ -8,6 +8,12 @@ from pydantic import BaseModel, Field
 
 # 支持的提供商及其默认配置
 AI_PROVIDERS = {
+    "doubao": {
+        "name": "豆包 (火山方舟)",
+        "default_model": "doubao-seed-2-0-lite-260215",
+        "default_api_base": "https://ark.cn-beijing.volces.com/api/v3",
+        "models": ["doubao-seed-2-0-lite-260215", "doubao-seed-2-0-pro-260215"],
+    },
     "deepseek": {
         "name": "DeepSeek",
         "default_model": "deepseek-chat",
@@ -52,7 +58,7 @@ class AIProviderInfo(BaseModel):
 
 class AIConfigCreate(BaseModel):
     """创建 AI 配置"""
-    provider: str = Field(..., description="提供商标识: deepseek/qwen/zhipu/moonshot/baichuan")
+    provider: str = Field(..., description="提供商标识: doubao/deepseek/qwen/zhipu/moonshot/baichuan")
     model_name: Optional[str] = Field(None, description="模型名称（为空则使用提供商默认模型）")
     api_key: str = Field(..., min_length=1, description="API Key")
     api_base: Optional[str] = Field(None, description="自定义 API 地址（为空则使用提供商默认地址）")
