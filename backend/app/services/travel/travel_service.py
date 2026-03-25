@@ -670,6 +670,17 @@ class TravelService:
         )
         weather_summary = travel_generation.final_text
 
+        try:
+            itinerary_as_dicts = [day.model_dump() if hasattr(day, 'model_dump') else day for day in itinerary]
+            
+            sorted_itinerary_dicts = self._sort_itinerary_activities(itinerary_as_dicts)
+            
+            itinerary = [DayItinerary(**d) for d in sorted_itinerary_dicts]
+            
+            logging.info("✅ 已成功对行程活动进行时间排序")
+        except Exception as e:
+            logging.error(f"❌ 行程排序失败: {str(e)}")
+
         reasoning = self._build_reasoning_payload(
             mode=normalized_mode,
             learning_mode=learning_mode,
@@ -2443,3 +2454,19 @@ class TravelService:
             return "rest"
         else:
             return "activity"
+        
+
+    def _sort_itinerary_activities(self, itinerary: list) -> list:
+        """
+        强制对行程中的活动按时间进行升序排序
+        """
+        if not itinerary or not isinstance(itinerary, list):
+            return itinerary
+            
+        for day in itinerary:
+            if isinstance(day, dict) and "activities" in day and isinstance(day["activities"], list):
+                day["activities"].sort(key=lambda x: str(x.get("time") or "99:99"))
+            elif hasattr(day, "activities") and isinstance(day.activities, list):
+                day.activities.sort(key=lambda x: str(getattr(x, "time", "99:99") or "99:99"))
+                
+        return itinerary
