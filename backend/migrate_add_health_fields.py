@@ -25,7 +25,11 @@ async def migrate():
             ("gender", "VARCHAR(10)"),
             ("birth_date", "DATE"),
             ("activity_level", "VARCHAR(20)"),
-            ("target_calories", "INTEGER")
+            ("target_calories", "INTEGER"),
+            ("health_goals", "TEXT"),
+            ("medical_restrictions", "TEXT"),
+            ("forbidden_foods", "TEXT"),
+            ("preferred_mode", "VARCHAR(20) DEFAULT 'standard'"),
         ]
         
         for column_name, column_type in columns_to_add:
