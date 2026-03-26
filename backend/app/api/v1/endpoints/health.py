@@ -160,15 +160,27 @@ async def update_health_profile(
 async def calculate_calories(
     request: CalorieCalculatorRequest,
 ):
-    """卡路里计算器"""
+    """健康计算器（含营养、睡眠、运动建议）"""
     result = CalorieCalculator.get_full_profile(
         weight_kg=request.weight_kg,
         height_cm=request.height_cm,
         gender=request.gender,
         age=request.age,
         activity_level=request.activity_level,
+        goal=request.goal,
+        health_goals=request.health_goals,
+        medical_conditions=request.medical_conditions,
+        dietary_preferences=request.dietary_preferences,
+        sleep_hours=request.sleep_hours,
+        exercise_days_per_week=request.exercise_days_per_week,
+        stress_level=request.stress_level,
     )
-    
+
+    result = await CalorieCalculator.enrich_with_ai_guidance(
+        result,
+        request.model_dump(mode="json"),
+    )
+
     return CalorieCalculatorResponse(**result)
 
 

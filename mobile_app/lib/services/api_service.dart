@@ -468,6 +468,9 @@ class ApiService {
     String? birthDate,
     String? activityLevel,
     int? targetCalories,
+    List<String>? healthGoals,
+    List<String>? medicalRestrictions,
+    List<String>? forbiddenFoods,
   }) async {
     try {
       final response = await _dio.put(
@@ -479,6 +482,9 @@ class ApiService {
           if (birthDate != null) 'birth_date': birthDate,
           if (activityLevel != null) 'activity_level': activityLevel,
           if (targetCalories != null) 'target_calories': targetCalories,
+          if (healthGoals != null) 'health_goals': healthGoals,
+          if (medicalRestrictions != null) 'medical_restrictions': medicalRestrictions,
+          if (forbiddenFoods != null) 'forbidden_foods': forbiddenFoods,
         },
       );
       return response.data;
@@ -494,6 +500,13 @@ class ApiService {
     required String gender,
     required int age,
     required String activityLevel,
+    String? goal,
+    List<String>? healthGoals,
+    List<String>? medicalConditions,
+    List<String>? dietaryPreferences,
+    double? sleepHours,
+    int? exerciseDaysPerWeek,
+    String? stressLevel,
   }) async {
     try {
       final response = await _dio.post(
@@ -504,6 +517,13 @@ class ApiService {
           'gender': gender,
           'age': age,
           'activity_level': activityLevel,
+          if (goal != null) 'goal': goal,
+          if (healthGoals != null) 'health_goals': healthGoals,
+          if (medicalConditions != null) 'medical_conditions': medicalConditions,
+          if (dietaryPreferences != null) 'dietary_preferences': dietaryPreferences,
+          if (sleepHours != null) 'sleep_hours': sleepHours,
+          if (exerciseDaysPerWeek != null) 'exercise_days_per_week': exerciseDaysPerWeek,
+          if (stressLevel != null) 'stress_level': stressLevel,
         },
       );
       return response.data;
@@ -542,6 +562,33 @@ class ApiService {
       return response.data;
     } catch (e) {
       debugPrint('追踪卡路里失败: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> confirmMealRecord({
+    required String mealType,
+    required List<Map<String, dynamic>> dishes,
+    String nutritionPrecision = 'estimated',
+    String nutritionSource = 'manual',
+    int? actualCost,
+    String? notes,
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.mealsConfirm,
+        data: {
+          'meal_type': mealType,
+          'dishes': dishes,
+          'nutrition_precision': nutritionPrecision,
+          'nutrition_source': nutritionSource,
+          if (actualCost != null) 'actual_cost': actualCost,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('记录餐食失败: $e');
       return null;
     }
   }

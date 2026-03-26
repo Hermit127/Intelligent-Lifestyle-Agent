@@ -39,6 +39,7 @@ class ApiConstants {
   static const String calorieCalculator = '/health/calculator';
   static const String caloriesToday = '/health/calories/today';
   static const String caloriesTrack = '/health/calories/track';
+  static const String mealsConfirm = '/health/meals/confirm';
   
   // 地图服务相关
   static const String restaurantRecommend = '/map-services/restaurants/recommend';

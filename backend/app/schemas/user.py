@@ -318,6 +318,13 @@ class CalorieCalculatorRequest(BaseModel):
     gender: str = Field(..., description="性别：male/female")
     age: int = Field(..., ge=1, le=150, description="年龄")
     activity_level: str = Field(..., description="活动水平：sedentary/light/moderate/active/very_active")
+    goal: Optional[str] = Field(None, description="目标：weight_loss/maintenance/weight_gain")
+    health_goals: Optional[List[str]] = Field(None, description="健康目标，如减脂/增肌/控糖")
+    medical_conditions: Optional[List[str]] = Field(None, description="基础疾病或健康限制")
+    dietary_preferences: Optional[List[str]] = Field(None, description="饮食偏好，如低盐/高蛋白")
+    sleep_hours: Optional[float] = Field(None, ge=0, le=24, description="当前平均睡眠时长")
+    exercise_days_per_week: Optional[int] = Field(None, ge=0, le=14, description="每周运动天数")
+    stress_level: Optional[str] = Field(None, description="压力水平：low/medium/high")
 
 
 class CalorieCalculatorResponse(BaseModel):
@@ -328,6 +335,13 @@ class CalorieCalculatorResponse(BaseModel):
     bmi_category: str  # 体重分类
     recommended_calories: Dict[str, int]  # 推荐卡路里（减重/维持/增重）
     activity_description: str  # 活动水平描述
+    body_fat_estimate: Optional[float] = None
+    ideal_weight_range: Optional[Dict[str, float]] = None
+    nutrition_targets: Optional[Dict[str, float]] = None
+    lifestyle_targets: Optional[Dict[str, Any]] = None
+    recommended_macros: Optional[Dict[str, Dict[str, float]]] = None
+    ai_summary: Optional[str] = None
+    ai_suggestions: List[str] = Field(default_factory=list)
 
 
 # ===== 每日卡路里追踪 =====
