@@ -5,6 +5,7 @@
 import asyncio
 import time
 import aiohttp
+import math
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional, List, Dict, Tuple
@@ -1041,7 +1042,7 @@ class AMapService:
         
         Args:
             location: 用户位置 (longitude, latitude)
-            service_type: 服务类型 (hospital/pharmacy/convenience_store/gas_station)
+            service_type: 服务类型 (hospital/pharmacy/convenience_store/gas_station/police_station)
             radius: 搜索半径（米）
             only_open: 只返回营业中的
             limit: 返回结果数量
@@ -1052,84 +1053,189 @@ class AMapService:
         if not self.api_key:
             return []
         
-        # 映射服务类型到高德POI类型
+        # 映射服务类型到关键词与高德POI类型
         type_mapping = {
-            "hospital": ("医院", "090100"),
-            "pharmacy": ("药店", "090600"),
-            "convenience_store": ("便利店", "060100"),
-            "gas_station": ("加油站", "010300")
+            "hospital": {
+                "keywords": ["医院", "急诊", "医疗"],
+                "types": "090100",
+            },
+            "pharmacy": {
+                "keywords": ["药店", "药房"],
+                "types": "090600",
+            },
+            "convenience_store": {
+                "keywords": ["便利店", "超市", "商店"],
+                "types": "060100|060200",
+            },
+            "gas_station": {
+                "keywords": ["加油站", "加油"],
+                "types": "010300",
+            },
+            "police_station": {
+                "keywords": ["派出所", "公安", "警务"],
+                "types": "130501|130503",
+            },
         }
         
         if service_type not in type_mapping:
             return []
-        
-        keywords, poi_type = type_mapping[service_type]
+
+        profile = type_mapping[service_type]
+        keywords = profile["keywords"]
+        poi_type = profile["types"]
         
         url = f"{self.base_url}/place/around"
-        params = {
-            "key": self.api_key,
-            "location": f"{location[0]},{location[1]}",
-            "keywords": keywords,
-            "types": poi_type,
-            "radius": radius,
-            "offset": min(limit * 2, 25),  # 多取一些以便过滤
-            "extensions": "all",
-            "sortrule": "distance"
-        }
-        
-        services = []
-        
-        try:
+
+        async def _fetch_around(query_keyword: Optional[str], query_type: Optional[str], fetch_limit: int) -> List[Dict]:
+            params = {
+                "key": self.api_key,
+                "location": f"{location[0]},{location[1]}",
+                "radius": radius,
+                "offset": min(fetch_limit, 25),
+                "extensions": "all",
+                "sortrule": "distance",
+            }
+            if query_keyword:
+                params["keywords"] = query_keyword
+            if query_type:
+                params["types"] = query_type
+
             async with self._get_session_ctx() as session:
                 async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=1000)) as response:
                     data = await response.json()
-                    
-                    print(f"紧急服务搜索响应: status={data.get('status')}, count={data.get('count')}, info={data.get('info')}")
-                    
-                    if data.get("status") == "1" and data.get("pois"):
-                        for poi in data["pois"]:
-                            poi_location = poi.get("location", "").split(",")
-                            
-                            if len(poi_location) == 2:
-                                open_status = self._parse_open_status(
-                                    poi.get("biz_ext", {}),
-                                    current_time=current_time,
-                                )
-                                
-                                # 如果只要营业中的，过滤掉未营业的
-                                if only_open and not open_status.get("is_open", False):
-                                    continue
-                                
-                                # 确保tel是字符串
-                                tel = poi.get("tel", "")
-                                if isinstance(tel, list):
-                                    tel = ""
-                                
-                                service = {
-                                    "id": poi.get("id"),
-                                    "name": poi.get("name"),
-                                    "type": poi.get("type"),
-                                    "address": poi.get("address", ""),
-                                    "location": {
-                                        "longitude": float(poi_location[0]),
-                                        "latitude": float(poi_location[1])
-                                    },
-                                    "distance": int(poi.get("distance", 0)),
-                                    "tel": tel,
-                                    "open_status": open_status,
-                                    "service_type": service_type
-                                }
-                                
-                                services.append(service)
-                                
-                                if len(services) >= limit:
-                                    break
+                    print(
+                        f"紧急服务搜索响应: type={service_type}, kw={query_keyword}, types={query_type}, "
+                        f"status={data.get('status')}, count={data.get('count')}, info={data.get('info')}"
+                    )
+                    if data.get("status") != "1":
+                        return []
+                    return data.get("pois") or []
+
+        def _estimate_distance_meters(from_loc: Tuple[float, float], to_loc: Tuple[float, float]) -> int:
+            lon1, lat1 = from_loc
+            lon2, lat2 = to_loc
+            r = 6371000.0
+            d_lat = math.radians(lat2 - lat1)
+            d_lon = math.radians(lon2 - lon1)
+            a = (
+                math.sin(d_lat / 2) ** 2
+                + math.cos(math.radians(lat1))
+                * math.cos(math.radians(lat2))
+                * math.sin(d_lon / 2) ** 2
+            )
+            c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+            return int(r * c)
+
+        def _to_service(poi: Dict) -> Optional[Dict]:
+            poi_location = str(poi.get("location", "")).split(",")
+            if len(poi_location) != 2:
+                return None
+            try:
+                lon = float(poi_location[0])
+                lat = float(poi_location[1])
+            except Exception:
+                return None
+
+            open_status = self._parse_open_status(
+                poi.get("biz_ext", {}),
+                current_time=current_time,
+            )
+            if only_open and not open_status.get("is_open", False):
+                return None
+
+            tel = poi.get("tel", "")
+            if isinstance(tel, list):
+                tel = ""
+
+            raw_distance = poi.get("distance", 0)
+            try:
+                distance = int(raw_distance)
+            except Exception:
+                distance = 0
+            if distance <= 0:
+                distance = _estimate_distance_meters(location, (lon, lat))
+
+            return {
+                "id": str(poi.get("id") or f"{service_type}:{lon:.6f},{lat:.6f}"),
+                "name": poi.get("name") or self._default_service_name(service_type),
+                "type": poi.get("type"),
+                "address": poi.get("address", ""),
+                "location": {
+                    "longitude": lon,
+                    "latitude": lat,
+                },
+                "distance": distance,
+                "tel": tel,
+                "open_status": open_status,
+                "service_type": service_type,
+            }
+
+        services_map: Dict[str, Dict] = {}
+        
+        try:
+            # 1) 精准查询：关键词 + 类型
+            # 2) 关键词扩展：仅关键词（不带类型）
+            # 3) 类型扩展：仅类型（不带关键词）
+            query_rounds: List[Tuple[Optional[str], Optional[str]]] = []
+            query_rounds.append((keywords[0], poi_type))
+            query_rounds.extend((kw, None) for kw in keywords)
+            query_rounds.append((None, poi_type))
+
+            for query_keyword, query_type in query_rounds:
+                pois = await _fetch_around(
+                    query_keyword=query_keyword,
+                    query_type=query_type,
+                    fetch_limit=limit * 3,
+                )
+                for poi in pois:
+                    item = _to_service(poi)
+                    if not item:
+                        continue
+                    sid = item["id"]
+                    if sid not in services_map or item["distance"] < services_map[sid]["distance"]:
+                        services_map[sid] = item
+                if len(services_map) >= limit:
+                    break
+
+            # 4) 仍无结果：使用文本检索兜底（按城市关键词查）
+            if not services_map:
+                city_info = await self.reverse_geocode(location)
+                city_name = (city_info or {}).get("city_name")
+                if city_name:
+                    for kw in keywords:
+                        pois = await self.search_pois(
+                            city=city_name,
+                            keywords=kw,
+                            poi_type=poi_type,
+                            limit=limit,
+                        )
+                        for poi in pois:
+                            item = _to_service(poi)
+                            if not item:
+                                continue
+                            sid = item["id"]
+                            if sid not in services_map or item["distance"] < services_map[sid]["distance"]:
+                                services_map[sid] = item
+                        if len(services_map) >= limit:
+                            break
         except Exception as e:
             print(f"搜索紧急服务失败: {e}")
             import traceback
             traceback.print_exc()
-        
+
+        services = list(services_map.values())
+        services.sort(key=lambda x: x.get("distance", 999999))
         return services[:limit]
+
+    def _default_service_name(self, service_type: str) -> str:
+        names = {
+            "hospital": "附近医院",
+            "pharmacy": "附近药店",
+            "convenience_store": "附近便利店",
+            "gas_station": "附近加油站",
+            "police_station": "附近警察局",
+        }
+        return names.get(service_type, "附近服务点")
     
     def _parse_open_status(self, biz_ext: Dict, current_time: Optional[str] = None) -> Dict:
         """

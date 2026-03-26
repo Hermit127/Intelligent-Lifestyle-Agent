@@ -14,6 +14,9 @@ from app.schemas.map_services import (
     EmergencyService,
     EmergencyServiceRequest,
     EmergencyServiceResponse,
+    EmergencyRoutePlan,
+    EmergencyRouteLeg,
+    EmergencyRouteStop,
     Location
 )
 
@@ -21,7 +24,13 @@ from app.schemas.map_services import (
 class EmergencyServiceRecommendationService:
     """紧急服务推荐服务类"""
 
-    VALID_SERVICE_TYPES = {"hospital", "pharmacy", "convenience_store", "gas_station"}
+    VALID_SERVICE_TYPES = {
+        "hospital",
+        "pharmacy",
+        "convenience_store",
+        "gas_station",
+        "police_station",
+    }
     
     def __init__(self):
         self.amap_service = AMapService()
@@ -49,6 +58,7 @@ class EmergencyServiceRecommendationService:
             user_input=request.user_input,
             current_time=request.current_time
         )
+        explicit_types = self._extract_explicit_service_types(request.user_input)
 
         forced_types = [t for t in (request.force_service_types or []) if t in self.VALID_SERVICE_TYPES]
         excluded_types = {t for t in (request.exclude_service_types or []) if t in self.VALID_SERVICE_TYPES}
@@ -56,6 +66,12 @@ class EmergencyServiceRecommendationService:
 
         if forced_types:
             target_service_types = [t for t in forced_types if t not in excluded_types and t not in scenario_forbidden]
+        elif explicit_types:
+            # 用户明确提到的需求优先于 AI 场景识别。
+            target_service_types = [
+                t for t in explicit_types
+                if t not in excluded_types and t not in scenario_forbidden
+            ]
         else:
             target_service_types = [
                 t for t in scenario.service_types
@@ -66,30 +82,59 @@ class EmergencyServiceRecommendationService:
             target_service_types = [scenario.primary_service_type] if scenario.primary_service_type in self.VALID_SERVICE_TYPES else ["convenience_store"]
 
         is_night = self._is_night_time(request.current_time)
-        require_open = bool(request.strict_filtering and (is_night or scenario.time_sensitive))
-        
-        # 2. 并行搜索各类服务点
-        results = await asyncio.gather(*[
-            self.amap_service.search_emergency_services(
-                location=(request.user_location.longitude, request.user_location.latitude),
-                service_type=service_type,
-                radius=request.radius,
-                only_open=require_open,
-                limit=10,
-                current_time=request.current_time,
-            )
-            for service_type in target_service_types
-        ])
-        all_services = []
-        for services in results:
-            all_services.extend(services)
-
-        filtered_services, filter_stats = self._filter_and_deduplicate_services(
-            services=all_services,
-            allowed_types=set(target_service_types),
-            require_open=require_open,
-            strict_filtering=request.strict_filtering,
+        # 仅夜间强制营业过滤，避免白天因商户营业信息缺失导致结果被清空。
+        require_open = bool(request.strict_filtering and is_night)
+        radius_plan = self._build_radius_plan(
+            base_radius=request.radius,
+            has_explicit_demand=bool(explicit_types or forced_types),
         )
+
+        filtered_services: List[Dict] = []
+        filter_stats: Dict[str, Any] = {}
+        effective_radius = request.radius
+        all_services: List[Dict] = []
+
+        # 2. 分层扩圈搜索，优先满足明确需求。
+        for current_radius in radius_plan:
+            results = await asyncio.gather(*[
+                self.amap_service.search_emergency_services(
+                    location=(request.user_location.longitude, request.user_location.latitude),
+                    service_type=service_type,
+                    radius=current_radius,
+                    only_open=False,
+                    limit=12,
+                    current_time=request.current_time,
+                )
+                for service_type in target_service_types
+            ])
+
+            all_services = []
+            for services in results:
+                all_services.extend(services)
+
+            filtered_services, filter_stats = self._filter_and_deduplicate_services(
+                services=all_services,
+                allowed_types=set(target_service_types),
+                require_open=require_open,
+                strict_filtering=request.strict_filtering,
+            )
+
+            # 若夜间营业过滤后无结果，自动降级为不过滤营业状态，避免空结果。
+            if not filtered_services and require_open:
+                filtered_services, relaxed_stats = self._filter_and_deduplicate_services(
+                    services=all_services,
+                    allowed_types=set(target_service_types),
+                    require_open=False,
+                    strict_filtering=request.strict_filtering,
+                )
+                filter_stats = {
+                    **(relaxed_stats or {}),
+                    "open_filter_relaxed": True,
+                }
+
+            if filtered_services:
+                effective_radius = current_radius
+                break
         
         # 3. 排序和打分
         ranked_services = self._rank_emergency_services(
@@ -97,25 +142,42 @@ class EmergencyServiceRecommendationService:
             scenario=scenario,
             is_night=is_night,
         )
+        diversified_services = self._diversify_services(
+            ranked_services=ranked_services,
+            target_service_types=target_service_types,
+            limit=10,
+        )
         
         # 4. 生成推荐理由
-        for service in ranked_services:
+        for service in diversified_services:
             service.recommendation_reason = self._generate_recommendation_reason(
                 service=service,
                 scenario=scenario
             )
         
         # 5. 生成紧急提示
-        emergency_tips = self._generate_emergency_tips(scenario, ranked_services)
+        emergency_tips = self._generate_emergency_tips(scenario, diversified_services)
+        route_plan = await self._build_multi_service_route(
+            user_location=request.user_location,
+            services=diversified_services,
+            target_service_types=target_service_types,
+        )
         
         return EmergencyServiceResponse(
             success=True,
             scenario=scenario,
-            services=ranked_services[:10],  # 最多返回10个
+            services=diversified_services,
             emergency_tips=emergency_tips,
-            total_count=len(ranked_services),
-            search_radius=request.radius,
-            filter_stats=filter_stats,
+            total_count=len(diversified_services),
+            search_radius=effective_radius,
+            filter_stats={
+                **(filter_stats or {}),
+                "radius_plan": radius_plan,
+                "effective_radius": effective_radius,
+                "explicit_types": explicit_types,
+                "final_target_types": target_service_types,
+            },
+            route_plan=route_plan,
         )
     
     async def _identify_emergency_scenario(
@@ -145,11 +207,12 @@ class EmergencyServiceRecommendationService:
 请识别以下信息（以JSON格式返回）：
 1. scenario_type: 场景类型（如"生病"、"手机没电"、"车辆缺油"等）
 2. severity: 严重程度（"high"高/"medium"中/"low"低）
-3. service_types: 需要的服务类型数组，可选值：["hospital", "pharmacy", "convenience_store", "gas_station"]
+3. service_types: 需要的服务类型数组，可选值：["hospital", "pharmacy", "convenience_store", "gas_station", "police_station"]
    - hospital: 医院（严重生病、受伤）
    - pharmacy: 药店（轻微不适、需要买药）
    - convenience_store: 便利店（手机没电、需要日用品、饿了但不是正餐时间）
    - gas_station: 加油站（车辆缺油）
+    - police_station: 警察局（交通事故、纠纷、财物或人身安全风险）
 4. keywords: 关键词数组（从用户输入中提取的关键词）
 5. time_sensitive: 是否时间敏感（true/false）
 6. description: 场景描述（一句话概括用户的情况）
@@ -159,6 +222,7 @@ class EmergencyServiceRecommendationService:
 
 注意：
 - 根据severity合理选择服务类型，high应该推荐医院，medium/low可以推荐药店
+- 如果描述中出现事故、冲突、治安风险，可同时推荐 police_station
 - 如果是夜间，优先考虑24小时营业的场所
 - service_types至少要有一个
 - service_types 只能使用白名单值，不能输出其他类型
@@ -232,12 +296,18 @@ class EmergencyServiceRecommendationService:
                     score += 50
                 elif service_type == "pharmacy":
                     score += 20
+                elif service_type == "police_station":
+                    score += 35
             elif scenario.severity == "medium":
                 # 中等严重度：药店和便利店都可以
                 if service_type == "pharmacy":
                     score += 30
                 elif service_type == "convenience_store":
                     score += 25
+                elif service_type == "police_station":
+                    score += 25
+            elif service_type == "police_station":
+                score += 15
             
             # 时间敏感度加分
             if scenario.time_sensitive and is_open:
@@ -302,7 +372,8 @@ class EmergencyServiceRecommendationService:
             "hospital": "可提供医疗救治",
             "pharmacy": "可购买药品",
             "convenience_store": "24小时便利店",
-            "gas_station": "提供加油服务"
+            "gas_station": "提供加油服务",
+            "police_station": "可获得报警与治安协助",
         }
         if service.service_type in type_descriptions:
             reasons.append(type_descriptions[service.service_type])
@@ -364,6 +435,9 @@ class EmergencyServiceRecommendationService:
         
         if "gas_station" in scenario.service_types:
             tips.append("💡 建议提前查看加油站的油品类型和价格")
+
+        if "police_station" in scenario.service_types:
+            tips.append("💡 如涉及人身或财产安全，请优先报警并保留现场证据")
         
         return tips
     
@@ -373,7 +447,8 @@ class EmergencyServiceRecommendationService:
             "hospital": "医院",
             "pharmacy": "药店",
             "convenience_store": "便利店",
-            "gas_station": "加油站"
+            "gas_station": "加油站",
+            "police_station": "警察局"
         }
         return names.get(service_type, "服务点")
     
@@ -500,6 +575,18 @@ class EmergencyServiceRecommendationService:
                 forbidden_service_types=["hospital", "pharmacy"],
                 confidence=0.72,
             )
+        if any(k in text for k in ["事故", "撞", "追尾", "剐蹭", "报警", "危险", "抢劫", "纠纷"]):
+            return EmergencyScenario(
+                scenario_type="事故与安全",
+                severity="high",
+                service_types=["hospital", "gas_station", "police_station"],
+                keywords=["事故", "报警", "救助"],
+                time_sensitive=True,
+                description=user_input,
+                primary_service_type="hospital",
+                forbidden_service_types=[],
+                confidence=0.78,
+            )
         return EmergencyScenario(
             scenario_type="其他需求",
             severity="medium",
@@ -510,6 +597,108 @@ class EmergencyServiceRecommendationService:
             primary_service_type="convenience_store",
             forbidden_service_types=[],
             confidence=0.55,
+        )
+
+    def _diversify_services(
+        self,
+        ranked_services: List[EmergencyService],
+        target_service_types: List[str],
+        limit: int = 10,
+    ) -> List[EmergencyService]:
+        """优先保证多类型覆盖，再按评分补齐。"""
+        selected: List[EmergencyService] = []
+        selected_ids = set()
+
+        for service_type in target_service_types:
+            candidate = next(
+                (s for s in ranked_services if s.service_type == service_type and s.id not in selected_ids),
+                None,
+            )
+            if candidate:
+                selected.append(candidate)
+                selected_ids.add(candidate.id)
+
+        for item in ranked_services:
+            if len(selected) >= limit:
+                break
+            if item.id in selected_ids:
+                continue
+            selected.append(item)
+            selected_ids.add(item.id)
+
+        return selected[:limit]
+
+    async def _build_multi_service_route(
+        self,
+        user_location: Location,
+        services: List[EmergencyService],
+        target_service_types: List[str],
+    ) -> Optional[EmergencyRoutePlan]:
+        """按服务类型串联多站点，生成完整应急路线。"""
+        ordered_types = [t for t in target_service_types if t in self.VALID_SERVICE_TYPES]
+        if not ordered_types or not services:
+            return None
+
+        chosen_stops: List[EmergencyService] = []
+        chosen_ids = set()
+        for service_type in ordered_types:
+            candidate = next(
+                (s for s in services if s.service_type == service_type and s.id not in chosen_ids),
+                None,
+            )
+            if candidate:
+                chosen_stops.append(candidate)
+                chosen_ids.add(candidate.id)
+
+        if not chosen_stops:
+            return None
+
+        legs: List[EmergencyRouteLeg] = []
+        total_distance = 0
+        total_duration = 0
+
+        prev_name = "当前位置"
+        prev_coord = (user_location.longitude, user_location.latitude)
+        for stop in chosen_stops:
+            current_coord = (stop.location.longitude, stop.location.latitude)
+            route = await self.amap_service.calculate_route(
+                origin=prev_coord,
+                destination=current_coord,
+            )
+
+            leg_distance = int(route.get("distance", 0)) if route else int(stop.distance)
+            leg_duration = int(route.get("duration", 0)) if route else 0
+            total_distance += leg_distance
+            total_duration += leg_duration
+
+            legs.append(
+                EmergencyRouteLeg(
+                    origin_name=prev_name,
+                    destination_name=stop.name,
+                    distance=leg_distance,
+                    duration=leg_duration,
+                    strategy="driving",
+                )
+            )
+
+            prev_name = stop.name
+            prev_coord = current_coord
+
+        return EmergencyRoutePlan(
+            ordered_service_types=[s.service_type for s in chosen_stops],
+            stops=[
+                EmergencyRouteStop(
+                    service_id=s.id,
+                    service_name=s.name,
+                    service_type=s.service_type,
+                    address=s.address,
+                    location=s.location,
+                )
+                for s in chosen_stops
+            ],
+            legs=legs,
+            total_distance=total_distance,
+            total_duration=total_duration,
         )
 
     def _filter_and_deduplicate_services(
@@ -563,3 +752,38 @@ class EmergencyServiceRecommendationService:
             "allowed_types": sorted(list(allowed_types)),
             "require_open": require_open,
         }
+
+    def _extract_explicit_service_types(self, user_input: str) -> List[str]:
+        text = (user_input or "").lower()
+        if not text.strip():
+            return []
+
+        keyword_map = {
+            "hospital": ["医院", "急诊", "看病", "发烧", "头疼", "受伤", "120", "hospital", "er"],
+            "pharmacy": ["药店", "药房", "买药", "退烧药", "pharmacy"],
+            "gas_station": ["加油", "加油站", "没油", "油量", "燃油", "gas", "fuel"],
+            "police_station": ["报警", "警察", "派出所", "公安", "事故", "纠纷", "抢劫", "police"],
+            "convenience_store": ["便利店", "商店", "超市", "买水", "充电宝", "convenience"],
+        }
+
+        matched: List[str] = []
+        for service_type, keywords in keyword_map.items():
+            if any(k in text for k in keywords):
+                matched.append(service_type)
+
+        priority = ["hospital", "pharmacy", "gas_station", "police_station", "convenience_store"]
+        return [t for t in priority if t in matched]
+
+    def _build_radius_plan(self, base_radius: int, has_explicit_demand: bool) -> List[int]:
+        start = max(1000, int(base_radius or 5000))
+        if has_explicit_demand:
+            candidates = [start, max(start, 8000), max(start * 2, 12000), 20000]
+        else:
+            candidates = [start, max(start, 8000), 12000]
+
+        plan: List[int] = []
+        for r in candidates:
+            value = min(max(int(r), 1000), 30000)
+            if value not in plan:
+                plan.append(value)
+        return plan

@@ -206,10 +206,37 @@ class EmergencyService(BaseModel):
     location: Location
     distance: int  # 距离（米）
     tel: Optional[str] = None
-    service_type: str  # hospital/pharmacy/convenience_store/gas_station
+    service_type: str  # hospital/pharmacy/convenience_store/gas_station/police_station
     open_status: Optional[Dict] = None
     priority_score: float = 0.0  # 优先级分数
     recommendation_reason: Optional[str] = None
+
+
+class EmergencyRouteStop(BaseModel):
+    """紧急路线中的停靠点"""
+    service_id: str
+    service_name: str
+    service_type: str
+    address: str
+    location: Location
+
+
+class EmergencyRouteLeg(BaseModel):
+    """紧急路线中的分段信息"""
+    origin_name: str
+    destination_name: str
+    distance: int = 0  # 米
+    duration: int = 0  # 秒
+    strategy: str = "driving"
+
+
+class EmergencyRoutePlan(BaseModel):
+    """多站点紧急服务路线"""
+    ordered_service_types: List[str]
+    stops: List[EmergencyRouteStop]
+    legs: List[EmergencyRouteLeg]
+    total_distance: int = 0
+    total_duration: int = 0
 
 
 class EmergencyServiceRequest(BaseModel):
@@ -232,3 +259,4 @@ class EmergencyServiceResponse(BaseModel):
     total_count: int
     search_radius: int
     filter_stats: Optional[Dict] = None  # 过滤统计（过滤前后数量/剔除原因）
+    route_plan: Optional[EmergencyRoutePlan] = None  # 多站点推荐路线

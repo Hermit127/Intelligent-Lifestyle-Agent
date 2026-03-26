@@ -140,10 +140,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final userProvider = context.watch<UserProvider>();
     final tokenProvider = context.watch<TokenProvider>();
     final languageProvider = context.watch<LanguageProvider>();
+    final uiSettings = context.watch<UiSettingsProvider>();
     final profile = userProvider.profile;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: uiSettings.hasCustomBackground
+          ? Colors.transparent
+          : const Color(0xFFF0F4F8),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _handleRefresh,
@@ -469,54 +472,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () {
-              final l10n = AppLocalizations.of(context)!;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(l10n.searching)),
-              );
-            },
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F8FC),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.6), width: 1),
-                boxShadow: [
-                  const BoxShadow(
-                    color: Color(0x12C5CFDC),
-                    offset: Offset(2, 2),
-                    blurRadius: 6,
-                  ),
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    offset: const Offset(-2, -2),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  const Icon(CupertinoIcons.search,
-                      color: _labelText, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _textByLocale(context, '搜索服务、景点、餐厅',
-                          'Search services, spots, restaurants'),
-                      style:
-                          const TextStyle(color: _labelText, fontSize: 15),
-                    ),
-                  ),
-                  const Icon(CupertinoIcons.qrcode_viewfinder,
-                      color: _labelText, size: 22),
-                ],
-              ),
-            ),
           ),
         ],
       ),
