@@ -29,9 +29,13 @@ class _DiningScreenState extends State<DiningScreen> {
   final _healthPreferenceController = TextEditingController(); // 新增:健康偏好输入
   final _dailyStatusController = TextEditingController(); // 新增:当天状态输入
   final _manualDishesController = TextEditingController(); // 新增:手动输入菜品
+  final _foodQuestionController = TextEditingController();
   File? _imageFile;
+  File? _foodPhotoFile;
   bool _isAnalyzing = false;
+  bool _isFoodPhotoAnalyzing = false;
   Map<String, dynamic>? _result;
+  Map<String, dynamic>? _foodPhotoResult;
   LearningInsights? _learningInsights;
 
   // 新增:选中的菜品(用于计算卡路里)
@@ -100,6 +104,7 @@ class _DiningScreenState extends State<DiningScreen> {
     _healthPreferenceController.dispose();
     _dailyStatusController.dispose();
     _manualDishesController.dispose();
+    _foodQuestionController.dispose();
     super.dispose();
   }
 
@@ -255,6 +260,76 @@ class _DiningScreenState extends State<DiningScreen> {
     }
   }
 
+  Future<void> _pickFoodPhoto(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 1920,
+        maxHeight: 1080,
+        imageQuality: 85,
+      );
+      if (!mounted) return;
+      if (image != null) {
+        setState(() {
+          _foodPhotoFile = File(image.path);
+          _foodPhotoResult = null;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('选择食物图片失败: $e')),
+      );
+    }
+  }
+
+  Future<void> _analyzeFoodPhoto() async {
+    if (!mounted) return;
+    if (_foodPhotoFile == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先拍摄或上传食物照片')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isFoodPhotoAnalyzing = true;
+    });
+
+    try {
+      final bytes = await _foodPhotoFile!.readAsBytes();
+      final imageBase64 = base64Encode(bytes);
+      final apiService = ApiService();
+      final result = await apiService.analyzeFoodPhoto(
+        imageBase64: imageBase64,
+        question: _foodQuestionController.text.trim(),
+      );
+
+      if (!mounted) return;
+      if (result != null && result['success'] == true) {
+        setState(() {
+          _foodPhotoResult = result;
+        });
+        context.read<TokenProvider>().loadBalance();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('食物照片分析完成')),
+        );
+      } else {
+        throw Exception('返回结果为空或失败');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('食物照片分析失败: $e')),
+      );
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _isFoodPhotoAnalyzing = false;
+      });
+    }
+  }
+
   static const _primaryText = Color(0xFF1C1C1E);
   static const _secondaryText = Color(0xFF8E8E93);
   static const _pageBg = Color(0xFFE8ECF4);
@@ -295,6 +370,9 @@ class _DiningScreenState extends State<DiningScreen> {
 
               if (_todayCalories != null) _buildTodayCaloriesCard(),
               if (_todayCalories != null) const SizedBox(height: 16),
+
+              _buildFoodPhotoOperationBox(),
+              const SizedBox(height: 20),
 
               // 拍摄或上传菜单图片
               Container(
@@ -631,6 +709,141 @@ class _DiningScreenState extends State<DiningScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFoodPhotoOperationBox() {
+    final items = (_foodPhotoResult?['items'] as List?) ?? [];
+    return _elevatedCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.photo_camera_back_rounded, color: Color(0xFF5E6AD2)),
+              SizedBox(width: 8),
+              Text(
+                '食物拍照分析',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '拍摄食物后可估计成分、营养来源和合理价格区间',
+            style: TextStyle(color: _secondaryText, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFFF5F7FC),
+              border: Border.all(color: const Color(0xFFE6EAF2)),
+            ),
+            child: TextField(
+              controller: _foodQuestionController,
+              decoration: const InputDecoration(
+                hintText: '可补充问题，如：这份餐的蛋白质来源和合理价格？',
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildGradientActionButton(
+                  onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.camera),
+                  icon: Icons.camera_alt,
+                  label: '拍摄食物',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildGradientActionButton(
+                  onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.gallery),
+                  icon: Icons.photo_library,
+                  label: '相册选择',
+                  isOutlined: true,
+                ),
+              ),
+            ],
+          ),
+          if (_foodPhotoFile != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(_foodPhotoFile!, height: 150, width: double.infinity, fit: BoxFit.cover),
+            ),
+            const SizedBox(height: 10),
+            _buildGradientActionButton(
+              onPressed: _isFoodPhotoAnalyzing ? null : _analyzeFoodPhoto,
+              icon: Icons.query_stats,
+              label: _isFoodPhotoAnalyzing ? '分析中...' : '开始分析食物照片',
+            ),
+          ],
+          if (_foodPhotoResult != null) ...[
+            const SizedBox(height: 14),
+            if ((_foodPhotoResult?['scene_summary'] as String?) != null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F6FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _foodPhotoResult?['scene_summary'] as String,
+                  style: const TextStyle(color: Color(0xFF24507A), fontWeight: FontWeight.w600),
+                ),
+              ),
+            const SizedBox(height: 10),
+            ...items.map((item) {
+              final map = item as Map<String, dynamic>;
+              final ingredients = ((map['estimated_ingredients'] as List?) ?? []).map((e) => e.toString()).join('、');
+              final nutritionMap = (map['nutrition_sources'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+              final proteins = ((nutritionMap['protein'] as List?) ?? []).map((e) => e.toString()).join('、');
+              final carbs = ((nutritionMap['carbohydrates'] as List?) ?? []).map((e) => e.toString()).join('、');
+              final fats = ((nutritionMap['fat'] as List?) ?? []).map((e) => e.toString()).join('、');
+              final price = (map['estimated_price_range'] as List?) ?? [];
+              String priceText = '未知';
+              if (price.length >= 2) {
+                priceText = '${price[0]} - ${price[1]} ${map['currency'] ?? 'CNY'}';
+              }
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE8EDF5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      map['food_name']?.toString() ?? '未识别食物',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: _primaryText, fontSize: 15),
+                    ),
+                    const SizedBox(height: 6),
+                    Text('成分估计：$ingredients', style: const TextStyle(fontSize: 13, color: _secondaryText)),
+                    Text('蛋白质来源：${proteins.isEmpty ? '未识别' : proteins}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
+                    Text('碳水来源：${carbs.isEmpty ? '未识别' : carbs}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
+                    Text('脂肪来源：${fats.isEmpty ? '未识别' : fats}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
+                    Text('合理价格：$priceText', style: const TextStyle(fontSize: 13, color: _secondaryText)),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
       ),
     );
   }

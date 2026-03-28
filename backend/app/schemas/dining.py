@@ -126,6 +126,41 @@ class MenuRecognitionResponse(BaseModel):
     is_learning_mode: bool = False
 
 
+class FoodPhotoAnalysisRequest(BaseModel):
+    """食物实拍分析请求"""
+
+    image_base64: str = Field(..., description="Base64编码的食物图片")
+    question: Optional[str] = Field(
+        default="请估计这道食物的主要成分、营养来源和合理价格",
+        description="用户追加问题",
+    )
+    currency: str = Field(default="CNY", description="价格币种，默认人民币")
+
+
+class FoodPhotoItemEstimate(BaseModel):
+    """单个食物项估计"""
+
+    food_name: str
+    estimated_ingredients: List[str] = Field(default_factory=list)
+    nutrition_sources: Dict[str, List[str]] = Field(default_factory=dict)
+    estimated_price_range: List[float] = Field(default_factory=list)  # [min, max]
+    currency: str = "CNY"
+    confidence: float = 0.0
+    notes: Optional[str] = None
+
+
+class FoodPhotoAnalysisResponse(BaseModel):
+    """食物实拍分析响应"""
+
+    success: bool
+    question: Optional[str] = None
+    items: List[FoodPhotoItemEstimate] = Field(default_factory=list)
+    scene_summary: Optional[str] = None
+    tokens_used: int
+    remaining_balance: int
+    disclaimer: str = "该结果由视觉模型估算，仅供参考，实际成分与价格请以商家信息为准。"
+
+
 # ===== 菜单分析历史 =====
 class MenuAnalysisHistory(BaseModel):
     """菜单分析历史"""

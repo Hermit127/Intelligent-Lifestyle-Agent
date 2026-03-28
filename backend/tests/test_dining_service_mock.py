@@ -352,6 +352,67 @@ class TestBuildReasoningPayload:
         assert result.granularity == "compact"
         assert result.mode == UnifiedMode.STANDARD
 
+    @pytest.mark.asyncio
+    async def test_analyze_food_photo_parses_json_response(self):
+        svc = _build_service()
+        svc.qwen_client.recognize_image = AsyncMock(return_value=json.dumps(
+            {
+                "items": [
+                    {
+                        "food_name": "鸡胸肉沙拉",
+                        "estimated_ingredients": ["鸡胸肉", "生菜", "番茄"],
+                        "nutrition_sources": {
+                            "protein": ["鸡胸肉"],
+                            "carbohydrates": ["番茄"],
+                            "fat": ["沙拉酱"],
+                            "fiber": ["生菜"],
+                            "vitamins_minerals": ["番茄", "生菜"],
+                        },
+                        "estimated_price_range": [28, 42],
+                        "currency": "CNY",
+                        "confidence": 0.86,
+                        "notes": "门店不同会有波动",
+                    }
+                ],
+                "scene_summary": "轻食沙拉套餐",
+            },
+            ensure_ascii=False,
+        ))
+
+        result = await svc.analyze_food_photo(
+            image_base64="fake",
+            user_question="估计成分和价格",
+            currency="cny",
+        )
+
+        assert result["question"] == "估计成分和价格"
+        assert result["scene_summary"] == "轻食沙拉套餐"
+        assert len(result["items"]) == 1
+        assert result["items"][0]["food_name"] == "鸡胸肉沙拉"
+        assert result["items"][0]["estimated_price_range"] == [28.0, 42.0]
+
+    @pytest.mark.asyncio
+    async def test_analyze_food_photo_extracts_json_from_wrapped_text(self):
+        svc = _build_service()
+        svc.qwen_client.recognize_image = AsyncMock(return_value=(
+            "分析如下：\n"
+            "{\n"
+            "  \"items\": [{\"food_name\": \"牛肉饭\", \"estimated_ingredients\": [\"牛肉\", \"米饭\"],"
+            " \"nutrition_sources\": {\"protein\": [\"牛肉\"], \"carbohydrates\": [\"米饭\"],"
+            " \"fat\": [], \"fiber\": [], \"vitamins_minerals\": []},"
+            " \"estimated_price_range\": [35, 25], \"confidence\": 1.3}],"
+            "  \"scene_summary\": \"盖饭\"\n"
+            "}\n"
+            "谢谢"
+        ))
+
+        result = await svc.analyze_food_photo(image_base64="fake")
+
+        assert len(result["items"]) == 1
+        assert result["items"][0]["food_name"] == "牛肉饭"
+        assert result["items"][0]["estimated_price_range"] == [25.0, 35.0]
+        assert result["items"][0]["confidence"] == 1.0
+
 
 class TestBuildPlanningPayload:
     def test_basic_planning(self):

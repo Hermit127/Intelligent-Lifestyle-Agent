@@ -28,6 +28,7 @@ class ApiConstants {
   
   // 餐饮相关
   static const String menuRecognize = '/dining/recognize';
+  static const String foodPhotoAnalyze = '/dining/analyze-food-photo';
   static const String diningHistory = '/dining/history';
   
   // 旅游相关

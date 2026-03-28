@@ -459,6 +459,155 @@ class DiningService:
 
         return result
 
+    async def analyze_food_photo(
+        self,
+        *,
+        image_base64: str,
+        user_question: Optional[str] = None,
+        currency: str = "CNY",
+    ) -> Dict[str, Any]:
+        """分析食物实拍图，返回成分、营养来源和价格估计。"""
+
+        question = (user_question or "请估计这道食物的主要成分、营养来源和合理价格").strip()
+        normalized_currency = (currency or "CNY").strip().upper()
+
+        prompt = (
+            "你是专业营养与餐饮估价助手。请根据图片中的食物实拍图进行估计，"
+            "并严格只输出一个 JSON 对象（不要 Markdown、不要解释文字）。\n\n"
+            f"用户问题：{question}\n"
+            f"价格币种：{normalized_currency}\n\n"
+            "输出 JSON 结构要求（必须保持顶层字段名一致）：\n"
+            "{\n"
+            '  "items": [\n'
+            "    {\n"
+            '      "food_name": "食物名称",\n'
+            '      "estimated_ingredients": ["成分1", "成分2"],\n'
+            '      "nutrition_sources": {\n'
+            '        "protein": ["来源"],\n'
+            '        "carbohydrates": ["来源"],\n'
+            '        "fat": ["来源"],\n'
+            '        "fiber": ["来源"],\n'
+            '        "vitamins_minerals": ["来源"]\n'
+            "      },\n"
+            '      "estimated_price_range": [最小值, 最大值],\n'
+            '      "currency": "CNY",\n'
+            '      "confidence": 0.0,\n'
+            '      "notes": "关键依据与不确定性"\n'
+            "    }\n"
+            "  ],\n"
+            '  "scene_summary": "一句话总结"\n'
+            "}\n\n"
+            "要求：\n"
+            "1) nutrition_sources 各字段必须是数组，允许空数组。\n"
+            "2) estimated_price_range 必须为 [min,max] 且 min<=max。\n"
+            "3) confidence 取值 0~1。\n"
+            "4) 看不清时要在 notes 说明不确定性。\n"
+        )
+
+        raw = await self.qwen_client.recognize_image(image_base64, prompt)
+        data = self._parse_food_photo_json(raw)
+        items = [self._normalize_food_photo_item(x, normalized_currency) for x in data.get("items", [])]
+
+        return {
+            "question": question,
+            "items": [x for x in items if x],
+            "scene_summary": data.get("scene_summary") if isinstance(data.get("scene_summary"), str) else None,
+        }
+
+    @staticmethod
+    def _parse_food_photo_json(text: str) -> Dict[str, Any]:
+        try:
+            data = json.loads(text)
+        except (json.JSONDecodeError, TypeError):
+            extracted = DeepSeekClient._extract_json_object(text or "")
+            if not extracted:
+                return {"items": [], "scene_summary": None}
+            try:
+                data = json.loads(extracted)
+            except (json.JSONDecodeError, TypeError):
+                return {"items": [], "scene_summary": None}
+
+        if not isinstance(data, dict):
+            return {"items": [], "scene_summary": None}
+        if not isinstance(data.get("items"), list):
+            data["items"] = []
+        return data
+
+    @staticmethod
+    def _normalize_food_photo_item(raw: Any, default_currency: str) -> Optional[Dict[str, Any]]:
+        if not isinstance(raw, dict):
+            return None
+
+        name = str(raw.get("food_name") or "").strip()
+        if not name:
+            return None
+
+        def _to_str_list(val: Any) -> List[str]:
+            if isinstance(val, list):
+                return [str(x).strip() for x in val if str(x).strip()]
+            if isinstance(val, str) and val.strip():
+                s = val
+                for sep in ["、", "，", ",", ";", "；", "|"]:
+                    s = s.replace(sep, ",")
+                return [p.strip() for p in s.split(",") if p.strip()]
+            return []
+
+        def _to_float(val: Any) -> Optional[float]:
+            if isinstance(val, (int, float)):
+                return float(val)
+            if isinstance(val, str):
+                import re
+
+                m = re.search(r"(\d+(?:\.\d+)?)", val)
+                if m:
+                    try:
+                        return float(m.group(1))
+                    except Exception:
+                        return None
+            return None
+
+        nutrition_sources = raw.get("nutrition_sources") if isinstance(raw.get("nutrition_sources"), dict) else {}
+        normalized_sources = {
+            "protein": _to_str_list(nutrition_sources.get("protein")),
+            "carbohydrates": _to_str_list(nutrition_sources.get("carbohydrates")),
+            "fat": _to_str_list(nutrition_sources.get("fat")),
+            "fiber": _to_str_list(nutrition_sources.get("fiber")),
+            "vitamins_minerals": _to_str_list(nutrition_sources.get("vitamins_minerals")),
+        }
+
+        price_range = raw.get("estimated_price_range")
+        min_price = None
+        max_price = None
+        if isinstance(price_range, list) and len(price_range) >= 2:
+            min_price = _to_float(price_range[0])
+            max_price = _to_float(price_range[1])
+        elif isinstance(price_range, dict):
+            min_price = _to_float(price_range.get("min"))
+            max_price = _to_float(price_range.get("max"))
+
+        if min_price is None:
+            min_price = 0.0
+        if max_price is None:
+            max_price = min_price
+        if min_price > max_price:
+            min_price, max_price = max_price, min_price
+
+        confidence = _to_float(raw.get("confidence")) or 0.0
+        confidence = max(0.0, min(1.0, confidence))
+
+        currency = str(raw.get("currency") or default_currency).strip().upper() or default_currency
+        notes = raw.get("notes") if isinstance(raw.get("notes"), str) else None
+
+        return {
+            "food_name": name,
+            "estimated_ingredients": _to_str_list(raw.get("estimated_ingredients")),
+            "nutrition_sources": normalized_sources,
+            "estimated_price_range": [round(min_price, 2), round(max_price, 2)],
+            "currency": currency,
+            "confidence": round(confidence, 3),
+            "notes": notes,
+        }
+
     def _mock_analysis(self, dish_names: List[str], allergies: Optional[List[str]]) -> Dict:
         """
 模拟分析结果（用于开发测试）

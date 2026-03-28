@@ -276,6 +276,27 @@ class ApiService {
       return null;
     }
   }
+
+  Future<Map<String, dynamic>?> analyzeFoodPhoto({
+    required String imageBase64,
+    String? question,
+    String currency = 'CNY',
+  }) async {
+    try {
+      final response = await _dio.post(
+        ApiConstants.foodPhotoAnalyze,
+        data: {
+          'image_base64': imageBase64,
+          if (question != null && question.trim().isNotEmpty) 'question': question.trim(),
+          'currency': currency,
+        },
+      );
+      return response.data;
+    } catch (e) {
+      debugPrint('食物照片分析失败: $e');
+      rethrow;
+    }
+  }
   
   // ===== 旅游相关 =====
   

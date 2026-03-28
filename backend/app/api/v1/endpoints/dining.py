@@ -12,12 +12,20 @@ from app.constants.modes import UnifiedMode, normalize_mode
 from app.db.session import get_db
 from app.models.user import User, TokenRecord, DailyStatusRecord
 from app.models.dining import MenuAnalysis
-from app.schemas.dining import MenuRecognitionRequest, MenuRecognitionResponse, MenuAnalysisHistory
+from app.schemas.dining import (
+    FoodPhotoAnalysisRequest,
+    FoodPhotoAnalysisResponse,
+    MenuAnalysisHistory,
+    MenuRecognitionRequest,
+    MenuRecognitionResponse,
+)
 from app.core.security import get_current_user_id
 from app.core.config import settings
 from app.core.dev_bypass import get_dev_user, set_balance
+from app.services.dining.dining_service import DiningService
 from app.services.health.meal_logging_service import MealLoggingService
 from app.services.orchestrator.task_orchestrator import TaskOrchestrator
+from app.services.user.ai_client import DeepSeekClient
 
 router = APIRouter()
 
@@ -282,3 +290,91 @@ async def get_analysis_history(
         })
     
     return history_list
+
+
+@router.post("/analyze-food-photo", response_model=FoodPhotoAnalysisResponse)
+async def analyze_food_photo(
+    request: FoodPhotoAnalysisRequest,
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """食物实拍分析：估计成分、营养来源和合理价格。"""
+    token_cost = settings.TOKEN_MENU_RECOGNITION
+
+    if settings.DEV_BYPASS_DB:
+        dev_user = get_dev_user(user_id or 1)
+        if dev_user.token_balance < token_cost:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Token 余额不足，需要 {token_cost} Tokens。请先去签到获取 Tokens。",
+            )
+
+        service = DiningService()
+        try:
+            analysis = await service.analyze_food_photo(
+                image_base64=request.image_base64,
+                user_question=request.question,
+                currency=request.currency,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"食物照片分析失败: {str(exc)}",
+            ) from exc
+
+        new_balance = dev_user.token_balance - token_cost
+        set_balance(dev_user.user_id, new_balance)
+        return FoodPhotoAnalysisResponse(
+            success=True,
+            question=analysis.get("question"),
+            items=analysis.get("items") or [],
+            scene_summary=analysis.get("scene_summary"),
+            tokens_used=token_cost,
+            remaining_balance=new_balance,
+        )
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+
+    if user.token_balance < token_cost:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Token 余额不足，需要 {token_cost} Tokens。请先去签到获取 Tokens。",
+        )
+
+    ds_client = await DeepSeekClient.from_user_config(user_id, db)
+    service = DiningService(deepseek_client=ds_client)
+    try:
+        analysis = await service.analyze_food_photo(
+            image_base64=request.image_base64,
+            user_question=request.question,
+            currency=request.currency,
+        )
+        user.token_balance -= token_cost
+        db.add(
+            TokenRecord(
+                user_id=user.id,
+                amount=-token_cost,
+                balance_after=user.token_balance,
+                transaction_type="food_photo_analysis",
+                description="食物实拍分析",
+            )
+        )
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"食物照片分析失败: {str(exc)}",
+        ) from exc
+
+    return FoodPhotoAnalysisResponse(
+        success=True,
+        question=analysis.get("question"),
+        items=analysis.get("items") or [],
+        scene_summary=analysis.get("scene_summary"),
+        tokens_used=token_cost,
+        remaining_balance=user.token_balance,
+    )
