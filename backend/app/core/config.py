@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     
     # AI 服务配置（硬编码方式）
-    QWEN_API_KEY: str = "sk-326918771505490b95636fb3975bfc0b"
+    QWEN_API_KEY: str = "sk-88cccff6b0854e51961af6e02bb354d3"
     QWEN_API_BASE: str = "https://dashscope.aliyuncs.com/api/v1"
     
     DEEPSEEK_API_KEY: str = ""

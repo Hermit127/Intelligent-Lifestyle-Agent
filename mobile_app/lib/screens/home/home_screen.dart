@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final result = await ApiService().getTodayCalories();
       if (result != null && mounted) {
         setState(() {
-          _todayCalories = (result['total_calories'] as num?)?.toInt() ?? 0;
+          _todayCalories = (result['consumed_calories'] as num?)?.toInt() ?? 0;
           _calorieGoal = (result['target_calories'] as num?)?.toInt() ?? 2000;
         });
       }
@@ -480,7 +480,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return GestureDetector(
-      onTap: () => context.push('/dining'),
+      onTap: () async {
+        await context.push('/dining');
+        if (mounted) _loadCalories();
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: Container(
@@ -576,7 +579,10 @@ class _HomeScreenState extends State<HomeScreen> {
             : const Color(0xFFF0724B);
 
     return GestureDetector(
-      onTap: () => context.push('/dining/calculator'),
+      onTap: () async {
+        await context.push('/dining/calculator');
+        if (mounted) _loadCalories();
+      },
       child: LiquidGlassCard(
         borderRadius: 22,
         padding: const EdgeInsets.all(14),

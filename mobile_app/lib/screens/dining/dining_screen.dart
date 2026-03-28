@@ -717,52 +717,78 @@ class _DiningScreenState extends State<DiningScreen> {
   Widget _buildFoodPhotoOperationBox() {
     final items = (_foodPhotoResult?['items'] as List?) ?? [];
     return _elevatedCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.photo_camera_back_rounded, color: Color(0xFF5E6AD2)),
-              SizedBox(width: 8),
-              Text(
-                '食物拍照分析',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: _primaryText,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7C6BFF), Color(0xFF5E6AD2)],
+                  ),
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5E6AD2).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
+                child: const Icon(Icons.photo_camera_back_rounded,
+                    color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: 12),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '食物拍照分析',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: _primaryText,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    '拍摄食物后可估计成分、营养来源和合理价格区间',
+                    style: TextStyle(color: _secondaryText, fontSize: 12),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            '拍摄食物后可估计成分、营养来源和合理价格区间',
-            style: TextStyle(color: _secondaryText, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              color: const Color(0xFFF5F7FC),
-              border: Border.all(color: const Color(0xFFE6EAF2)),
-            ),
+          const SizedBox(height: 16),
+          // Input field
+          LiquidGlassCard(
+            borderRadius: 18,
+            padding: EdgeInsets.zero,
+            enableShadow: false,
+            fillOpacity: 0.55,
             child: TextField(
               controller: _foodQuestionController,
+              style: const TextStyle(fontSize: 14, color: _primaryText),
               decoration: const InputDecoration(
-                hintText: '可补充问题，如：这份餐的蛋白质来源和合理价格？',
+                hintText: '可补充问题，如：这份餐的蛋白质来…',
+                hintStyle: TextStyle(color: _secondaryText, fontSize: 13),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          // Camera + Gallery buttons
           Row(
             children: [
               Expanded(
                 child: _buildGradientActionButton(
                   onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.camera),
-                  icon: Icons.camera_alt,
+                  icon: Icons.camera_alt_rounded,
                   label: '拍摄食物',
                 ),
               ),
@@ -770,39 +796,54 @@ class _DiningScreenState extends State<DiningScreen> {
               Expanded(
                 child: _buildGradientActionButton(
                   onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.gallery),
-                  icon: Icons.photo_library,
+                  icon: Icons.photo_library_rounded,
                   label: '相册选择',
                   isOutlined: true,
                 ),
               ),
             ],
           ),
+          // Photo preview + analyze button
           if (_foodPhotoFile != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.file(_foodPhotoFile!, height: 150, width: double.infinity, fit: BoxFit.cover),
+              borderRadius: BorderRadius.circular(18),
+              child: Image.file(
+                _foodPhotoFile!,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildGradientActionButton(
               onPressed: _isFoodPhotoAnalyzing ? null : _analyzeFoodPhoto,
-              icon: Icons.query_stats,
+              icon: Icons.query_stats_rounded,
               label: _isFoodPhotoAnalyzing ? '分析中...' : '开始分析食物照片',
             ),
           ],
+          // Results
           if (_foodPhotoResult != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             if ((_foodPhotoResult?['scene_summary'] as String?) != null)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F6FF),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFE8F5E9).withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFC8E6C9).withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Text(
                   _foodPhotoResult?['scene_summary'] as String,
-                  style: const TextStyle(color: Color(0xFF24507A), fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: Color(0xFF2E7D32),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
                 ),
               ),
             const SizedBox(height: 10),
@@ -818,32 +859,65 @@ class _DiningScreenState extends State<DiningScreen> {
               if (price.length >= 2) {
                 priceText = '${price[0]} - ${price[1]} ${map['currency'] ?? 'CNY'}';
               }
-              return Container(
-                margin: const EdgeInsets.only(top: 10),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE8EDF5)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      map['food_name']?.toString() ?? '未识别食物',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: _primaryText, fontSize: 15),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('成分估计：$ingredients', style: const TextStyle(fontSize: 13, color: _secondaryText)),
-                    Text('蛋白质来源：${proteins.isEmpty ? '未识别' : proteins}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
-                    Text('碳水来源：${carbs.isEmpty ? '未识别' : carbs}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
-                    Text('脂肪来源：${fats.isEmpty ? '未识别' : fats}', style: const TextStyle(fontSize: 13, color: _secondaryText)),
-                    Text('合理价格：$priceText', style: const TextStyle(fontSize: 13, color: _secondaryText)),
-                  ],
+              return Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: LiquidGlassCard(
+                  borderRadius: 18,
+                  padding: const EdgeInsets.all(16),
+                  enableShadow: false,
+                  fillOpacity: 0.55,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        map['food_name']?.toString() ?? '未识别食物',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _primaryText,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _buildFoodInfoRow('成分估计', ingredients),
+                      _buildFoodInfoRow('蛋白质来源', proteins.isEmpty ? '未识别' : proteins),
+                      _buildFoodInfoRow('碳水来源', carbs.isEmpty ? '未识别' : carbs),
+                      _buildFoodInfoRow('脂肪来源', fats.isEmpty ? '未识别' : fats),
+                      _buildFoodInfoRow('合理价格', priceText),
+                    ],
+                  ),
                 ),
               );
             }),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFoodInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$label：',
+            style: const TextStyle(
+              fontSize: 13,
+              color: _secondaryText,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 13,
+                color: _primaryText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1194,28 +1268,16 @@ class _DiningScreenState extends State<DiningScreen> {
 
         // 推荐菜品
         if (recommendations.isNotEmpty) ...[
-          Text(
-            l10n.recommendedForYou,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
+          _buildSectionHeader(l10n.recommendedForYou, const Color(0xFF34C759)),
+          const SizedBox(height: 10),
           ...recommendations
               .map((dish) => _buildDishCard(dish, isRecommended: true)),
           const SizedBox(height: 16),
         ],
 
         // 所有菜品
-        Text(
-          l10n.identifiedDishes,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
+        _buildSectionHeader(l10n.identifiedDishes, const Color(0xFF007AFF)),
+        const SizedBox(height: 10),
         ...dishes.map((dish) => _buildDishCard(dish)),
 
         // 添加到今日卡路里按钮
@@ -1401,122 +1463,138 @@ class _DiningScreenState extends State<DiningScreen> {
           }
         });
       },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          color: isSelected
-              ? const Color(0xFFF0FFF4).withValues(alpha: 0.95)
-              : Colors.white.withValues(alpha: 0.9),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF34C759)
-                : const Color(0xFFDDE2EA),
-            width: isSelected ? 1.5 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF9BAEC8).withValues(alpha: 0.12),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // 选择框
-                Checkbox(
-                  value: isSelected,
-                  onChanged: (selected) {
-                    setState(() {
-                      if (selected == true) {
-                        _selectedDishes.add(dishName);
-                      } else {
-                        _selectedDishes.remove(dishName);
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dishName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (calories != null) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.local_fire_department,
-                                size: 16, color: Colors.orange.shade700),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${calories.toString()} 卡路里',
-                              style: TextStyle(
-                                color: Colors.orange.shade700,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: LiquidGlassCard(
+          borderRadius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          fillOpacity: isSelected ? 0.90 : 0.72,
+          child: Row(
+            children: [
+              // Custom checkbox
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  color: isSelected
+                      ? const Color(0xFF34C759)
+                      : Colors.transparent,
+                  border: Border.all(
+                    color: isSelected
+                        ? const Color(0xFF34C759)
+                        : const Color(0xFFBCC5D3),
+                    width: 2,
                   ),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF34C759).withValues(alpha: 0.3),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : [],
                 ),
-                if (isRecommended)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      l10n.recommended,
+                child: isSelected
+                    ? const Icon(Icons.check_rounded,
+                        size: 16, color: Colors.white)
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dishName,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _primaryText,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            if (dish['tags'] != null &&
-                dish['tags'] is List &&
-                (dish['tags'] as List).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(left: 48),
-                child: Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: (dish['tags'] as List)
-                      .map((tag) => Chip(
-                            label: Text(
-                              tag.toString(),
-                              style: const TextStyle(
-                                  fontSize: 12, color: Colors.black87),
+                    if (calories != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.local_fire_department_rounded,
+                              size: 15, color: Color(0xFFFF9500)),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${calories.toString()} 卡路里',
+                            style: const TextStyle(
+                              color: Color(0xFFFF9500),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
                             ),
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            padding: EdgeInsets.zero,
-                          ))
-                      .toList(),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (dish['tags'] != null &&
+                        dish['tags'] is List &&
+                        (dish['tags'] as List).isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: (dish['tags'] as List)
+                            .map((tag) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF007AFF)
+                                        .withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFF007AFF)
+                                          .withValues(alpha: 0.15),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    tag.toString(),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF007AFF),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
+                      ),
+                    ],
+                  ],
                 ),
               ),
+              if (isRecommended)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF34C759), Color(0xFF2DB94D)],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF34C759).withValues(alpha: 0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    l10n.recommended,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1921,104 +1999,158 @@ class _DiningScreenState extends State<DiningScreen> {
     if (_learningInsights == null) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context)!;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: Colors.white.withValues(alpha: 0.92),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.6),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF9BAEC8).withValues(alpha: 0.18),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.7),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        leading: const Icon(Icons.psychology, color: Colors.orange),
-        title: Text(l10n.viewAnalysisProcess),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ..._learningInsights!.reasoningSteps
-                    .asMap()
-                    .entries
-                    .map((entry) {
-                  final stepNumber = entry.key + 1;
-                  final stepText = entry.value.toString();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundColor: Colors.orange,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LiquidGlassCard(
+        borderRadius: 24,
+        padding: EdgeInsets.zero,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFB020), Color(0xFFFF8C00)],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF9500).withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.psychology_rounded,
+                  color: Colors.white, size: 20),
+            ),
+            title: Text(
+              l10n.viewAnalysisProcess,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1C1C1E),
+              ),
+            ),
+            children: [
+              ..._learningInsights!.reasoningSteps
+                  .asMap()
+                  .entries
+                  .map((entry) {
+                final stepNumber = entry.key + 1;
+                final stepText = entry.value.toString();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFB020), Color(0xFFFF8C00)],
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF9500).withValues(alpha: 0.25),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Center(
                           child: Text(
                             '$stepNumber',
                             style: const TextStyle(
-                                fontSize: 12, color: Colors.white),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          stepText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.55,
+                            color: Color(0xFF2C3E50),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              if (_learningInsights!.alternatives.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.5),
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Icon(Icons.tips_and_updates_rounded,
+                        size: 20, color: Color(0xFF34C759)),
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.healthTips,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: Color(0xFF1C1C1E),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ..._learningInsights!.alternatives.map((tip) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('•  ',
+                            style: TextStyle(
+                              color: Color(0xFF1C1C1E),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            )),
                         Expanded(
                           child: Text(
-                            stepText,
-                            style: const TextStyle(fontSize: 14, height: 1.5),
+                            tip,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: Color(0xFF425466),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   );
                 }),
-
-                // 健康建议
-                if (_learningInsights!.alternatives.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  const Divider(),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.tips_and_updates,
-                          size: 20, color: Colors.green),
-                      const SizedBox(width: 8),
-                      Text(
-                        l10n.healthTips,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ..._learningInsights!.alternatives.map((tip) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('• '),
-                          Expanded(child: Text(tip)),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
               ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -2068,7 +2200,7 @@ class _DiningScreenState extends State<DiningScreen> {
     final target = targetCalories ?? tdee ?? 2000;
     final consumed = consumedCalories ?? 0;
     final remaining = remainingCalories ?? target;
-    final percentage = ((consumed / target) * 100).clamp(0, 100).toInt();
+    final percentage = target > 0 ? ((consumed / target) * 100).toInt() : 0;
 
     final isOverTarget = consumed > target;
 

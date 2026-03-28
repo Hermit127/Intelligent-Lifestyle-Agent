@@ -203,7 +203,12 @@ class InputNormalizer:
     def _image_prompt(self, domain_hint: Optional[str]) -> str:
         if domain_hint == "dining":
             return (
-                "请识别图片中的菜单或点餐信息，仅输出简洁菜品与价格文本。"
+                "请识别图片中的菜单或点餐信息。\n\n"
+                "请按照以下格式返回，每行一道菜：\n"
+                "菜品名称1 | 价格1\n"
+                "菜品名称2 | 价格2\n"
+                "...\n\n"
+                "仅输出菜品与价格，不要输出其他内容。"
             )
         return "请识别图片中的关键信息，并用简洁中文总结。"
 
