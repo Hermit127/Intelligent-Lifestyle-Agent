@@ -393,7 +393,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
             label: l10n.heightCm,
             valueWidget: _inlineTextField(
               controller: _heightController,
-              placeholder: '点击填写',
+              placeholder: l10n.clickToFill,
               keyboardType: TextInputType.number,
               validator: (v) {
                 if (v == null || v.isEmpty) return null;
@@ -402,8 +402,8 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                 return null;
               },
             ),
-            trailing: const Text('厘米',
-                style: TextStyle(
+            trailing: Text(l10n.cmUnitLabel,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -416,7 +416,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
             label: l10n.weightKg,
             valueWidget: _inlineTextField(
               controller: _weightController,
-              placeholder: '点击填写',
+              placeholder: l10n.clickToFill,
               keyboardType: TextInputType.number,
               validator: (v) {
                 if (v == null || v.isEmpty) return null;
@@ -425,8 +425,8 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                 return null;
               },
             ),
-            trailing: const Text('公斤',
-                style: TextStyle(
+            trailing: Text(l10n.kgUnitLabel,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -503,7 +503,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 64, bottom: 12, right: 8),
             child: Text(
-              '* 准确的活动水平有助于 AI 为您计算更精准的每日能量需求。',
+              l10n.activityLevelTip,
               style: TextStyle(
                 fontSize: 12,
                 color: _labelText.withValues(alpha: 0.8),
@@ -529,7 +529,7 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
             label: l10n.targetDailyCalories,
             valueWidget: _inlineTextField(
               controller: _targetCaloriesController,
-              placeholder: '输入目标',
+              placeholder: l10n.enterGoalPlaceholder,
               keyboardType: TextInputType.number,
               validator: (v) {
                 if (v == null || v.isEmpty) return null;
@@ -556,15 +556,15 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
                 color: const Color(0xFFFFF8EE),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline,
+                  const Icon(Icons.info_outline,
                       size: 18, color: Color(0xFFFFA726)),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '如不填写，系统将根据您的活动水平自动计算。',
-                      style: TextStyle(
+                      l10n.autoCalcTip,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF8B7355),
                         height: 1.4,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../widgets/liquid_glass.dart';
 
@@ -44,12 +45,11 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
       debugPrint('📥 收到响应数据: $response');
 
       if (response == null) {
-        throw Exception('服务器返回空数据');
+        throw Exception('Server returned empty data');
       }
     
-      // 注意：后端返回的 TravelPlanResponse 中 success 字段是 bool
       if (response['success'] != true) {
-        throw Exception(response['message'] ?? '加载失败');
+        throw Exception(response['message'] ?? 'Load failed');
       }
 
       setState(() {
@@ -69,18 +69,19 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   Future<void> _shareItinerary() async {
     if (_planDetail == null) return;
 
-    final title = _planDetail!['title'] ?? '旅游规划';
+    final l10n = AppLocalizations.of(context)!;
+    final title = _planDetail!['title'] ?? l10n.travelPlanning;
     final destination = _planDetail!['destination'] ?? '';
     final itinerary = _normalizedItinerary();
     
     final buffer = StringBuffer();
     buffer.writeln('📍 $title');
-    buffer.writeln('🗺️ 目的地：$destination');
+    buffer.writeln('🗺️ ${l10n.destinationPrefix}$destination');
     buffer.writeln();
     
     for (var i = 0; i < itinerary.length; i++) {
       final day = itinerary[i];
-      final dayLabel = _extractDayLabel(day, i);
+      final dayLabel = _extractDayLabel(day, i, l10n);
       final activities = day['activities'] as List? ?? [];
       
       buffer.writeln(dayLabel);
@@ -105,14 +106,15 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     try {
       final result = await _apiService.markTravelPlanSavedLocally(planId: widget.planId);
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
       if (result != null && result['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已标记为本地保存')),
+          SnackBar(content: Text(l10n.markedLocallySaved)),
         );
         Navigator.of(context).pop(true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('标记失败，请稍后重试')),
+          SnackBar(content: Text(l10n.markFailed)),
         );
       }
     } finally {
@@ -126,20 +128,21 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
 
   Future<void> _deletePlan() async {
     if (_planDetail == null || _isOperating) return;
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('删除历史规划'),
-          content: const Text('删除后无法恢复，是否继续？'),
+          title: Text(l10n.deleteHistoryPlan),
+          content: Text(l10n.deleteConfirmation),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('删除'),
+              child: Text(l10n.delete),
             ),
           ],
         );
@@ -155,12 +158,12 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
       if (!mounted) return;
       if (result != null && result['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已删除历史规划')),
+          SnackBar(content: Text(l10n.historyDeleted)),
         );
         Navigator.of(context).pop(true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('删除失败，请稍后重试')),
+          SnackBar(content: Text(l10n.deleteFailed)),
         );
       }
     } finally {
@@ -181,20 +184,20 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
         .toList();
   }
 
-  String _extractDayLabel(Map<String, dynamic> dayData, int index) {
+  String _extractDayLabel(Map<String, dynamic> dayData, int index, AppLocalizations l10n) {
     final title = dayData['day_title']?.toString();
     if (title != null && title.trim().isNotEmpty) {
       return title.trim();
     }
     final dayNumber = dayData['day_number'];
     if (dayNumber != null) {
-      return '第$dayNumber天';
+      return l10n.dayNumber(dayNumber);
     }
     final date = dayData['date']?.toString();
     if (date != null && date.isNotEmpty) {
-      return '第${index + 1}天 · $date';
+      return l10n.dayNumberWithDate(index + 1, date);
     }
-    return '第${index + 1}天';
+    return l10n.dayNumber(index + 1);
   }
 
   String _extractActivityText(Map activity) {
@@ -207,12 +210,12 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: const Color(0xFFE8ECF4),
       body: SafeArea(
         child: Column(
           children: [
-            // Top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
               child: SizedBox(
@@ -245,7 +248,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                     ),
                     Center(
                       child: Text(
-                        '行程详情',
+                        l10n.itineraryDetail,
                         style: const TextStyle(
                           color: Color(0xFF2C3E50),
                           fontSize: 20,
@@ -289,9 +292,9 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                                 }
                               },
                               itemBuilder: (ctx) => [
-                                const PopupMenuItem(value: 'share', child: Text('分享')),
-                                const PopupMenuItem(value: 'save', child: Text('标记保存')),
-                                const PopupMenuItem(value: 'delete', child: Text('删除')),
+                                PopupMenuItem(value: 'share', child: Text(l10n.shareAction)),
+                                PopupMenuItem(value: 'save', child: Text(l10n.markSave)),
+                                PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                               ],
                             )
                           : const SizedBox(width: 42),
@@ -300,14 +303,14 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                 ),
               ),
             ),
-            Expanded(child: _buildBody()),
+            Expanded(child: _buildBody(l10n)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppLocalizations l10n) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -320,7 +323,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
             Icon(Icons.error_outline, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
-              '加载失败',
+              l10n.loadFailedSimple,
               style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 8),
@@ -332,7 +335,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: _loadPlanDetail,
-              child: const Text('重试'),
+              child: Text(l10n.retry),
             ),
           ],
         ),
@@ -340,19 +343,19 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     }
 
     if (_planDetail == null) {
-      return const Center(child: Text('暂无数据'));
+      return Center(child: Text(l10n.noData));
     }
 
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeaderSection(),
+          _buildHeaderSection(l10n),
           const SizedBox(height: 16),
-          _buildItinerarySection(),
+          _buildItinerarySection(l10n),
           if (_planDetail!['tips'] != null) ...[
             const SizedBox(height: 16),
-            _buildTipsSection(),
+            _buildTipsSection(l10n),
           ],
           const SizedBox(height: 80),
         ],
@@ -375,8 +378,8 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     );
   }
 
-  Widget _buildHeaderSection() {
-    final destination = _planDetail?['destination']?.toString() ?? '未知目的地';
+  Widget _buildHeaderSection(AppLocalizations l10n) {
+    final destination = _planDetail?['destination']?.toString() ?? l10n.unknownDestination;
     final weatherSummary = _planDetail?['weather_summary']?.toString();
     final routeInfo = _planDetail?['route_info']?.toString();
     final estimatedCost = _planDetail?['estimated_cost']?.toString();
@@ -500,13 +503,13 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     );
   }
 
-  Widget _buildItinerarySection() {
+  Widget _buildItinerarySection(AppLocalizations l10n) {
     final itinerary = _normalizedItinerary();
 
     if (itinerary.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('暂无行程信息'),
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(l10n.noItineraryInfo),
       );
     }
 
@@ -526,9 +529,9 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
-                '行程安排',
-                style: TextStyle(
+              Text(
+                l10n.itinerarySchedule,
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF1C1C1E),
@@ -539,15 +542,15 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
           const SizedBox(height: 16),
           ...itinerary.asMap().entries.map((entry) {
             final dayData = entry.value;
-            return _buildDayItinerary(dayData, entry.key);
+            return _buildDayItinerary(dayData, entry.key, l10n);
           }),
         ],
       ),
     );
   }
 
-  Widget _buildDayItinerary(Map<String, dynamic> dayData, int index) {
-    final dayLabel = _extractDayLabel(dayData, index);
+  Widget _buildDayItinerary(Map<String, dynamic> dayData, int index, AppLocalizations l10n) {
+    final dayLabel = _extractDayLabel(dayData, index, l10n);
     final weather = dayData['weather']?.toString();
     final dayDate = dayData['date']?.toString();
     final activities = dayData['activities'] as List? ?? [];
@@ -772,7 +775,7 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     );
   }
 
-  Widget _buildTipsSection() {
+  Widget _buildTipsSection(AppLocalizations l10n) {
     final tips = _planDetail!['tips'] as List? ?? [];
 
     if (tips.isEmpty) return const SizedBox.shrink();
@@ -796,9 +799,9 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
               const Icon(Icons.tips_and_updates_rounded,
                   size: 20, color: Color(0xFFFF9500)),
               const SizedBox(width: 6),
-              const Text(
-                '温馨提示',
-                style: TextStyle(
+              Text(
+                l10n.warmTips,
+                style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF1C1C1E),

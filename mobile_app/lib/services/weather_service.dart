@@ -100,11 +100,11 @@ class WeatherService {
                 final live = weatherData['lives'][0];
                 
                 return {
-                  'city': live['city'] ?? '未知',
-                  'weather': live['weather'] ?? '未知',
+                  'city': live['city'] ?? '--',
+                  'weather': live['weather'] ?? '--',
                   'temperature': live['temperature'] ?? '--',
-                  'windDirection': live['winddirection'] ?? '未知',
-                  'windPower': live['windpower'] ?? '未知',
+                  'windDirection': live['winddirection'] ?? '--',
+                  'windPower': live['windpower'] ?? '--',
                   'humidity': live['humidity'] ?? '--',
                   'reportTime': live['reporttime'] ?? '',
                 };
@@ -177,24 +177,24 @@ class WeatherService {
     int temperature;
     
     if (hour >= 6 && hour < 12) {
-      weather = '晴';
+      weather = 'Sunny';
       temperature = 18 + (hour - 6);
     } else if (hour >= 12 && hour < 18) {
-      weather = '多云';
+      weather = 'Cloudy';
       temperature = 22 + (hour - 12) ~/ 2;
     } else if (hour >= 18 && hour < 22) {
-      weather = '晴';
+      weather = 'Clear';
       temperature = 22 - (hour - 18);
     } else {
-      weather = '晴';
+      weather = 'Clear';
       temperature = 15;
     }
     
     return {
-      'city': '当前位置',
+      'city': 'Current Location',
       'weather': weather,
       'temperature': temperature.toString(),
-      'windDirection': '东南风',
+      'windDirection': 'SE',
       'windPower': '3',
       'humidity': '65',
       'reportTime': '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
@@ -203,17 +203,18 @@ class WeatherService {
   
   /// 获取天气图标
   String getWeatherIcon(String weather) {
-    if (weather.contains('晴')) {
+    final w = weather.toLowerCase();
+    if (w.contains('晴') || w.contains('sunny') || w.contains('clear')) {
       return '☀️';
-    } else if (weather.contains('云') || weather.contains('阴')) {
+    } else if (w.contains('云') || w.contains('阴') || w.contains('cloud') || w.contains('overcast')) {
       return '☁️';
-    } else if (weather.contains('雨')) {
+    } else if (w.contains('雨') || w.contains('rain')) {
       return '🌧️';
-    } else if (weather.contains('雪')) {
+    } else if (w.contains('雪') || w.contains('snow')) {
       return '❄️';
-    } else if (weather.contains('雾') || weather.contains('霾')) {
+    } else if (w.contains('雾') || w.contains('霾') || w.contains('fog') || w.contains('haze')) {
       return '🌫️';
-    } else if (weather.contains('风')) {
+    } else if (w.contains('风') || w.contains('wind')) {
       return '💨';
     } else {
       return '🌤️';

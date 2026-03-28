@@ -60,7 +60,9 @@ class _DiningScreenState extends State<DiningScreen> {
 
   // 新增：当天状态
   final Set<String> _dailyStatus = {};
-  final List<String> _availableStatus = ['生病', '训练日', '聚餐', '熬夜', '考试', '工作繁忙'];
+  List<String> _getAvailableStatusLabels(AppLocalizations l10n) => [
+    l10n.sick, l10n.trainingDay, l10n.dinnerParty, l10n.stayUpLate, l10n.exam, l10n.busyWork,
+  ];
 
   // 今日卡路里数据
   Map<String, dynamic>? _todayCalories;
@@ -278,17 +280,19 @@ class _DiningScreenState extends State<DiningScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('选择食物图片失败: $e')),
+        SnackBar(content: Text(l10n.selectFoodImageFailed(e.toString()))),
       );
     }
   }
 
   Future<void> _analyzeFoodPhoto() async {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     if (_foodPhotoFile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先拍摄或上传食物照片')),
+        SnackBar(content: Text(l10n.pleaseUploadFoodPhoto)),
       );
       return;
     }
@@ -313,15 +317,15 @@ class _DiningScreenState extends State<DiningScreen> {
         });
         context.read<TokenProvider>().loadBalance();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('食物照片分析完成')),
+          SnackBar(content: Text(l10n.foodAnalysisComplete)),
         );
       } else {
-        throw Exception('返回结果为空或失败');
+        throw Exception('Result empty or failed');
       }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('食物照片分析失败: $e')),
+        SnackBar(content: Text(l10n.foodAnalysisFailed(e.toString()))),
       );
     } finally {
       if (!mounted) return;
@@ -358,7 +362,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '已从 ${widget.initialRestaurantName} 跳转，拍摄菜单即可继续识别。',
+                    l10n.restaurantRedirect(widget.initialRestaurantName!),
                     style: const TextStyle(
                       color: Color(0xFF24507A),
                       fontSize: 13,
@@ -715,6 +719,7 @@ class _DiningScreenState extends State<DiningScreen> {
   }
 
   Widget _buildFoodPhotoOperationBox() {
+    final l10n = AppLocalizations.of(context)!;
     final items = (_foodPhotoResult?['items'] as List?) ?? [];
     return _elevatedCard(
       padding: const EdgeInsets.all(20),
@@ -743,23 +748,27 @@ class _DiningScreenState extends State<DiningScreen> {
                     color: Colors.white, size: 18),
               ),
               const SizedBox(width: 12),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '食物拍照分析',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: _primaryText,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.foodPhotoAnalysis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _primaryText,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    '拍摄食物后可估计成分、营养来源和合理价格区间',
-                    style: TextStyle(color: _secondaryText, fontSize: 12),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.foodPhotoDesc,
+                      style: const TextStyle(color: _secondaryText, fontSize: 12),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -773,11 +782,11 @@ class _DiningScreenState extends State<DiningScreen> {
             child: TextField(
               controller: _foodQuestionController,
               style: const TextStyle(fontSize: 14, color: _primaryText),
-              decoration: const InputDecoration(
-                hintText: '可补充问题，如：这份餐的蛋白质来…',
-                hintStyle: TextStyle(color: _secondaryText, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: l10n.foodQuestionHint,
+                hintStyle: const TextStyle(color: _secondaryText, fontSize: 13),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),
             ),
           ),
@@ -789,7 +798,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: _buildGradientActionButton(
                   onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.camera),
                   icon: Icons.camera_alt_rounded,
-                  label: '拍摄食物',
+                  label: l10n.captureFood,
                 ),
               ),
               const SizedBox(width: 10),
@@ -797,7 +806,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 child: _buildGradientActionButton(
                   onPressed: _isFoodPhotoAnalyzing ? null : () => _pickFoodPhoto(ImageSource.gallery),
                   icon: Icons.photo_library_rounded,
-                  label: '相册选择',
+                  label: l10n.chooseFromGalleryFood,
                   isOutlined: true,
                 ),
               ),
@@ -819,7 +828,7 @@ class _DiningScreenState extends State<DiningScreen> {
             _buildGradientActionButton(
               onPressed: _isFoodPhotoAnalyzing ? null : _analyzeFoodPhoto,
               icon: Icons.query_stats_rounded,
-              label: _isFoodPhotoAnalyzing ? '分析中...' : '开始分析食物照片',
+              label: _isFoodPhotoAnalyzing ? l10n.analyzing : l10n.startFoodAnalysis,
             ),
           ],
           // Results
@@ -855,7 +864,7 @@ class _DiningScreenState extends State<DiningScreen> {
               final carbs = ((nutritionMap['carbohydrates'] as List?) ?? []).map((e) => e.toString()).join('、');
               final fats = ((nutritionMap['fat'] as List?) ?? []).map((e) => e.toString()).join('、');
               final price = (map['estimated_price_range'] as List?) ?? [];
-              String priceText = '未知';
+              String priceText = l10n.unknown;
               if (price.length >= 2) {
                 priceText = '${price[0]} - ${price[1]} ${map['currency'] ?? 'CNY'}';
               }
@@ -870,7 +879,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        map['food_name']?.toString() ?? '未识别食物',
+                        map['food_name']?.toString() ?? l10n.unidentifiedFood,
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           color: _primaryText,
@@ -878,11 +887,11 @@ class _DiningScreenState extends State<DiningScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      _buildFoodInfoRow('成分估计', ingredients),
-                      _buildFoodInfoRow('蛋白质来源', proteins.isEmpty ? '未识别' : proteins),
-                      _buildFoodInfoRow('碳水来源', carbs.isEmpty ? '未识别' : carbs),
-                      _buildFoodInfoRow('脂肪来源', fats.isEmpty ? '未识别' : fats),
-                      _buildFoodInfoRow('合理价格', priceText),
+                      _buildFoodInfoRow(l10n.ingredientEstimate, ingredients),
+                      _buildFoodInfoRow(l10n.proteinSource, proteins.isEmpty ? l10n.unidentified : proteins),
+                      _buildFoodInfoRow(l10n.carbSource, carbs.isEmpty ? l10n.unidentified : carbs),
+                      _buildFoodInfoRow(l10n.fatSource, fats.isEmpty ? l10n.unidentified : fats),
+                      _buildFoodInfoRow(l10n.reasonablePrice, priceText),
                     ],
                   ),
                 ),
@@ -1029,6 +1038,7 @@ class _DiningScreenState extends State<DiningScreen> {
         showDialog(
           context: context,
           builder: (ctx) {
+            final l10n = AppLocalizations.of(ctx)!;
             final tmpController = TextEditingController(text: controller.text);
             return AlertDialog(
               title: Text(label),
@@ -1037,7 +1047,7 @@ class _DiningScreenState extends State<DiningScreen> {
                 keyboardType: TextInputType.number,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: '请输入数值',
+                  hintText: l10n.enterValueHint,
                   border: const OutlineInputBorder(),
                   prefix: prefix.isNotEmpty ? Text(prefix) : null,
                   suffix: suffix.isNotEmpty ? Text(suffix) : null,
@@ -1046,7 +1056,7 @@ class _DiningScreenState extends State<DiningScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('取消'),
+                  child: Text(l10n.cancel),
                 ),
                 TextButton(
                   onPressed: () {
@@ -1054,7 +1064,7 @@ class _DiningScreenState extends State<DiningScreen> {
                     Navigator.pop(ctx);
                     setState(() {});
                   },
-                  child: const Text('确定'),
+                  child: Text(l10n.confirm),
                 ),
               ],
             );
@@ -1255,7 +1265,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
-                      '• ${warningMap['dish_name']}: 含 ${allergensList.join('、')}',
+                      '• ${l10n.containsAllergens(warningMap['dish_name'] ?? '', allergensList.join(', '))}',
                       style: TextStyle(color: Colors.red.shade700),
                     ),
                   );
@@ -1309,7 +1319,7 @@ class _DiningScreenState extends State<DiningScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_selectedDishes.length} 道菜',
+                    l10n.dishCountLabel(_selectedDishes.length),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -1343,7 +1353,7 @@ class _DiningScreenState extends State<DiningScreen> {
                         ),
                       ),
                       Text(
-                        ' 卡',
+                        ' ${l10n.kcalShort}',
                         style: TextStyle(
                           fontSize: 16,
                           color: Colors.orange.shade700,
@@ -1522,7 +1532,7 @@ class _DiningScreenState extends State<DiningScreen> {
                               size: 15, color: Color(0xFFFF9500)),
                           const SizedBox(width: 4),
                           Text(
-                            '${calories.toString()} 卡路里',
+                            l10n.caloriesValue(calories.toString()),
                             style: const TextStyle(
                               color: Color(0xFFFF9500),
                               fontWeight: FontWeight.w600,

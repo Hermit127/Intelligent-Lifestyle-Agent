@@ -27,20 +27,16 @@ class TokenRecord {
     );
   }
   
-  String get typeDisplay {
-    switch (transactionType) {
-      case 'signin':
-        return '每日签到';
-      case 'menu_recognition':
-        return '菜单识别';
-      case 'travel_planning':
-        return '旅游规划';
-      case 'gift':
-        return '系统赠送';
-      default:
-        return '其他';
-    }
-  }
+  static const _typeLabels = {
+    'signin': {'zh': '每日签到', 'en': 'Daily Sign-in'},
+    'menu_recognition': {'zh': '菜单识别', 'en': 'Menu Recognition'},
+    'travel_planning': {'zh': '旅游规划', 'en': 'Travel Planning'},
+    'gift': {'zh': '系统赠送', 'en': 'System Gift'},
+  };
+
+  String typeDisplay([String lang = 'en']) =>
+      _typeLabels[transactionType]?[lang] ??
+      (lang == 'zh' ? '其他' : 'Other');
   
   bool get isIncome => amount > 0;
 }

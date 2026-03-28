@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
 class TravelHistoryScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
       
       if (response == null) {
         debugPrint('❌ API 返回 null');
-        throw Exception('服务器无响应，请检查网络连接');
+        throw Exception('Server not responding');
       }
 
       if (response.isEmpty) {
@@ -51,11 +52,12 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
       final errorMsg = e.toString();
       debugPrint('❌ 加载失败: $errorMsg');
       
+      final l10n = AppLocalizations.of(context)!;
       setState(() {
         if (errorMsg.contains('Connection')) {
-          _errorMessage = '无法连接到服务器\n请检查网络连接';
+          _errorMessage = l10n.cannotConnectServer;
         } else if (errorMsg.contains('TimeoutException')) {
-          _errorMessage = '请求超时\n请稍后重试';
+          _errorMessage = l10n.requestTimeout;
         } else {
           _errorMessage = errorMsg.replaceFirst('Exception: ', '');
         }
@@ -66,9 +68,10 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('旅游规划历史'),
+        title: Text(l10n.travelPlanHistory),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -76,11 +79,11 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
           ),
         ],
       ),
-      body: _buildBody(),
+      body: _buildBody(l10n),
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(AppLocalizations l10n) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -93,7 +96,7 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
             Icon(Icons.error_outline, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 16),
             Text(
-              '加载失败',
+              l10n.loadFailedSimple,
               style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 8),
@@ -105,7 +108,7 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: _loadHistory,
-              child: const Text('重试'),
+              child: Text(l10n.retry),
             ),
           ],
         ),
@@ -120,12 +123,12 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
             Icon(Icons.travel_explore, size: 64, color: Colors.grey.shade300),
             const SizedBox(height: 16),
             Text(
-              '暂无旅游规划记录',
+              l10n.noTravelRecords,
               style: TextStyle(fontSize: 18, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 8),
             Text(
-              '开始规划您的第一次旅行吧！',
+              l10n.startFirstTrip,
               style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
             ),
           ],
@@ -141,32 +144,32 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
         separatorBuilder: (context, index) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final plan = _historyList[index];
-          return _buildPlanCard(plan);
+          return _buildPlanCard(plan, l10n);
         },
       ),
     );
   }
 
-  Widget _buildPlanCard(Map<String, dynamic> plan) {
-    final title = plan['title']?.toString() ?? '未知行程';
+  Widget _buildPlanCard(Map<String, dynamic> plan, AppLocalizations l10n) {
+    final title = plan['title']?.toString() ?? l10n.unknownTrip;
     final destination = plan['destination']?.toString() ?? '';
     final createdAt = plan['created_at']?.toString();
     final tokensUsed = plan['tokens_used'] ?? 0;
     final isSavedLocally = plan['is_saved_locally'] == true || plan['is_saved_locally'] == 1;
     
-    // 解析日期
     DateTime? createdDate;
     if (createdAt != null) {
       try {
         createdDate = DateTime.parse(createdAt);
       } catch (e) {
-        // 忽略解析错误
+        // ignore parse error
       }
     }
     
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final dateText = createdDate != null
-        ? DateFormat('yyyy年MM月dd日 HH:mm').format(createdDate.toLocal())
-        : '未知时间';
+        ? DateFormat(isZh ? 'yyyy年MM月dd日 HH:mm' : 'MMM dd, yyyy HH:mm').format(createdDate.toLocal())
+        : l10n.unknownTime;
 
     return Card(
       elevation: 2,
@@ -219,7 +222,7 @@ class _TravelHistoryScreenState extends State<TravelHistoryScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '已保存',
+                            l10n.savedLabel,
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.green.shade700,

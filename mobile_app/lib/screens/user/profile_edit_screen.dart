@@ -516,9 +516,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        const Text(
-          '点击图标更换头像',
-          style: TextStyle(
+        Text(
+          l10n.tapToChangeAvatar,
+          style: const TextStyle(
             color: _secondaryText,
             fontSize: 16,
             fontWeight: FontWeight.w500,
@@ -551,7 +551,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           icon: Icons.error_outline_rounded,
           accentColor: const Color(0xFFFF6B6B),
           title: l10n.allergiesLabel,
-          description: '请输入您的过敏源，系统会自动识别（如：海鲜、花生、鸡蛋等）',
+          description: l10n.allergyInputDesc,
         ),
         const SizedBox(height: 14),
         _buildGlassInputShell(
@@ -571,7 +571,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             cursorColor: const Color(0xFF007AFF),
             decoration: InputDecoration(
-              hintText: '例如：海鲜、花生、鸡蛋',
+              hintText: l10n.allergyHintText,
               hintStyle: TextStyle(
                 color: _secondaryText.withValues(alpha: 0.72),
                 fontSize: 17,
@@ -590,7 +590,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         if (_extractedAllergies.isNotEmpty) ...[
           const SizedBox(height: 14),
           _buildDetectedChips(
-            title: '已识别内容',
+            title: l10n.recognizedContent,
             accentColor: const Color(0xFFFF6B6B),
             values: _extractedAllergies,
             labelBuilder: (key) => _getAllergyLabel(l10n, key),
@@ -608,7 +608,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           icon: Icons.restaurant_outlined,
           accentColor: const Color(0xFF4CD97B),
           title: l10n.preferencesLabel,
-          description: '请输入您的饮食偏好，系统会自动识别（如：素食、低糖、高蛋白等）',
+          description: l10n.dietPrefInputDesc,
         ),
         const SizedBox(height: 14),
         _buildGlassInputShell(
@@ -628,7 +628,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             cursorColor: const Color(0xFF007AFF),
             decoration: InputDecoration(
-              hintText: '例如：素食、低糖、高蛋白',
+              hintText: l10n.dietPrefHintText,
               hintStyle: TextStyle(
                 color: _secondaryText.withValues(alpha: 0.72),
                 fontSize: 17,
@@ -647,7 +647,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         if (_extractedPreferences.isNotEmpty) ...[
           const SizedBox(height: 14),
           _buildDetectedChips(
-            title: '已识别内容',
+            title: l10n.recognizedContent,
             accentColor: const Color(0xFF4CD97B),
             values: _extractedPreferences,
             labelBuilder: (key) => _getPreferenceLabel(l10n, key),
@@ -742,7 +742,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ),
                 cursorColor: const Color(0xFF007AFF),
                 decoration: InputDecoration(
-                  hintText: '请输入新昵称',
+                  hintText: l10n.enterNewNickname,
                   hintStyle: TextStyle(
                     color: _secondaryText.withValues(alpha: 0.72),
                     fontSize: 17,

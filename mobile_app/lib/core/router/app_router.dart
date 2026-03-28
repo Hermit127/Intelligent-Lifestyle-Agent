@@ -180,7 +180,7 @@ class AppRouter {
               path: '/travel/history/:id',
               builder: (context, state) {
                 final id = int.parse(state.pathParameters['id']!);
-                final title = state.uri.queryParameters['title'] ?? '旅游规划详情';
+                final title = state.uri.queryParameters['title'] ?? 'Travel Plan Detail';
                 return TravelHistoryDetailScreen(planId: id, title: title);
               },
             ),

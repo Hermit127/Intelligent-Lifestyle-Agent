@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../models/learning_mode.dart';
 
@@ -40,11 +41,11 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final l10n = AppLocalizations.of(context)!;
     
     return Scaffold(
       appBar: AppBar(
-        title: Text(isZh ? '我的模板' : 'My Templates'),
+        title: Text(l10n.myTemplates),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -53,12 +54,12 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _templates == null || _templates!.isEmpty
-              ? _buildEmptyState(isZh)
-              : _buildTemplateList(isZh),
+              ? _buildEmptyState(l10n)
+              : _buildTemplateList(l10n),
     );
   }
 
-  Widget _buildEmptyState(bool isZh) {
+  Widget _buildEmptyState(AppLocalizations l10n) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -66,12 +67,12 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
           Icon(Icons.bookmark_border, size: 80, color: Colors.grey.shade400),
           const SizedBox(height: 16),
           Text(
-            isZh ? '暂无保存的模板' : 'No templates saved',
+            l10n.noTemplatesSaved,
             style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
           ),
           const SizedBox(height: 8),
           Text(
-            isZh ? '在旅游规划结果页面点击"收藏为模板"' : 'Save templates from travel plans',
+            l10n.saveFromTravelPlan,
             style: TextStyle(fontSize: 14, color: Colors.grey.shade500),
           ),
         ],
@@ -79,7 +80,7 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
     );
   }
 
-  Widget _buildTemplateList(bool isZh) {
+  Widget _buildTemplateList(AppLocalizations l10n) {
     return RefreshIndicator(
       onRefresh: _loadTemplates,
       child: ListView.builder(
@@ -87,18 +88,18 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
         itemCount: _templates!.length,
         itemBuilder: (context, index) {
           final template = _templates![index];
-          return _buildTemplateCard(template, isZh);
+          return _buildTemplateCard(template, l10n);
         },
       ),
     );
   }
 
-  Widget _buildTemplateCard(PlanTemplate template, bool isZh) {
+  Widget _buildTemplateCard(PlanTemplate template, AppLocalizations l10n) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 2,
       child: InkWell(
-        onTap: () => _applyTemplate(template, isZh),
+        onTap: () => _applyTemplate(template, l10n),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -120,7 +121,7 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () => _deleteTemplate(template, isZh),
+                    onPressed: () => _deleteTemplate(template, l10n),
                   ),
                 ],
               ),
@@ -135,7 +136,7 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
                   Icon(Icons.access_time, size: 14, color: Colors.grey.shade600),
                   const SizedBox(width: 4),
                   Text(
-                    isZh ? '使用 ${template.useCount} 次' : 'Used ${template.useCount} times',
+                    l10n.usedNTimes(template.useCount),
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                   const Spacer(),
@@ -160,8 +161,7 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
     );
   }
 
-  Future<void> _applyTemplate(PlanTemplate template, bool isZh) async {
-    // 显示加载对话框
+  Future<void> _applyTemplate(PlanTemplate template, AppLocalizations l10n) async {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -174,7 +174,7 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
               children: [
                 const CircularProgressIndicator(),
                 const SizedBox(height: 16),
-                Text(isZh ? '正在应用模板...' : 'Applying template...'),
+                Text(l10n.applyingTemplate),
               ],
             ),
           ),
@@ -186,40 +186,35 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
     final result = await apiService.applyTemplate(templateId: template.id);
 
     if (mounted) {
-      Navigator.pop(context); // 关闭加载对话框
+      Navigator.pop(context);
 
       if (result != null && result['success'] == true) {
-        // 返回规划结果到上一页
         context.pop(result['plan_result']);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isZh ? '应用模板失败' : 'Failed to apply template'),
+            content: Text(l10n.applyFailed),
           ),
         );
       }
     }
   }
 
-  Future<void> _deleteTemplate(PlanTemplate template, bool isZh) async {
+  Future<void> _deleteTemplate(PlanTemplate template, AppLocalizations l10n) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isZh ? '删除模板' : 'Delete Template'),
-        content: Text(
-          isZh
-              ? '确定要删除"${template.templateName}"吗？'
-              : 'Delete "${template.templateName}"?',
-        ),
+        title: Text(l10n.deleteTemplate),
+        content: Text(l10n.deleteTemplateConfirm(template.templateName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(isZh ? '取消' : 'Cancel'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: Text(isZh ? '删除' : 'Delete'),
+            child: Text(l10n.delete),
           ),
         ],
       ),
@@ -232,12 +227,12 @@ class _TemplateListScreenState extends State<TemplateListScreen> {
       if (mounted) {
         if (result != null && result['success'] == true) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isZh ? '模板已删除' : 'Template deleted')),
+            SnackBar(content: Text(l10n.templateDeleted)),
           );
-          _loadTemplates(); // 重新加载列表
+          _loadTemplates();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(isZh ? '删除失败' : 'Failed to delete')),
+            SnackBar(content: Text(l10n.deleteFailed)),
           );
         }
       }

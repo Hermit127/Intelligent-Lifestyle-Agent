@@ -3,16 +3,25 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 
 class PreferenceModeProvider extends ChangeNotifier {
-  static const Map<String, String> modeLabels = {
-    'conservative': '保守模式',
-    'standard': '标准模式',
-    'exploratory': '尝新模式',
+  static const Map<String, Map<String, String>> modeLabels = {
+    'conservative': {'zh': '保守模式', 'en': 'Conservative'},
+    'standard': {'zh': '标准模式', 'en': 'Standard'},
+    'exploratory': {'zh': '尝新模式', 'en': 'Exploratory'},
   };
 
-  static const Map<String, String> modeDescriptions = {
-    'conservative': '优先推荐用户过往好评、低风险选项',
-    'standard': '平衡新颖性与可靠性',
-    'exploratory': '侧重推荐小众特色产品',
+  static const Map<String, Map<String, String>> modeDescriptions = {
+    'conservative': {
+      'zh': '优先推荐用户过往好评、低风险选项',
+      'en': 'Prefer past favorites and low-risk options',
+    },
+    'standard': {
+      'zh': '平衡新颖性与可靠性',
+      'en': 'Balance novelty and reliability',
+    },
+    'exploratory': {
+      'zh': '侧重推荐小众特色产品',
+      'en': 'Focus on niche and unique finds',
+    },
   };
 
   /// Maps legacy frontend mode names to unified backend names.
@@ -28,8 +37,10 @@ class PreferenceModeProvider extends ChangeNotifier {
 
   String get mode => _mode;
   bool get loaded => _loaded;
-  String get label => modeLabels[_mode] ?? '标准模式';
-  String get description => modeDescriptions[_mode] ?? '';
+  String getLabel([String lang = 'en']) =>
+      modeLabels[_mode]?[lang] ?? modeLabels['standard']![lang]!;
+  String getDescription([String lang = 'en']) =>
+      modeDescriptions[_mode]?[lang] ?? '';
 
   /// The mode string to send as `recommendation_mode` / `attraction_mode`
   /// in API calls (backward-compatible with legacy frontend param names).

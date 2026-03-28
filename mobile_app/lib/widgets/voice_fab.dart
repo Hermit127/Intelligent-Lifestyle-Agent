@@ -103,7 +103,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       await _record.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
       if (mounted) setState(() {
         _recording = true;
-        _status = '正在录音…';
+        _status = AppLocalizations.of(context)!.recording;
       });
     } catch (e) {
       if (mounted) setState(() => _status = AppLocalizations.of(context)!.recordFailed(e.toString()));
@@ -159,7 +159,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       if (!mounted) return;
       setState(() => _loading = false);
       if (res is! Map<String, dynamic>) {
-        setState(() => _status = '响应格式异常，请重试');
+        setState(() => _status = AppLocalizations.of(context)!.responseFormatError);
         return;
       }
       final ok = res['success'] as bool? ?? false;
@@ -200,10 +200,10 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       if (picked == null) return;
       setState(() {
         _selectedImage = File(picked.path);
-        _status = '已选择图片，点击发送进行识别';
+        _status = AppLocalizations.of(context)!.imageSelected;
       });
     } catch (e) {
-      setState(() => _status = '选择图片失败: $e');
+      setState(() => _status = AppLocalizations.of(context)!.imageSelectFailed(e.toString()));
     }
   }
 
@@ -217,10 +217,10 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       if (picked == null) return;
       setState(() {
         _selectedImage = File(picked.path);
-        _status = '已拍摄照片，点击发送进行识别';
+        _status = AppLocalizations.of(context)!.photoTaken;
       });
     } catch (e) {
-      setState(() => _status = '拍照失败: $e');
+      setState(() => _status = AppLocalizations.of(context)!.photoTakeFailed(e.toString()));
     }
   }
 
@@ -228,7 +228,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
     if (_selectedImage == null) return;
     setState(() {
       _loading = true;
-      _status = '正在识别图片...';
+      _status = AppLocalizations.of(context)!.recognizingImage;
     });
     try {
       final bytes = await _selectedImage!.readAsBytes();
@@ -245,15 +245,15 @@ class _VoiceSheetState extends State<_VoiceSheet> {
       if (res is Map<String, dynamic>) {
         final ok = res['success'] as bool? ?? (res['dishes'] != null);
         if (ok) {
-          widget.onResult('/dining', res, '图片识别完成');
+          widget.onResult('/dining', res, AppLocalizations.of(context)!.imageRecognized);
           return;
         }
       }
-      setState(() => _status = '图片识别未返回有效结果');
+      setState(() => _status = AppLocalizations.of(context)!.imageNoResult);
     } catch (e) {
       if (mounted) setState(() {
         _loading = false;
-        _status = '图片识别失败: $e';
+        _status = AppLocalizations.of(context)!.imageRecognizeFailed(e.toString());
       });
     }
   }
@@ -334,7 +334,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
                     child: IconButton.outlined(
                       onPressed: _loading ? null : _pickImage,
                       icon: const Icon(Icons.photo_library),
-                      tooltip: '相册',
+                      tooltip: AppLocalizations.of(context)!.gallery,
                     ),
                   ),
                 if (!kIsWeb)
@@ -343,7 +343,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
                     child: IconButton.outlined(
                       onPressed: _loading ? null : _takePhoto,
                       icon: const Icon(Icons.camera_alt),
-                      tooltip: '拍照',
+                      tooltip: AppLocalizations.of(context)!.camera,
                     ),
                   ),
                 FilledButton(

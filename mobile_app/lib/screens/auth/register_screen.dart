@@ -153,21 +153,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '新用户福利',
-                                style: TextStyle(
+                                l10n.newUserBenefit,
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 14,
                                 ),
                               ),
-                              SizedBox(height: 2),
+                              const SizedBox(height: 2),
                               Text(
-                                '注册即送 500 Tokens',
-                                style: TextStyle(
+                                l10n.registerBonus,
+                                style: const TextStyle(
                                   color: Colors.green,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 16,

@@ -195,7 +195,7 @@ class ApiService {
       if (e.response?.statusCode == 400) {
         return {
           'success': false,
-          'message': e.response?.data['detail'] ?? '签到失败'
+          'message': e.response?.data['detail'] ?? 'Sign-in failed'
         };
       }
       return null;
@@ -335,9 +335,9 @@ class ApiService {
       }
       final status = e.response?.statusCode;
       if (status == 402) {
-        throw Exception(detail?.toString() ?? 'Token 余额不足，请先签到获取 Token');
+        throw Exception(detail?.toString() ?? 'Insufficient tokens, please sign in first');
       }
-      throw Exception(detail?.toString() ?? '创建旅游规划失败，请稍后再试');
+      throw Exception(detail?.toString() ?? 'Failed to create travel plan, please try again');
     } catch (e) {
       debugPrint('创建旅游规划失败: $e');
       rethrow;  // 抛出异常以便前端能正确处理错误信息
@@ -440,7 +440,7 @@ class ApiService {
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         debugPrint('⚠️ 旅行规划记录不存在，可能已删除。planId=$planId');
-        return {'success': false, 'message': '规划记录未找到'};
+        return {'success': false, 'message': 'Plan record not found'};
       }
       debugPrint('获取旅游规划详情失败: ${e.message}');
       return null;
@@ -798,7 +798,7 @@ class ApiService {
       return response.data as Map<String, dynamic>;
     } catch (e) {
       debugPrint('获取偏好模式失败: $e');
-      return {'mode': 'standard', 'description': '标准模式'};
+      return {'mode': 'standard', 'description': 'Standard'};
     }
   }
 

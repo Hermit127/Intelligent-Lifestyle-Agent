@@ -97,7 +97,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         if (!mounted) return;
         setState(() => _result = result);
       } else {
-        throw Exception('推荐失败');
+        throw Exception('Recommendation failed');
       }
     } catch (e) {
       if (mounted) {
@@ -183,10 +183,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             const SizedBox(height: 20),
             _buildSearchButton(l10n),
             const SizedBox(height: 24),
-            _buildEmergencyCallsCard(),
+            _buildEmergencyCallsCard(l10n),
             if (_result != null) ...[
               const SizedBox(height: 24),
-              _buildResults(),
+              _buildResults(l10n),
             ],
           ],
         ),
@@ -378,7 +378,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('当前位置', _emergencyRed),
+        _buildSectionTitle(l10n.currentLocation, _emergencyRed),
         const SizedBox(height: 14),
         LiquidGlassCard(
           borderRadius: 22,
@@ -401,13 +401,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('实时坐标',
-                        style: TextStyle(fontSize: 12, color: _labelText)),
+                    Text(l10n.liveCoordinates,
+                        style: const TextStyle(fontSize: 12, color: _labelText)),
                     const SizedBox(height: 4),
                     Text(
                       _currentPosition != null
                           ? '${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}'
-                          : '定位中...',
+                          : l10n.locating,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -428,14 +428,14 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     border: Border.all(
                         color: _emergencyRed.withValues(alpha: 0.25)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.navigation,
+                      const Icon(Icons.navigation,
                           size: 16, color: _emergencyRed),
-                      SizedBox(width: 4),
-                      Text('刷新位置',
-                          style: TextStyle(
+                      const SizedBox(width: 4),
+                      Text(l10n.refreshLocation,
+                          style: const TextStyle(
                             fontSize: 13,
                             color: _emergencyRed,
                             fontWeight: FontWeight.w600,
@@ -457,7 +457,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('描述您的情况', const Color(0xFFFFA726)),
+        _buildSectionTitle(l10n.describeYourSituationTitle, const Color(0xFFFFA726)),
         const SizedBox(height: 14),
         LiquidGlassCard(
           borderRadius: 22,
@@ -567,19 +567,19 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
   // ────────── Emergency calls card ──────────
 
-  Widget _buildEmergencyCallsCard() {
+  Widget _buildEmergencyCallsCard(AppLocalizations l10n) {
     return LiquidGlassCard(
       borderRadius: 20,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('🚨', style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
-              Text('紧急拨号',
-                  style: TextStyle(
+              const Text('🚨', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
+              Text(l10n.emergencyDial,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     color: _darkText,
@@ -588,7 +588,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ),
           const SizedBox(height: 16),
           _emergencyCallRow(
-            label: '医疗急救',
+            label: l10n.medicalEmergency,
             number: '120',
             iconBg: const Color(0xFFFDE8EA),
             iconColor: _emergencyRed,
@@ -596,7 +596,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ),
           const SizedBox(height: 12),
           _emergencyCallRow(
-            label: '报警求助',
+            label: l10n.policeHelp,
             number: '110',
             iconBg: const Color(0xFFE8F0FE),
             iconColor: const Color(0xFF5B7FFF),
@@ -668,7 +668,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
   // ────────── Results ──────────
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations l10n) {
     final services = _result!['services'] as List? ?? [];
     final scenario = _result!['scenario'] as Map<String, dynamic>?;
     final tips = _result!['emergency_tips'] as List? ?? [];
@@ -677,23 +677,23 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (scenario != null) ...[
-          _buildScenarioCard(scenario),
+          _buildScenarioCard(scenario, l10n),
           const SizedBox(height: 16),
         ],
         if (tips.isNotEmpty) ...[
-          _buildTipsCard(tips),
+          _buildTipsCard(tips, l10n),
           const SizedBox(height: 16),
         ],
         _buildSectionTitle(
-            '找到 ${services.length} 个服务点', const Color(0xFF5B7FFF)),
+            l10n.foundNServices(services.length), const Color(0xFF5B7FFF)),
         const SizedBox(height: 12),
         ...services
-            .map((s) => _buildServiceCard(s as Map<String, dynamic>)),
+            .map((s) => _buildServiceCard(s as Map<String, dynamic>, l10n)),
       ],
     );
   }
 
-  Widget _buildScenarioCard(Map<String, dynamic> scenario) {
+  Widget _buildScenarioCard(Map<String, dynamic> scenario, AppLocalizations l10n) {
     final description = scenario['description'] as String?;
     final severity = scenario['severity'] as String?;
 
@@ -722,8 +722,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
             children: [
               Icon(Icons.info_outline, color: accentColor, size: 22),
               const SizedBox(width: 8),
-              const Text('场景识别',
-                  style: TextStyle(
+              Text(l10n.scenarioRecognition,
+                  style: const TextStyle(
                       fontWeight: FontWeight.bold, color: _darkText)),
             ],
           ),
@@ -738,7 +738,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     );
   }
 
-  Widget _buildTipsCard(List tips) {
+  Widget _buildTipsCard(List tips, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -751,13 +751,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.warning_amber_rounded,
+              const Icon(Icons.warning_amber_rounded,
                   color: Color(0xFFFFA726), size: 22),
-              SizedBox(width: 8),
-              Text('重要提示',
-                  style: TextStyle(
+              const SizedBox(width: 8),
+              Text(l10n.importantTips,
+                  style: const TextStyle(
                       fontWeight: FontWeight.bold, color: _darkText)),
             ],
           ),
@@ -785,7 +785,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     );
   }
 
-  Widget _buildServiceCard(Map<String, dynamic> service) {
+  Widget _buildServiceCard(Map<String, dynamic> service, AppLocalizations l10n) {
     final name = service['name'] as String;
     final address = service['address'] as String?;
     final distance = service['distance'] as int;
@@ -802,22 +802,22 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       case 'hospital':
         icon = Icons.local_hospital;
         iconColor = _emergencyRed;
-        typeText = '医院';
+        typeText = l10n.hospitalType;
         break;
       case 'pharmacy':
         icon = Icons.medication;
         iconColor = const Color(0xFF34C759);
-        typeText = '药店';
+        typeText = l10n.pharmacyType;
         break;
       case 'convenience_store':
         icon = Icons.store;
         iconColor = const Color(0xFFFFA726);
-        typeText = '便利店';
+        typeText = l10n.convenienceStoreType;
         break;
       case 'gas_station':
         icon = Icons.local_gas_station;
         iconColor = const Color(0xFF5B7FFF);
-        typeText = '加油站';
+        typeText = l10n.gasStationType;
         break;
     }
 
@@ -874,7 +874,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   ),
                 ),
                 child: Text(
-                  isOpen ? '营业中' : '可能未营业',
+                  isOpen ? l10n.openNow : l10n.maybeClosed,
                   style: TextStyle(
                     color: isOpen
                         ? const Color(0xFF34C759)
@@ -906,7 +906,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
               const Icon(Icons.directions_walk,
                   size: 16, color: _labelText),
               const SizedBox(width: 6),
-              Text('距离 $distance米',
+              Text(l10n.distanceMeters(distance),
                   style: const TextStyle(
                       fontSize: 13, color: Color(0xFF6B7A8D))),
             ],

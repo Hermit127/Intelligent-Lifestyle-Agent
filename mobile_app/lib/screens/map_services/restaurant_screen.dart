@@ -22,11 +22,11 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   Map<String, dynamic>? _result;
   Position? _currentPosition;
 
-  final List<String> _quickTags = [
-    '#本地特色',
-    '#安静环境',
-    '#适合约会',
-    '#性价比高',
+  List<String> _getQuickTags(AppLocalizations l10n) => [
+    '#${l10n.localSpecialty}',
+    '#${l10n.quietEnvironment}',
+    '#${l10n.suitableForDate}',
+    '#${l10n.goodValue}',
   ];
 
   @override
@@ -99,7 +99,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
           _result = result;
         });
       } else {
-        throw Exception('推荐失败');
+        throw Exception('Recommendation failed');
       }
     } catch (e) {
       if (mounted) {
@@ -118,7 +118,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   }
 
   Future<void> _openMapForRestaurant(Map<String, dynamic> restaurant) async {
-    final name = restaurant['name'] as String? ?? '目标地点';
+    final l10n = AppLocalizations.of(context)!;
+    final name = restaurant['name'] as String? ?? l10n.targetLocation;
     String? link = restaurant['amap_link'] as String?;
 
     final location = restaurant['location'];
@@ -133,7 +134,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     if (link == null || link.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未找到可用定位链接')),
+        SnackBar(content: Text(l10n.noLocationLink)),
       );
       return;
     }
@@ -142,7 +143,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     if (uri == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('定位链接格式无效')),
+        SnackBar(content: Text(l10n.invalidLocationLink)),
       );
       return;
     }
@@ -150,13 +151,14 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('无法打开地图: $name')),
+        SnackBar(content: Text(l10n.cannotOpenMap(name))),
       );
     }
   }
 
   void _jumpToMenuRecognition(Map<String, dynamic> restaurant) {
-    final name = restaurant['name'] as String? ?? '推荐餐厅';
+    final l10n = AppLocalizations.of(context)!;
+    final name = restaurant['name'] as String? ?? l10n.recommendedRestaurant;
     context.go('/dining', extra: {'restaurant_name': name});
   }
 
@@ -229,7 +231,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
             ],
             if (_result != null) ...[
               const SizedBox(height: 24),
-              _buildResults(),
+              _buildResults(l10n),
             ],
           ],
         ),
@@ -374,7 +376,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('实时定位', const Color(0xFF5B7FFF)),
+        _buildSectionTitle(l10n.liveLocation, const Color(0xFF5B7FFF)),
         const SizedBox(height: 14),
         LiquidGlassCard(
           borderRadius: 22,
@@ -397,9 +399,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '当前坐标',
-                      style: TextStyle(
+                    Text(
+                      l10n.currentCoordinates,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFF8E9BB5),
                       ),
@@ -408,7 +410,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                     Text(
                       _currentPosition != null
                           ? '${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}'
-                          : '定位中...',
+                          : l10n.locating,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -430,15 +432,15 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       color: const Color(0xFF5B7FFF).withValues(alpha: 0.25),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.navigation,
+                      const Icon(Icons.navigation,
                           size: 16, color: Color(0xFF5B7FFF)),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        '刷新位置',
-                        style: TextStyle(
+                        l10n.refreshLocation,
+                        style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF5B7FFF),
                           fontWeight: FontWeight.w600,
@@ -461,7 +463,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('您的饮食需求', const Color(0xFFFFA726)),
+        _buildSectionTitle(l10n.yourDietaryNeedsTitle, const Color(0xFFFFA726)),
         const SizedBox(height: 14),
         LiquidGlassCard(
           borderRadius: 22,
@@ -518,7 +520,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: _quickTags.map((tag) {
+                  children: _getQuickTags(l10n).map((tag) {
                     final isActive = _textController.text.contains(tag);
                     return GestureDetector(
                       onTap: () {
@@ -631,9 +633,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   Widget _buildExamplesCard(AppLocalizations l10n) {
     final examples = [
-      '我想吃附近的网红火锅店',
-      '推荐一些现在还没关门的深夜食堂',
-      '带孩子吃饭，需要有儿童游乐区',
+      l10n.searchExample1,
+      l10n.searchExample2,
+      l10n.searchExample3,
     ];
     return LiquidGlassCard(
       borderRadius: 20,
@@ -641,13 +643,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('💡', style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
+              const Text('💡', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
               Text(
-                '试试这样搜索',
-                style: TextStyle(
+                l10n.trySearching,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                   color: Color(0xFF1A2B3C),
@@ -737,7 +739,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   // ────────── Results ──────────
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations l10n) {
     final restaurants = _result!['restaurants'] as List? ?? [];
     final summary = _result!['recommendation_summary'] as String?;
     final intent = _result!['intent'] as Map<String, dynamic>?;
@@ -782,42 +784,42 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
         ],
 
         if (intent != null) ...[
-          _buildIntentCard(intent),
+          _buildIntentCard(intent, l10n),
           const SizedBox(height: 16),
         ],
 
         if (comparisonTable.isNotEmpty) ...[
-          _buildComparisonSection(comparisonTable),
+          _buildComparisonSection(comparisonTable, l10n),
           const SizedBox(height: 16),
         ],
 
         if (attractions.isNotEmpty) ...[
-          _buildAttractionsSection(attractions),
+          _buildAttractionsSection(attractions, l10n),
           const SizedBox(height: 16),
         ],
 
         _buildSectionTitle(
-            '为您找到 ${restaurants.length} 家餐厅', const Color(0xFF5B7FFF)),
+            l10n.foundNRestaurants(restaurants.length), const Color(0xFF5B7FFF)),
         const SizedBox(height: 12),
         ...restaurants
-            .map((r) => _buildRestaurantCard(r as Map<String, dynamic>)),
+            .map((r) => _buildRestaurantCard(r as Map<String, dynamic>, l10n)),
       ],
     );
   }
 
-  Widget _buildIntentCard(Map<String, dynamic> intent) {
+  Widget _buildIntentCard(Map<String, dynamic> intent, AppLocalizations l10n) {
     return LiquidGlassCard(
       borderRadius: 18,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.psychology, size: 20, color: Color(0xFF5B7FFF)),
-              SizedBox(width: 8),
-              Text('理解您的需求',
-                  style: TextStyle(
+              const Icon(Icons.psychology, size: 20, color: Color(0xFF5B7FFF)),
+              const SizedBox(width: 8),
+              Text(l10n.understandNeeds,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF1A2B3C),
                   )),
@@ -830,14 +832,14 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
             children: [
               if (intent['cuisine_type'] != null)
                 _intentChip(
-                    '菜系: ${intent['cuisine_type']}', Icons.restaurant_menu),
+                    l10n.cuisineType(intent['cuisine_type']!), Icons.restaurant_menu),
               if (intent['taste_preference'] != null)
                 _intentChip(
-                    '口味: ${_getTasteText(intent['taste_preference'])}',
+                    l10n.tastePreference(_getTasteText(intent['taste_preference'], l10n)),
                     Icons.local_dining),
               if (intent['budget_range'] != null)
                 _intentChip(
-                    '预算: ${_getBudgetText(intent['budget_range'])}',
+                    l10n.budgetRange(_getBudgetText(intent['budget_range'], l10n)),
                     Icons.attach_money),
             ],
           ),
@@ -867,31 +869,31 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     );
   }
 
-  String _getTasteText(String taste) {
+  String _getTasteText(String taste, AppLocalizations l10n) {
     switch (taste) {
       case 'light':
-        return '清淡';
+        return l10n.tasteLight;
       case 'heavy':
-        return '重口味';
+        return l10n.tasteHeavy;
       default:
-        return '普通';
+        return l10n.tasteNormal;
     }
   }
 
-  String _getBudgetText(String budget) {
+  String _getBudgetText(String budget, AppLocalizations l10n) {
     switch (budget) {
       case 'low':
-        return '经济实惠';
+        return l10n.budgetLow;
       case 'medium':
-        return '中等消费';
+        return l10n.budgetMedium;
       case 'high':
-        return '高端消费';
+        return l10n.budgetHigh;
       default:
         return budget;
     }
   }
 
-  Widget _buildRestaurantCard(Map<String, dynamic> restaurant) {
+  Widget _buildRestaurantCard(Map<String, dynamic> restaurant, AppLocalizations l10n) {
     final name = restaurant['name'] as String;
     final address = restaurant['address'] as String?;
     final distance = restaurant['distance'] as int;
@@ -981,14 +983,14 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
               const Icon(Icons.directions_walk,
                   size: 16, color: Color(0xFF8E9BB5)),
               const SizedBox(width: 6),
-              Text('距离 $distance米',
+              Text(l10n.distanceMeterLabel(distance),
                   style: const TextStyle(
                       fontSize: 13, color: Color(0xFF6B7A8D))),
               if (cost != null) ...[
                 const SizedBox(width: 16),
                 const Icon(Icons.attach_money,
                     size: 16, color: Color(0xFF8E9BB5)),
-                Text('人均 $cost元',
+                Text(l10n.perPersonCost(cost!),
                     style: const TextStyle(
                         fontSize: 13, color: Color(0xFF6B7A8D))),
               ],
@@ -1042,7 +1044,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () => _openMapForRestaurant(restaurant),
                   icon: const Icon(Icons.near_me_rounded, size: 16),
-                  label: const Text('地图定位'),
+                  label: Text(l10n.mapLocation),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1050,7 +1052,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () => _jumpToMenuRecognition(restaurant),
                   icon: const Icon(Icons.camera_alt_rounded, size: 16),
-                  label: const Text('去识别菜单'),
+                  label: Text(l10n.goScanMenu),
                 ),
               ),
             ],
@@ -1060,7 +1062,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     );
   }
 
-  Widget _buildComparisonSection(List comparisonTable) {
+  Widget _buildComparisonSection(List comparisonTable, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1070,9 +1072,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '货比三家',
-            style: TextStyle(
+          Text(
+            l10n.compareRestaurants,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF1A2B3C),
@@ -1082,7 +1084,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
           ...comparisonTable.map((item) {
             final row = item as Map<String, dynamic>;
             final rank = row['rank']?.toString() ?? '-';
-            final name = row['name']?.toString() ?? '未知餐厅';
+            final name = row['name']?.toString() ?? l10n.unknownRestaurant;
             final rating = row['rating']?.toString() ?? '-';
             final cost = row['cost']?.toString() ?? '-';
             final distance = row['distance'];
@@ -1120,7 +1122,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     );
   }
 
-  Widget _buildAttractionsSection(List attractions) {
+  Widget _buildAttractionsSection(List attractions, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1130,9 +1132,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '附近景点评分',
-            style: TextStyle(
+          Text(
+            l10n.nearbyAttractionRating,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Color(0xFF1A2B3C),
@@ -1141,7 +1143,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
           const SizedBox(height: 10),
           ...attractions.take(3).map((item) {
             final row = item as Map<String, dynamic>;
-            final name = row['name']?.toString() ?? '景点';
+            final name = row['name']?.toString() ?? l10n.attractionLabel;
             final rating = row['rating']?.toString() ?? '-';
             final imageUrl = row['image_url'] as String?;
             return Container(

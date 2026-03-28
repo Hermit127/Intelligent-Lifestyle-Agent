@@ -511,7 +511,7 @@ class _TravelScreenState extends State<TravelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('需求详情', const Color(0xFF5B7FFF)),
+        _buildSectionTitle(l10n.requirementDetails, const Color(0xFF5B7FFF)),
         const SizedBox(height: 14),
         Container(
           decoration: BoxDecoration(
@@ -557,7 +557,7 @@ class _TravelScreenState extends State<TravelScreen> {
               const SizedBox(height: 14),
               _buildNeumorphicInputField(
                 controller: _preferencesController,
-                hintText: '个人偏好（选填）',
+                hintText: l10n.personalPreference,
                 icon: Icons.favorite,
                 iconColor: const Color(0xFFFF6B8A),
                 maxLines: 1,
@@ -631,7 +631,7 @@ class _TravelScreenState extends State<TravelScreen> {
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
-                  tooltip: '清空输入',
+                  tooltip: AppLocalizations.of(context)!.clearInput,
                   icon: const Icon(Icons.clear_rounded, size: 18),
                   onPressed: () {
                     controller.clear();
@@ -649,18 +649,19 @@ class _TravelScreenState extends State<TravelScreen> {
   }
 
   Widget _buildAttractionModeSection() {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('景点推荐模式', const Color(0xFF9B6FFF)),
+        _buildSectionTitle(l10n.attractionRecommendMode, const Color(0xFF9B6FFF)),
         const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
               child: _buildAttractionModeChip(
                 icon: '🔍',
-                label: '尝鲜模式',
-                subtitle: '小众景点',
+                label: l10n.exploratoryMode,
+                subtitle: l10n.nicheAttractions,
                 value: 'exploratory',
                 themeColor: const Color(0xFF4ECDC4),
               ),
@@ -669,8 +670,8 @@ class _TravelScreenState extends State<TravelScreen> {
             Expanded(
               child: _buildAttractionModeChip(
                 icon: '🛡️',
-                label: '保守模式',
-                subtitle: '基于偏好',
+                label: l10n.conservativeMode,
+                subtitle: l10n.basedOnPreference,
                 value: 'conservative',
                 themeColor: const Color(0xFF5B8DEF),
               ),
@@ -679,8 +680,8 @@ class _TravelScreenState extends State<TravelScreen> {
             Expanded(
               child: _buildAttractionModeChip(
                 icon: '⚖️',
-                label: '标准模式',
-                subtitle: '官方推荐',
+                label: l10n.standardMode,
+                subtitle: l10n.officialRecommend,
                 value: 'standard',
                 themeColor: const Color(0xFF9B6FFF),
               ),
@@ -692,12 +693,13 @@ class _TravelScreenState extends State<TravelScreen> {
   }
 
   Widget _buildDaysSelector() {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            _buildSectionTitle('旅游天数', const Color(0xFFFFA726)),
+            _buildSectionTitle(l10n.travelDays, const Color(0xFFFFA726)),
             const Spacer(),
             Container(
               padding:
@@ -707,7 +709,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                '$_selectedDays天',
+                l10n.daysSuffix(_selectedDays),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
@@ -773,30 +775,15 @@ class _TravelScreenState extends State<TravelScreen> {
                           ),
                         ),
                       Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '$days',
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.bold,
-                                color: isSelected
-                                    ? Colors.white
-                                    : const Color(0xFF6B7A8D),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '天',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isSelected
-                                    ? Colors.white.withOpacity(0.85)
-                                    : const Color(0xFF9AA8B8),
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          l10n.daysSuffix(days),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: isSelected
+                                ? Colors.white
+                                : const Color(0xFF6B7A8D),
+                          ),
                         ),
                       ),
                     ],
@@ -811,6 +798,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
 
   Widget _buildPlanTypeHintBar() {
+    final l10n = AppLocalizations.of(context)!;
     return GestureDetector(
       onTap: _showPlanTypeSelector,
       child: Container(
@@ -830,7 +818,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 Icons.auto_awesome, size: 18, color: Color(0xFF5B7FFF)),
             const SizedBox(width: 8),
             Text(
-              _getPlanTypeLabel(),
+              _getPlanTypeLabel(l10n),
               style: const TextStyle(
                 color: Color(0xFF5B7FFF),
                 fontSize: 14,
@@ -916,13 +904,13 @@ class _TravelScreenState extends State<TravelScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Text('💡', style: TextStyle(fontSize: 20)),
-              SizedBox(width: 8),
+              const Text('💡', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 8),
               Text(
-                '试试这样说',
-                style: TextStyle(
+                l10n.trySaying,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                   color: Color(0xFF1A2B3C),
@@ -1026,21 +1014,21 @@ class _TravelScreenState extends State<TravelScreen> {
                 child: const Icon(Icons.hotel, color: Colors.white, size: 28),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '推荐附近酒店',
-                      style: TextStyle(
+                      AppLocalizations.of(context)!.recommendNearbyHotel,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      '基于行程自动推荐合适的住宿',
-                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                      AppLocalizations.of(context)!.autoRecommendHotelDesc,
+                      style: const TextStyle(fontSize: 14, color: Colors.grey),
                     ),
                   ],
                 ),
@@ -1256,6 +1244,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
 
   Widget _buildMealRecommendations() {
+    final l10n = AppLocalizations.of(context)!;
     final crossDomain = _planResult?['cross_domain_linkage'] as Map<String, dynamic>?;
     final meals = (_planResult?['meal_spot_insertions'] as List?) ?? (crossDomain?['meal_insertions'] as List? ?? []);
     final balanceNotes = (_planResult?['travel_dining_balance_notes'] as List?) ?? (crossDomain?['balance_notes'] as List? ?? []);
@@ -1266,12 +1255,12 @@ class _TravelScreenState extends State<TravelScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 20),
-        _buildResultSectionHeader('餐饮推荐', const Color(0xFFFF6B35),
+        _buildResultSectionHeader(l10n.diningRecommend, const Color(0xFFFF6B35),
             icon: Icons.restaurant_rounded),
         ...meals.map((meal) {
           final m = meal as Map<String, dynamic>? ?? {};
           final mealType = m['meal_type'] ?? 'lunch';
-          final mealLabel = {'breakfast': '早餐', 'lunch': '午餐', 'dinner': '晚餐'}[mealType] ?? mealType;
+          final mealLabel = {'breakfast': l10n.breakfastLabel, 'lunch': l10n.lunchLabel, 'dinner': l10n.dinnerLabel}[mealType] ?? mealType;
           final mealIcon = {'breakfast': Icons.free_breakfast_rounded, 'lunch': Icons.lunch_dining_rounded, 'dinner': Icons.dinner_dining_rounded}[mealType] ?? Icons.restaurant_rounded;
 
           return _buildResultCard(
@@ -1321,7 +1310,7 @@ class _TravelScreenState extends State<TravelScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            '人均约 ${m['estimated_cost']} 元',
+                            l10n.perPersonAbout(m['estimated_cost'].toString()),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFFE8870E),
@@ -1389,6 +1378,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Widget _buildDualPlanToggle() {
+    final l10n = AppLocalizations.of(context)!;
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: _buildResultCard(
@@ -1396,9 +1386,9 @@ class _TravelScreenState extends State<TravelScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '双方案切换',
-              style: TextStyle(
+            Text(
+              l10n.dualPlanSwitch,
+              style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
                 color: Color(0xFF1C1C1E),
@@ -1410,7 +1400,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 Expanded(
                   child: _buildPlanToggleButton(
                     icon: Icons.wb_sunny_rounded,
-                    label: '晴天方案',
+                    label: l10n.sunnyPlan,
                     isActive: _activePlanView == 'sunny',
                     color: const Color(0xFFFF9500),
                     onTap: () {
@@ -1425,7 +1415,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 Expanded(
                   child: _buildPlanToggleButton(
                     icon: Icons.umbrella_rounded,
-                    label: '雨天方案',
+                    label: l10n.rainyPlan,
                     isActive: _activePlanView == 'rainy',
                     color: const Color(0xFF007AFF),
                     onTap: () {
@@ -1446,15 +1436,15 @@ class _TravelScreenState extends State<TravelScreen> {
                   color: const Color(0xFFE3F0FF),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded,
+                    const Icon(Icons.info_outline_rounded,
                         size: 16, color: Color(0xFF007AFF)),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '雨天方案已优先室内景点，并缩短户外停留时间',
-                        style: TextStyle(
+                        l10n.rainyPlanNote,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Color(0xFF425466),
                         ),
@@ -1582,6 +1572,7 @@ class _TravelScreenState extends State<TravelScreen> {
     final title = activity['title']?.toString() ?? '';
     final description = activity['description']?.toString();
     final duration = activity['duration']?.toString();
+    final l10n = AppLocalizations.of(context)!;
     final durationReason = activity['visit_duration_reason']?.toString();
     final durationSource = activity['visit_duration_source']?.toString();
     final confidenceRaw = activity['visit_duration_confidence'];
@@ -1759,7 +1750,7 @@ class _TravelScreenState extends State<TravelScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '时长依据: ${durationReason ?? '模型与规则综合估算'}',
+                            l10n.durationBasis(durationReason ?? l10n.modelAndRuleEstimate),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF425466),
@@ -1768,7 +1759,7 @@ class _TravelScreenState extends State<TravelScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '来源: ${_mapDurationSourceLabel(durationSource)}${confidence != null ? ' · 置信度 ${(confidence * 100).clamp(0, 100).toStringAsFixed(0)}%' : ''}',
+                            '${l10n.sourceLabel} ${_mapDurationSourceLabel(durationSource, l10n)}${confidence != null ? ' · ${l10n.confidenceLabel} ${(confidence * 100).clamp(0, 100).toStringAsFixed(0)}%' : ''}',
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF6B7C93),
@@ -1789,7 +1780,7 @@ class _TravelScreenState extends State<TravelScreen> {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              address ?? '查看地图位置',
+                              address ?? l10n.viewMapLocation,
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: Color(0xFFE8870E),
@@ -1808,20 +1799,20 @@ class _TravelScreenState extends State<TravelScreen> {
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () => _openUrl(ticketLink),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.confirmation_number_outlined,
+                          const Icon(Icons.confirmation_number_outlined,
                               size: 16, color: Color(0xFF007AFF)),
-                          SizedBox(width: 4),
+                          const SizedBox(width: 4),
                           Text(
-                            '在线购票',
-                            style: TextStyle(
+                            l10n.buyTicketsOnline,
+                            style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF007AFF),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded,
+                          const Icon(Icons.chevron_right_rounded,
                               size: 20, color: Color(0xFF007AFF)),
                         ],
                       ),
@@ -1836,19 +1827,18 @@ class _TravelScreenState extends State<TravelScreen> {
     );
   }
 
-  String _mapDurationSourceLabel(String? source) {
+  String _mapDurationSourceLabel(String? source, AppLocalizations l10n) {
     final value = (source ?? '').trim().toLowerCase();
-    if (value.isEmpty) return '规则估算';
-    if (value.contains('web')) return '联网检索+模型';
-    if (value.contains('experience')) return '模型经验估算';
-    return source ?? '规则估算';
+    if (value.isEmpty) return l10n.ruleEstimate;
+    if (value.contains('web')) return l10n.webSearchAndModel;
+    if (value.contains('experience')) return l10n.modelEstimate;
+    return source ?? l10n.ruleEstimate;
   }
   
   void _openUrl(String url) async {
-    // 使用 url_launcher 打开链接
-    // 这里简化处理，实际应该使用 url_launcher 包
+    final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('打开链接: $url')),
+      SnackBar(content: Text('${l10n.openLinkLabel}$url')),
     );
   }
   
@@ -1870,9 +1860,10 @@ class _TravelScreenState extends State<TravelScreen> {
                 value: provider.isLearningMode,
                 onChanged: (_) {
                   provider.toggleMode();
+                  final l10n = AppLocalizations.of(context)!;
                   final message = provider.isLearningMode 
-                      ? '学习模式已开启' 
-                      : '普通模式';
+                      ? l10n.learningModeEnabled 
+                      : l10n.normalMode;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(message),
@@ -1892,6 +1883,7 @@ class _TravelScreenState extends State<TravelScreen> {
   Widget _buildLearningInsightsSection() {
     if (_learningInsights == null) return const SizedBox.shrink();
     
+    final l10n = AppLocalizations.of(context)!;
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
     
     return Column(
@@ -1910,7 +1902,7 @@ class _TravelScreenState extends State<TravelScreen> {
                         color: Color(0xFFFFB300), size: 22),
                     const SizedBox(width: 10),
                     Text(
-                      isZh ? '决策标签' : 'Decision Tags',
+                      l10n.decisionTags,
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -1983,7 +1975,7 @@ class _TravelScreenState extends State<TravelScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    isZh ? '关键考虑因素' : 'Key Factors',
+                    l10n.keyConsiderations,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -2019,13 +2011,13 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
           ),
         ),
-        _buildReasoningStepsSection(isZh),
+        _buildReasoningStepsSection(isZh, l10n),
         _buildSaveTemplateButton(),
       ],
     );
   }
   
-  Widget _buildReasoningStepsSection(bool isZh) {
+  Widget _buildReasoningStepsSection(bool isZh, AppLocalizations l10n) {
     if (_learningInsights == null) return const SizedBox.shrink();
 
     return Padding(
@@ -2058,7 +2050,7 @@ class _TravelScreenState extends State<TravelScreen> {
                   color: Colors.white, size: 20),
             ),
             title: Text(
-              isZh ? '查看规划思考过程' : 'View Reasoning Process',
+              l10n.viewPlanThinking,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -2137,7 +2129,7 @@ class _TravelScreenState extends State<TravelScreen> {
                         size: 20, color: Color(0xFFFF9500)),
                     const SizedBox(width: 8),
                     Text(
-                      isZh ? '备选方案' : 'Alternatives',
+                      l10n.alternativePlan,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 15,
@@ -2182,6 +2174,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   void _showTagExplanation(DecisionTag tag, bool isZh) {
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -2196,7 +2189,7 @@ class _TravelScreenState extends State<TravelScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(isZh ? '知道了' : 'Got it'),
+            child: Text(l10n.gotIt),
           ),
         ],
       ),
@@ -2206,7 +2199,7 @@ class _TravelScreenState extends State<TravelScreen> {
   Widget _buildSaveTemplateButton() {
     if (_planResult == null) return const SizedBox.shrink();
 
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final l10n = AppLocalizations.of(context)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -2222,7 +2215,7 @@ class _TravelScreenState extends State<TravelScreen> {
                   size: 20, color: Color(0xFF007AFF)),
               const SizedBox(width: 10),
               Text(
-                isZh ? '收藏为我的模板' : 'Save as Template',
+                l10n.saveAsTemplate,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -2237,28 +2230,28 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Future<void> _saveAsTemplate() async {
-    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController();
     
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(isZh ? '保存模板' : 'Save Template'),
+        title: Text(l10n.saveTemplate),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
-            hintText: isZh ? '例如：周末亲子苏州游' : 'e.g., Weekend family trip',
-            labelText: isZh ? '模板名称' : 'Template Name',
+            hintText: l10n.egTemplateName,
+            labelText: l10n.templateNameLabel,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(isZh ? '取消' : 'Cancel'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(isZh ? '保存' : 'Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -2273,23 +2266,23 @@ class _TravelScreenState extends State<TravelScreen> {
       
       if (saveResult != null && saveResult['success'] == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isZh ? '模板已保存' : 'Template saved')),
+          SnackBar(content: Text(l10n.templateSaved)),
         );
       }
     }
   }
   
-  String _getPlanTypeLabel() {
+  String _getPlanTypeLabel(AppLocalizations l10n) {
     switch (_selectedPlanType) {
       case 'sunny':
-        return '方案：仅晴天（50 Tokens）';
+        return l10n.planSunnyOnly;
       case 'rainy':
-        return '方案：仅雨天（50 Tokens）';
+        return l10n.planRainyOnly;
       case 'both':
-        return '方案：双方案（100 Tokens）';
+        return l10n.planDual;
       case 'auto':
       default:
-        return '方案：智能推荐';
+        return l10n.planSmartRecommend;
     }
   }
   
@@ -2391,8 +2384,9 @@ class _TravelScreenState extends State<TravelScreen> {
   
   /// 地图展示区域 - 使用静态地图图片
   Widget _buildMapSection() {
-    final attractions = _collectAttractionMapPoints();
-    final restaurants = _collectRestaurantMapPoints();
+    final l10n = AppLocalizations.of(context)!;
+    final attractions = _collectAttractionMapPoints(l10n);
+    final restaurants = _collectRestaurantMapPoints(l10n);
     final mapConfig = _planResult?['map_config'];
 
     if (attractions.isEmpty && restaurants.isEmpty) {
@@ -2443,13 +2437,13 @@ class _TravelScreenState extends State<TravelScreen> {
           children: [
             const Icon(Icons.place, color: Colors.blue),
             const SizedBox(width: 8),
-            const Text(
-              '行程地图',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              l10n.itineraryMap,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             Text(
-              '景点 ${attractions.length} · 餐馆 ${restaurants.length}',
+              '${l10n.attractionLabel2} ${attractions.length} · ${l10n.restaurantLabel} ${restaurants.length}',
               style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
             ),
           ],
@@ -2460,7 +2454,7 @@ class _TravelScreenState extends State<TravelScreen> {
           runSpacing: 8,
           children: [
             ChoiceChip(
-              label: const Text('全部点位'),
+              label: Text(l10n.allPoints),
               selected: _selectedMapPointKey == 'all',
               onSelected: (_) {
                 setState(() {
@@ -2470,7 +2464,7 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
             ...attractions.take(8).map((item) {
               final point = item as Map<String, dynamic>;
-              final label = point['name']?.toString() ?? '景点';
+              final label = point['name']?.toString() ?? l10n.attractionLabel2;
               final key = point['key']?.toString() ?? '';
               return ChoiceChip(
                 label: Text(label, overflow: TextOverflow.ellipsis),
@@ -2495,7 +2489,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 });
               },
             ),
-            const Text('地图显示餐馆标记'),
+            Text(l10n.mapShowRestaurantMarkers),
           ],
         ),
         const SizedBox(height: 12),
@@ -2517,6 +2511,7 @@ class _TravelScreenState extends State<TravelScreen> {
                     markers: _buildMapMarkers(
                       attractions.cast<Map<String, dynamic>>(),
                       displayRestaurants.cast<Map<String, dynamic>>(),
+                      l10n,
                     ),
                   )
                 : Image.network(
@@ -2538,7 +2533,7 @@ class _TravelScreenState extends State<TravelScreen> {
                               Icon(Icons.map, size: 48, color: Colors.grey.shade400),
                               const SizedBox(height: 8),
                               Text(
-                                '地图加载失败',
+                                l10n.mapLoadFailed,
                                 style: TextStyle(color: Colors.grey.shade600),
                               ),
                               const SizedBox(height: 10),
@@ -2553,7 +2548,7 @@ class _TravelScreenState extends State<TravelScreen> {
                                   );
                                 },
                                 icon: const Icon(Icons.open_in_browser, size: 16),
-                                label: const Text('浏览器打开地图'),
+                                label: Text(l10n.openMapInBrowser),
                               ),
                             ],
                           ),
@@ -2579,7 +2574,7 @@ class _TravelScreenState extends State<TravelScreen> {
           const SizedBox(height: 12),
 
           // AI路线推荐卡片
-          _buildRouteRecommendation(_planResult?['attractions'] as List? ?? []),
+          _buildRouteRecommendation(_planResult?['attractions'] as List? ?? [], l10n),
           const SizedBox(height: 12),
         ],
 
@@ -2596,7 +2591,7 @@ class _TravelScreenState extends State<TravelScreen> {
             separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade200),
             itemBuilder: (context, index) {
               final attrMap = attractions[index] as Map<String, dynamic>? ?? {};
-              final name = attrMap['name']?.toString() ?? '未知景点';
+              final name = attrMap['name']?.toString() ?? l10n.unknownAttraction;
               final address = attrMap['address']?.toString();
               final visitTime = attrMap['visit_time']?.toString();
               final rating = attrMap['rating']?.toString();
@@ -2696,12 +2691,12 @@ class _TravelScreenState extends State<TravelScreen> {
                         children: [
                           if ((rating ?? '').isNotEmpty)
                             Text(
-                              '评分 $rating',
+                              '${l10n.ratingLabel} $rating',
                               style: TextStyle(fontSize: 12, color: Colors.amber.shade800),
                             ),
                           if (socialHeat != null)
                             Text(
-                              '小红书热度 ${socialHeat.toString()}',
+                              '${l10n.xiaohongshuPopularity} ${socialHeat.toString()}',
                               style: TextStyle(fontSize: 12, color: Colors.pink.shade700),
                             ),
                         ],
@@ -2736,7 +2731,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 final item = restaurants[index] as Map<String, dynamic>? ?? {};
                 return ListTile(
                   leading: const Text('🍜', style: TextStyle(fontSize: 24)),
-                  title: Text(item['name']?.toString() ?? '推荐餐馆'),
+                  title: Text(item['name']?.toString() ?? l10n.recommendedRestaurants),
                   subtitle: Text(item['address']?.toString() ?? ''),
                 );
               },
@@ -2758,7 +2753,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 );
               },
               icon: const Icon(Icons.open_in_browser, size: 16),
-              label: const Text('在浏览器查看完整地图'),
+              label: Text(l10n.viewFullMapInBrowser),
             ),
           ),
         ],
@@ -2767,7 +2762,7 @@ class _TravelScreenState extends State<TravelScreen> {
     );
   }
 
-  List<Map<String, dynamic>> _collectAttractionMapPoints() {
+  List<Map<String, dynamic>> _collectAttractionMapPoints(AppLocalizations l10n) {
     final List<Map<String, dynamic>> points = [];
     final seen = <String>{};
 
@@ -2779,7 +2774,7 @@ class _TravelScreenState extends State<TravelScreen> {
       final lat = _toDouble(location['latitude']);
       final lng = _toDouble(location['longitude']);
       if (lat == null || lng == null) continue;
-      final name = attr['name']?.toString() ?? '景点${i + 1}';
+      final name = attr['name']?.toString() ?? l10n.attractionN(i + 1);
       final key = 'attr_$i';
       points.add({
         'key': key,
@@ -2804,7 +2799,7 @@ class _TravelScreenState extends State<TravelScreen> {
         final lat = _toDouble(coords['latitude']);
         final lng = _toDouble(coords['longitude']);
         if (lat == null || lng == null) continue;
-        final name = act['title']?.toString() ?? '行程点位';
+        final name = act['title']?.toString() ?? l10n.itineraryPoints;
         final sign = '$name:${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}';
         if (seen.contains(sign)) continue;
         points.add({
@@ -2823,7 +2818,7 @@ class _TravelScreenState extends State<TravelScreen> {
     return points;
   }
 
-  List<Map<String, dynamic>> _collectRestaurantMapPoints() {
+  List<Map<String, dynamic>> _collectRestaurantMapPoints(AppLocalizations l10n) {
     final List<Map<String, dynamic>> points = [];
     final meals = _planResult?['meal_spot_insertions'] as List? ?? [];
     for (int i = 0; i < meals.length; i++) {
@@ -2835,7 +2830,7 @@ class _TravelScreenState extends State<TravelScreen> {
       if (lat == null || lng == null) continue;
       points.add({
         'key': 'meal_$i',
-        'name': item['restaurant_name']?.toString() ?? '推荐餐馆',
+        'name': item['restaurant_name']?.toString() ?? l10n.recommendedRestaurants,
         'lat': lat,
         'lng': lng,
         'address': item['address']?.toString() ?? '',
@@ -2848,6 +2843,7 @@ class _TravelScreenState extends State<TravelScreen> {
   List<MapMarker> _buildMapMarkers(
     List<Map<String, dynamic>> attractions,
     List<Map<String, dynamic>> restaurants,
+    AppLocalizations l10n,
   ) {
     final markers = <MapMarker>[];
     for (int i = 0; i < attractions.length; i++) {
@@ -2859,7 +2855,7 @@ class _TravelScreenState extends State<TravelScreen> {
         MapMarker(
           lat: lat,
           lng: lng,
-          title: item['name']?.toString() ?? '景点',
+          title: item['name']?.toString() ?? l10n.attractionLabel2,
           order: i + 1,
         ),
       );
@@ -2873,7 +2869,7 @@ class _TravelScreenState extends State<TravelScreen> {
         MapMarker(
           lat: lat,
           lng: lng,
-          title: '餐馆: ${item['name']?.toString() ?? '推荐餐馆'}',
+          title: '${l10n.restaurantPrefix}${item['name']?.toString() ?? l10n.recommendedRestaurants}',
         ),
       );
     }
@@ -2952,7 +2948,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   /// AI路线推荐组件
-  Widget _buildRouteRecommendation(List attractions) {
+  Widget _buildRouteRecommendation(List attractions, AppLocalizations l10n) {
     if (attractions.length < 2) return const SizedBox.shrink();
     
     // 从后端获取路线信息
@@ -2972,9 +2968,9 @@ class _TravelScreenState extends State<TravelScreen> {
               children: [
                 const Icon(Icons.route, color: Colors.blue, size: 20),
                 const SizedBox(width: 8),
-                const Text(
-                  '🤖 AI推荐游览路线',
-                  style: TextStyle(
+                Text(
+                  '🤖 ${l10n.aiRecommendedRoute}',
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.blue,
@@ -2987,7 +2983,7 @@ class _TravelScreenState extends State<TravelScreen> {
             // 路线流程图
             ...List.generate(attractions.length, (index) {
               final attr = attractions[index] as Map<String, dynamic>? ?? {};
-              final name = attr['name']?.toString() ?? '景点${index + 1}';
+              final name = attr['name']?.toString() ?? l10n.attractionN(index + 1);
               final emoji = _getAttractionEmoji(attr['type']?.toString() ?? '');
               final visitTime = attr['visit_time']?.toString() ?? '';
               final duration = attr['duration']?.toString() ?? '';
@@ -3073,7 +3069,7 @@ class _TravelScreenState extends State<TravelScreen> {
                           const Icon(Icons.arrow_downward, size: 16, color: Colors.blue),
                           const SizedBox(width: 8),
                           Text(
-                            _getRouteTime(routeInfo, index),
+                            _getRouteTime(routeInfo, index, l10n),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey.shade600,
@@ -3098,7 +3094,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _getRouteSummary(routeInfo, attractions.length),
+                    _getRouteSummary(routeInfo, attractions.length, l10n),
                     style: TextStyle(
                       fontSize: 13,
                       color: Colors.grey.shade700,
@@ -3114,34 +3110,32 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   /// 获取两个景点之间的路程时间和交通方式
-  String _getRouteTime(dynamic routeInfo, int fromIndex) {
+  String _getRouteTime(dynamic routeInfo, int fromIndex, AppLocalizations l10n) {
+    final defaultRoute = '🚶 ${l10n.walkingLabel} · ${l10n.aboutLabel}15${l10n.minutesLabel}';
     if (routeInfo == null || routeInfo is! Map) {
-      return '🚶 步行 · 约15分钟';
+      return defaultRoute;
     }
     
     final routes = routeInfo['routes'] as List?;
     if (routes == null || routes.isEmpty) {
-      return '🚶 步行 · 约15分钟';
+      return defaultRoute;
     }
     
-    // 查找对应的路线段
     for (var route in routes) {
       if (route is Map) {
         final from = route['from_index'];
         if (from == fromIndex || from == fromIndex + 1) {
-          // 获取交通方式信息
           final transportMode = route['transport_mode'];
           String icon = '🚶';
-          String modeName = '步行';
+          String modeName = l10n.walkingLabel;
           String description = '';
           
           if (transportMode != null && transportMode is Map) {
             icon = transportMode['icon']?.toString() ?? '🚶';
-            modeName = transportMode['name']?.toString() ?? '步行';
+            modeName = transportMode['name']?.toString() ?? l10n.walkingLabel;
             description = transportMode['description']?.toString() ?? '';
           }
           
-          // 获取距离和时间
           final duration = route['duration'];
           final distance = route['distance'];
           
@@ -3149,31 +3143,29 @@ class _TravelScreenState extends State<TravelScreen> {
             final minutes = (duration is int ? duration : int.tryParse(duration.toString()) ?? 0) ~/ 60;
             final km = ((distance is int ? distance : int.tryParse(distance.toString()) ?? 0) / 1000).toStringAsFixed(1);
             
-            // 如果有详细描述,使用描述;否则使用距离和时间
             if (description.isNotEmpty) {
               return '$icon $modeName · ${km}km · $description';
             } else {
-              return '$icon $modeName · ${km}km · 约${minutes}分钟';
+              return '$icon $modeName · ${km}km · ${l10n.aboutLabel}$minutes${l10n.minutesLabel}';
             }
           }
         }
       }
     }
     
-    return '🚶 步行 · 约15分钟';
+    return defaultRoute;
   }
   
   /// 获取路线总结
-  String _getRouteSummary(dynamic routeInfo, int attractionCount) {
+  String _getRouteSummary(dynamic routeInfo, int attractionCount, AppLocalizations l10n) {
     if (routeInfo == null || routeInfo is! Map) {
-      return 'AI已智能规划游览路线，推荐合适的交通方式，让您的旅程更轻松！';
+      return l10n.aiRouteNote;
     }
     
     final totalDistance = routeInfo['total_distance'];
     final totalDuration = routeInfo['total_duration'];
     final routes = routeInfo['routes'] as List?;
     
-    // 统计不同交通方式
     int walkCount = 0;
     int transitCount = 0;
     int taxiCount = 0;
@@ -3196,18 +3188,17 @@ class _TravelScreenState extends State<TravelScreen> {
       final km = ((totalDistance is int ? totalDistance : int.tryParse(totalDistance.toString()) ?? 0) / 1000).toStringAsFixed(1);
       final hours = ((totalDuration is int ? totalDuration : int.tryParse(totalDuration.toString()) ?? 0) / 3600).toStringAsFixed(1);
       
-      // 生成交通方式说明
       List<String> transportDesc = [];
-      if (walkCount > 0) transportDesc.add('步行${walkCount}段');
-      if (transitCount > 0) transportDesc.add('公交/地铁${transitCount}段');
-      if (taxiCount > 0) transportDesc.add('打车${taxiCount}段');
+      if (walkCount > 0) transportDesc.add(l10n.walkSegments(walkCount));
+      if (transitCount > 0) transportDesc.add(l10n.transitSegments(transitCount));
+      if (taxiCount > 0) transportDesc.add(l10n.taxiSegments(taxiCount));
       
       String transportInfo = transportDesc.isNotEmpty ? '（${transportDesc.join('、')}）' : '';
       
-      return 'AI智能路线：全程约${km}km，预计${hours}小时$transportInfo。已根据距离优化交通方式！';
+      return l10n.aiRouteDetail(km, hours) + transportInfo;
     }
     
-    return 'AI已智能规划游览路线，推荐合适的交通方式，让您的旅程更轻松！';
+    return l10n.aiRouteNote;
   }
   
   /// 根据景点类型返回emoji
@@ -3239,6 +3230,7 @@ class _TravelScreenState extends State<TravelScreen> {
   
   /// 实时天气展示
   Widget _buildRealTimeWeather() {
+    final l10n = AppLocalizations.of(context)!;
     final weather = _planResult?['real_time_weather'];
     if (weather == null) return const SizedBox.shrink();
     
@@ -3270,9 +3262,9 @@ class _TravelScreenState extends State<TravelScreen> {
               children: [
                 Icon(weatherIcon, color: weatherColor),
                 const SizedBox(width: 8),
-                const Text(
-                  '实时天气',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  l10n.realTimeWeather,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
                 if (reportTime.isNotEmpty)
@@ -3306,7 +3298,7 @@ class _TravelScreenState extends State<TravelScreen> {
                 if (windPower.isNotEmpty)
                   _buildWeatherItem(
                     Icons.air,
-                    '$windPower级',
+                    l10n.windLevel(windPower),
                     Colors.green,
                   ),
               ],
@@ -3335,6 +3327,7 @@ class _TravelScreenState extends State<TravelScreen> {
   }
   
   Widget _buildWeatherInfo() {
+    final l10n = AppLocalizations.of(context)!;
     if (_weatherForecast == null) return const SizedBox.shrink();
 
     final rainProb = _weatherForecast!['overall_rain_probability'] ?? 0;
@@ -3365,9 +3358,9 @@ class _TravelScreenState extends State<TravelScreen> {
                   size: 22,
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  '天气预报',
-                  style: TextStyle(
+                Text(
+                  l10n.weatherForecast,
+                  style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF1C1C1E),
@@ -3378,9 +3371,9 @@ class _TravelScreenState extends State<TravelScreen> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Text(
-                  '降雨概率：',
-                  style: TextStyle(
+                Text(
+                  l10n.rainProbability,
+                  style: const TextStyle(
                     fontSize: 14,
                     color: Color(0xFF6B7C93),
                   ),

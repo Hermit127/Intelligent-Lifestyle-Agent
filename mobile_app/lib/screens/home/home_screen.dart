@@ -110,9 +110,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isZh(BuildContext context) =>
       Localizations.localeOf(context).languageCode == 'zh';
 
-  String _textByLocale(BuildContext context, String zh, String en) =>
-      _isZh(context) ? zh : en;
-
   String _formatDateText(BuildContext context) {
     final now = DateTime.now();
     final mm = now.month.toString().padLeft(2, '0');
@@ -192,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final displayName =
         profile?.nickname ?? profile?.username ?? l10n.user;
     final weather = _weatherData?['weather'] ??
-        _textByLocale(context, '天气', 'Weather');
+        l10n.weatherLabel;
     final temperature =
         _weatherData?['temperature']?.toString() ?? '--';
 
@@ -409,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: Text(
-                  _textByLocale(context, '智能主页', 'Smart Home'),
+                  AppLocalizations.of(context)!.smartHome,
                   style: const TextStyle(
                     color: _darkText,
                     fontSize: 22,
@@ -457,25 +454,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final hour = DateTime.now().hour;
     late String message;
     late String emoji;
+    final l10n = AppLocalizations.of(context)!;
     if (hour >= 21 || hour < 6) {
-      message = _textByLocale(
-          context, '夜深了，\n来点健康夜宵？', 'Late night,\nhealthy snack?');
+      message = l10n.lateNightSnack;
       emoji = '🍔';
     } else if (hour < 10) {
-      message = _textByLocale(
-          context, '早安，\n来份营养早餐？', 'Good morning,\nhealthy breakfast?');
+      message = l10n.morningBreakfast;
       emoji = '🥐';
     } else if (hour < 14) {
-      message = _textByLocale(
-          context, '午餐时间，\n吃点什么好？', 'Lunch time,\nwhat to eat?');
+      message = l10n.lunchTime;
       emoji = '🍜';
     } else if (hour < 17) {
-      message = _textByLocale(
-          context, '下午茶时间，\n来杯饮品？', 'Tea time,\na drink perhaps?');
+      message = l10n.teaTime;
       emoji = '☕';
     } else {
-      message = _textByLocale(
-          context, '晚餐时间，\n想吃什么？', "Dinner time,\nwhat's for dinner?");
+      message = l10n.dinnerTime;
       emoji = '🍲';
     }
 
@@ -514,7 +507,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          _textByLocale(context, '餐饮助手', 'Dining'),
+                          l10n.diningAssistant,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 13,
@@ -544,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: Colors.white.withValues(alpha: 0.3)),
                       ),
                       child: Text(
-                        _textByLocale(context, '查看推荐', 'Explore'),
+                        l10n.viewRecommend,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -594,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    _textByLocale(context, '今日消耗', 'Calories'),
+                    AppLocalizations.of(context)!.caloriesLabel,
                     style: const TextStyle(
                       color: Color(0xFFF0724B),
                       fontSize: 14,
@@ -648,10 +641,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const Spacer(),
             Text(
-              _textByLocale(
-                  context,
-                  '$_todayCalories / $_calorieGoal 千卡',
-                  '$_todayCalories / $_calorieGoal kcal'),
+              AppLocalizations.of(context)!.caloriesDisplay(
+                  '$_todayCalories', '$_calorieGoal'),
               style: const TextStyle(color: _labelText, fontSize: 10),
             ),
           ],
@@ -664,18 +655,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final hour = DateTime.now().hour;
     late String title;
     late String subtitle;
+    final l10n = AppLocalizations.of(context)!;
     if (hour >= 6 && hour < 12) {
-      title = _textByLocale(context, '开启今日旅程', 'Start your trip');
-      subtitle =
-          _textByLocale(context, 'AI 为您智能规划行程', 'AI plans your journey');
+      title = l10n.startYourTrip;
+      subtitle = l10n.aiPlansJourney;
     } else if (hour >= 12 && hour < 18) {
-      title = _textByLocale(context, '探索新目的地', 'Explore new places');
-      subtitle = _textByLocale(
-          context, '发现周边精彩景点', 'Discover amazing spots');
+      title = l10n.exploreNewPlaces;
+      subtitle = l10n.discoverSpots;
     } else {
-      title = _textByLocale(context, '规划明日行程', 'Plan tomorrow');
-      subtitle = _textByLocale(
-          context, '提前安排，旅途更轻松', 'Plan ahead, travel easy');
+      title = l10n.planTomorrow;
+      subtitle = l10n.planAheadEasy;
     }
 
     return GestureDetector(
@@ -711,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          _textByLocale(context, '出行助手', 'Travel'),
+                          l10n.travelAssistant,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 13,
@@ -754,8 +743,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Colors.white, size: 14),
                           const SizedBox(width: 6),
                           Text(
-                            _textByLocale(
-                                context, '开始规划', 'Plan now'),
+                            l10n.planNow,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -784,7 +772,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _textByLocale(context, '更多服务', 'Services'),
+            AppLocalizations.of(context)!.moreServices,
             style: const TextStyle(
               color: _darkText,
               fontSize: 15,
@@ -797,25 +785,25 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               _miniServiceIcon(
                 icon: Icons.location_on_rounded,
-                label: _textByLocale(context, '附近', 'Nearby'),
+                label: AppLocalizations.of(context)!.nearbyLabel,
                 color: const Color(0xFF007AFF),
                 onTap: () => context.push('/restaurant'),
               ),
               _miniServiceIcon(
                 icon: Icons.monitor_heart_rounded,
-                label: _textByLocale(context, '档案', 'Health'),
+                label: AppLocalizations.of(context)!.healthProfile,
                 color: const Color(0xFFFF3B30),
                 onTap: () => context.push('/user/health'),
               ),
               _miniServiceIcon(
                 icon: Icons.emergency_rounded,
-                label: _textByLocale(context, '紧急', 'SOS'),
+                label: AppLocalizations.of(context)!.sosLabel,
                 color: const Color(0xFFFF9500),
                 onTap: () => context.push('/emergency'),
               ),
               _miniServiceIcon(
                 icon: Icons.alt_route_rounded,
-                label: _textByLocale(context, '路线', 'Route'),
+                label: AppLocalizations.of(context)!.routeLabel,
                 color: const Color(0xFF5856D6),
                 onTap: () => context.push('/route'),
               ),
@@ -887,10 +875,11 @@ class _HomeScreenState extends State<HomeScreen> {
     const accentColor = Color(0xFF5B7FFF);
     const selectedIdx = 0;
 
+    final l10n = AppLocalizations.of(context)!;
     final labels = [
-      _textByLocale(context, '主页', 'Home'),
-      _textByLocale(context, '个人', 'Profile'),
-      _textByLocale(context, '设置', 'Settings'),
+      l10n.homeTab,
+      l10n.profileTab,
+      l10n.settingsTab,
     ];
     const icons = [
       Icons.home_rounded,
@@ -1016,7 +1005,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                _textByLocale(context, '背景设置', 'Background'),
+                AppLocalizations.of(context)!.backgroundSettings,
                 style: const TextStyle(
                   color: _labelText,
                   fontSize: 14,
@@ -1029,7 +1018,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildDialogButton(
                       icon: CupertinoIcons.photo,
-                      label: _textByLocale(context, '选择图片', 'Pick Photo'),
+                      label: AppLocalizations.of(context)!.pickPhoto,
                       color: const Color(0xFF5B7FFF),
                       onTap: () async {
                         final picker = ImagePicker();
@@ -1051,7 +1040,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(
                     child: _buildDialogButton(
                       icon: CupertinoIcons.arrow_counterclockwise,
-                      label: _textByLocale(context, '恢复默认', 'Reset'),
+                      label: AppLocalizations.of(context)!.resetDefault,
                       color: uiSettingsProvider.hasCustomBackground
                           ? _labelText
                           : const Color(0xFFC6C6C8),

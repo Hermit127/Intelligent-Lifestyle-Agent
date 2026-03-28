@@ -97,12 +97,13 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   }
 
   Future<void> _confirmQuickMeal() async {
+    final l10n = AppLocalizations.of(context)!;
     final name = _mealNameController.text.trim();
     final calories = _parseDoubleOrNull(_mealCaloriesController.text);
     if (name.isEmpty || calories == null || calories <= 0) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请至少填写菜名和热量')), 
+        SnackBar(content: Text(l10n.fillNameAndCalories)),
       );
       return;
     }
@@ -116,7 +117,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           {
             'name': name,
             'quantity': 1,
-            'unit': '份',
+            'unit': l10n.portionUnit,
             'calories_kcal': calories,
             if (_parseDoubleOrNull(_mealProteinController.text) != null)
               'protein_g': _parseDoubleOrNull(_mealProteinController.text),
@@ -137,20 +138,20 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
         await _loadTodayCalories();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('餐食已记录并更新今日追踪')),
+            SnackBar(content: Text(l10n.mealRecorded)),
           );
         }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('记录失败，请稍后重试')),
+            SnackBar(content: Text(l10n.mealRecordFailed)),
           );
         }
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('记录餐食失败: $e')),
+          SnackBar(content: Text(l10n.mealRecordError(e.toString()))),
         );
       }
     } finally {
@@ -343,7 +344,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
         Expanded(
           child: Center(
             child: Text(
-              '健康管理中心',
+              l10n.healthCenter,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -434,7 +435,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            '每日健康工作流',
+            l10n.dailyHealthWorkflow,
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -450,7 +451,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              '今日追踪 + 快速记餐 + 综合健康评估',
+              l10n.todayTrackingDesc,
               style: const TextStyle(
                 color: _labelText,
                 fontSize: 12,
@@ -464,6 +465,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   }
 
   Widget _buildTodayTrackerCard() {
+    final l10n = AppLocalizations.of(context)!;
     final target = _safeInt(_todayCalories?['target_calories']) ?? 0;
     final consumed = _safeInt(_todayCalories?['consumed_calories']) ?? 0;
     final remaining = _safeInt(_todayCalories?['remaining_calories']) ?? 0;
@@ -480,9 +482,9 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  '今日追踪',
-                  style: TextStyle(
+                Text(
+                  l10n.todayTracking,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: _darkText,
@@ -509,19 +511,19 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: _todayStat('目标', '$target kcal', const Color(0xFF5B7FFF))),
+                      Expanded(child: _todayStat(l10n.target, '$target kcal', const Color(0xFF5B7FFF))),
                       const SizedBox(width: 10),
-                      Expanded(child: _todayStat('已摄入', '$consumed kcal', const Color(0xFFEF5350))),
+                      Expanded(child: _todayStat(l10n.consumed, '$consumed kcal', const Color(0xFFEF5350))),
                       const SizedBox(width: 10),
-                      Expanded(child: _todayStat('剩余', '$remaining kcal', const Color(0xFF34C759))),
+                      Expanded(child: _todayStat(l10n.remaining, '$remaining kcal', const Color(0xFF34C759))),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  _metricRow('蛋白质', '${protein.toStringAsFixed(1)} g', '来自今日已记录餐食', const Color(0xFF5C6BC0)),
+                  _metricRow(l10n.proteinLabel, '${protein.toStringAsFixed(1)} g', l10n.consumedProteinDesc, const Color(0xFF5C6BC0)),
                   const SizedBox(height: 8),
-                  _metricRow('碳水化合物', '${carbs.toStringAsFixed(1)} g', '均衡主食比例更易控能量', const Color(0xFF26A69A)),
+                  _metricRow(l10n.carbsLabel, '${carbs.toStringAsFixed(1)} g', l10n.carbsAdvice, const Color(0xFF26A69A)),
                   const SizedBox(height: 8),
-                  _metricRow('脂肪', '${fat.toStringAsFixed(1)} g', '优先不饱和脂肪来源', const Color(0xFFFFA726)),
+                  _metricRow(l10n.fatLabel, '${fat.toStringAsFixed(1)} g', l10n.fatAdvice, const Color(0xFFFFA726)),
                 ],
               ),
           ],
@@ -552,15 +554,16 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   }
 
   Widget _buildQuickMealCard() {
+    final l10n = AppLocalizations.of(context)!;
     return _neumorphicCard(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '快速记一餐',
-              style: TextStyle(
+            Text(
+              l10n.quickMealLog,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: _darkText,
@@ -570,10 +573,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             _inputRow(
               icon: Icons.schedule_outlined,
               iconColor: const Color(0xFF26A69A),
-              label: '餐次',
-              onTap: _showMealTypePicker,
+              label: l10n.mealTimeLabel,
+              onTap: () => _showMealTypePicker(l10n),
               child: Text(
-                _getMealTypeLabel(),
+                _getMealTypeLabel(l10n),
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
@@ -586,19 +589,19 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             _inputRow(
               icon: Icons.ramen_dining_outlined,
               iconColor: const Color(0xFF5B7FFF),
-              label: '菜名',
+              label: l10n.dishNameLabel,
               child: _inlineField(
                 controller: _mealNameController,
-                placeholder: '如：鸡胸肉沙拉',
+                placeholder: l10n.dishNameHint,
               ),
             ),
             _inputRow(
               icon: Icons.local_fire_department_outlined,
               iconColor: const Color(0xFFEF5350),
-              label: '热量',
+              label: l10n.heatLabel,
               child: _inlineField(
                 controller: _mealCaloriesController,
-                placeholder: '如：420',
+                placeholder: l10n.caloriesInputHint,
                 numeric: true,
               ),
               trailing: const Text('kcal',
@@ -610,10 +613,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             _inputRow(
               icon: Icons.egg_alt_outlined,
               iconColor: const Color(0xFF5C6BC0),
-              label: '蛋白质（可选）',
+              label: l10n.proteinOptional,
               child: _inlineField(
                 controller: _mealProteinController,
-                placeholder: '如：28',
+                placeholder: l10n.egAge,
                 numeric: true,
               ),
               trailing: const Text('g',
@@ -625,10 +628,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             _inputRow(
               icon: Icons.rice_bowl_outlined,
               iconColor: const Color(0xFF26A69A),
-              label: '碳水（可选）',
+              label: l10n.carbsOptional,
               child: _inlineField(
                 controller: _mealCarbsController,
-                placeholder: '如：35',
+                placeholder: l10n.egWeight,
                 numeric: true,
               ),
               trailing: const Text('g',
@@ -640,10 +643,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             _inputRow(
               icon: Icons.opacity_outlined,
               iconColor: const Color(0xFFFFA726),
-              label: '脂肪（可选）',
+              label: l10n.fatOptional,
               child: _inlineField(
                 controller: _mealFatController,
-                placeholder: '如：12',
+                placeholder: l10n.egSleep,
                 numeric: true,
               ),
               trailing: const Text('g',
@@ -693,7 +696,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                       const Icon(Icons.add_task_outlined, color: Colors.white),
                     const SizedBox(width: 8),
                     Text(
-                      _isSavingMeal ? '提交中...' : '确认记录并刷新追踪',
+                      _isSavingMeal ? l10n.submitting : l10n.confirmMealRecord,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -722,7 +725,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             label: l10n.heightCm,
             child: _inlineField(
               controller: _heightController,
-              placeholder: '填写身高',
+              placeholder: l10n.enterHeightHint,
               numeric: true,
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.pleaseEnterHeight;
@@ -731,8 +734,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 return null;
               },
             ),
-            trailing: const Text('厘米',
-                style: TextStyle(
+            trailing: Text(l10n.cmUnit,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -743,7 +746,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             label: l10n.weightKg,
             child: _inlineField(
               controller: _weightController,
-              placeholder: '填写体重',
+              placeholder: l10n.enterWeightHint,
               numeric: true,
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.pleaseEnterWeight;
@@ -752,8 +755,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 return null;
               },
             ),
-            trailing: const Text('公斤',
-                style: TextStyle(
+            trailing: Text(l10n.kgUnit,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -764,7 +767,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             label: l10n.age,
             child: _inlineField(
               controller: _ageController,
-              placeholder: '填写年龄',
+              placeholder: l10n.enterAgeHint,
               numeric: true,
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.pleaseEnterAge;
@@ -773,8 +776,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 return null;
               },
             ),
-            trailing: const Text('岁',
-                style: TextStyle(
+            trailing: Text(l10n.yearsUnit,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -808,10 +811,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           _inputRow(
             icon: Icons.flag_outlined,
             iconColor: const Color(0xFFFF8A65),
-            label: '目标（可选）',
-            onTap: _showGoalPicker,
+            label: l10n.goalOptional,
+            onTap: () => _showGoalPicker(l10n),
             child: Text(
-              _getGoalLabel(),
+              _getGoalLabel(l10n),
               style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.bold, color: _darkText),
             ),
@@ -821,14 +824,14 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           _inputRow(
             icon: Icons.self_improvement,
             iconColor: const Color(0xFF26A69A),
-            label: '日均睡眠（可选）',
+            label: l10n.sleepOptional,
             child: _inlineField(
               controller: _sleepHoursController,
-              placeholder: '如 7.5',
+              placeholder: l10n.egSleepHours,
               numeric: true,
             ),
-            trailing: const Text('小时',
-                style: TextStyle(
+            trailing: Text(l10n.hoursUnit,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -836,14 +839,14 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           _inputRow(
             icon: Icons.directions_run,
             iconColor: const Color(0xFF42A5F5),
-            label: '每周运动天数（可选）',
+            label: l10n.exerciseDaysOptional,
             child: _inlineField(
               controller: _exerciseDaysController,
-              placeholder: '如 3',
+              placeholder: l10n.egExerciseTimes,
               numeric: true,
             ),
-            trailing: const Text('天',
-                style: TextStyle(
+            trailing: Text(l10n.daysUnit,
+                style: const TextStyle(
                     color: _labelText,
                     fontSize: 14,
                     fontWeight: FontWeight.w500)),
@@ -851,10 +854,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           _inputRow(
             icon: Icons.psychology_alt_outlined,
             iconColor: const Color(0xFFAB47BC),
-            label: '压力水平（可选）',
-            onTap: _showStressPicker,
+            label: l10n.stressOptional,
+            onTap: () => _showStressPicker(l10n),
             child: Text(
-              _getStressLabel(),
+              _getStressLabel(l10n),
               style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.bold, color: _darkText),
             ),
@@ -864,28 +867,28 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
           _inputRow(
             icon: Icons.restaurant_menu,
             iconColor: const Color(0xFF5C6BC0),
-            label: '健康目标（可选，多项逗号分隔）',
+            label: l10n.healthGoalsOptional,
             child: _inlineField(
               controller: _healthGoalsController,
-              placeholder: '减脂,增肌,控糖',
+              placeholder: l10n.healthGoalsHint,
             ),
           ),
           _inputRow(
             icon: Icons.local_hospital_outlined,
             iconColor: const Color(0xFFEF5350),
-            label: '健康限制（可选）',
+            label: l10n.medicalOptional,
             child: _inlineField(
               controller: _medicalController,
-              placeholder: '高血压,糖尿病',
+              placeholder: l10n.medicalHint,
             ),
           ),
           _inputRow(
             icon: Icons.no_food_outlined,
             iconColor: const Color(0xFF8D6E63),
-            label: '饮食偏好/禁忌（可选）',
+            label: l10n.dietaryOptional,
             child: _inlineField(
               controller: _dietaryController,
-              placeholder: '低盐,不吃海鲜',
+              placeholder: l10n.dietaryHint,
             ),
             showDivider: false,
           ),
@@ -1016,7 +1019,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   color: Colors.white, size: 22),
             const SizedBox(width: 10),
             Text(
-              _isCalculating ? l10n.calculating : '生成健康评估',
+              _isCalculating ? l10n.calculating : l10n.generateAssessment,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 17,
@@ -1032,6 +1035,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   // ────────── Tip card ──────────
 
   Widget _buildTipCard() {
+    final l10n = AppLocalizations.of(context)!;
     return LiquidGlassCard(
       borderRadius: 20,
       padding: const EdgeInsets.all(20),
@@ -1049,8 +1053,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text('小贴士',
-                  style: TextStyle(
+              Text(l10n.tipsTitle,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                     color: Color(0xFF5B7FFF),
@@ -1058,9 +1062,9 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Mifflin-St Jeor 公式被认为是目前计算基础代谢率（BMR）最准确的公式之一。结合您的活动水平，我们将为您提供最科学的能量消耗参考。',
-            style: TextStyle(
+          Text(
+            l10n.bmrTip,
+            style: const TextStyle(
               fontSize: 14,
               color: _darkText,
               height: 1.6,
@@ -1184,6 +1188,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                     _safeInt(recommendedCalories['weight_loss']),
                     Icons.trending_down,
                     const Color(0xFF34C759),
+                    l10n,
                   ),
                   Divider(
                       color:
@@ -1194,6 +1199,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                     _safeInt(recommendedCalories['maintenance']),
                     Icons.remove,
                     const Color(0xFF5B7FFF),
+                    l10n,
                   ),
                   Divider(
                       color:
@@ -1204,6 +1210,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                     _safeInt(recommendedCalories['weight_gain']),
                     Icons.trending_up,
                     const Color(0xFFFFA726),
+                    l10n,
                   ),
                 ],
               ),
@@ -1217,21 +1224,21 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('每日营养目标',
-                      style: TextStyle(
+                  Text(l10n.dailyNutritionTargets,
+                      style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: _darkText)),
                   const SizedBox(height: 12),
-                  _metricRow('蛋白质', '${nutritionTargets['protein_g']} g', '优先保证优质蛋白摄入', const Color(0xFF5B7FFF)),
+                  _metricRow(l10n.proteinLabel, '${nutritionTargets['protein_g']} g', l10n.proteinDesc, const Color(0xFF5B7FFF)),
                   const SizedBox(height: 8),
-                  _metricRow('碳水化合物', '${nutritionTargets['carbs_g']} g', '训练日可适度提高', const Color(0xFF34C759)),
+                  _metricRow(l10n.carbsLabel, '${nutritionTargets['carbs_g']} g', l10n.carbsDesc, const Color(0xFF34C759)),
                   const SizedBox(height: 8),
-                  _metricRow('脂肪', '${nutritionTargets['fat_g']} g', '控制反式脂肪摄入', const Color(0xFFFFA726)),
+                  _metricRow(l10n.fatLabel, '${nutritionTargets['fat_g']} g', l10n.fatDesc, const Color(0xFFFFA726)),
                   const SizedBox(height: 8),
-                  _metricRow('膳食纤维', '${nutritionTargets['fiber_g']} g', '蔬果和全谷物为主', const Color(0xFF7C5BFF)),
+                  _metricRow(l10n.fiberLabel, '${nutritionTargets['fiber_g']} g', l10n.fiberDesc, const Color(0xFF7C5BFF)),
                   const SizedBox(height: 8),
-                  _metricRow('饮水', '${nutritionTargets['water_ml']} ml', '分次饮水更易执行', const Color(0xFF26A69A)),
+                  _metricRow(l10n.waterLabel, '${nutritionTargets['water_ml']} ml', l10n.waterDesc, const Color(0xFF26A69A)),
                 ],
               ),
             ),
@@ -1245,17 +1252,17 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('作息与运动目标',
-                      style: TextStyle(
+                  Text(l10n.lifestyleTargets,
+                      style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: _darkText)),
                   const SizedBox(height: 12),
-                  _metricRow('睡眠建议', '${lifestyleTargets['sleep_hours_target']}', '睡眠稳定比偶尔补觉更重要', const Color(0xFF5C6BC0)),
+                  _metricRow(l10n.sleepLabel, '${lifestyleTargets['sleep_hours_target']}', l10n.sleepDesc, const Color(0xFF5C6BC0)),
                   const SizedBox(height: 8),
-                  _metricRow('每周运动', '${lifestyleTargets['exercise_minutes_per_week']} 分钟', '至少2次力量训练', const Color(0xFFEF5350)),
+                  _metricRow(l10n.weeklyExercise, '${lifestyleTargets['exercise_minutes_per_week']} ${l10n.minutesUnit}', l10n.exerciseMinDesc, const Color(0xFFEF5350)),
                   const SizedBox(height: 8),
-                  _metricRow('日均步数', '${lifestyleTargets['steps_per_day']} 步', '分时段完成更容易坚持', const Color(0xFF42A5F5)),
+                  _metricRow(l10n.dailySteps, '${lifestyleTargets['steps_per_day']} ${l10n.stepsUnit}', l10n.stepsDesc, const Color(0xFF42A5F5)),
                 ],
               ),
             ),
@@ -1269,8 +1276,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('AI综合健康建议',
-                      style: TextStyle(
+                  Text(l10n.aiHealthAdvice,
+                      style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: _darkText)),
@@ -1340,25 +1347,28 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
 
   Widget _metricRow(
       String label, String value, String desc, Color accent) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 13, color: _labelText)),
-        const SizedBox(height: 4),
-        Text(value,
-            style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.bold, color: accent)),
-        if (desc.isNotEmpty) ...[
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(label,
+              style: const TextStyle(fontSize: 13, color: _labelText)),
           const SizedBox(height: 4),
-          Text(desc,
-              style: const TextStyle(fontSize: 12, color: _labelText)),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.bold, color: accent)),
+          if (desc.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(desc,
+                style: const TextStyle(fontSize: 12, color: _labelText)),
+          ],
         ],
-      ],
+      ),
     );
   }
 
-  Widget _goalRow(String label, int? cal, IconData icon, Color color) {
+  Widget _goalRow(String label, int? cal, IconData icon, Color color, AppLocalizations l10n) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1378,7 +1388,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                 style: const TextStyle(fontSize: 14, color: _darkText)),
           ],
         ),
-        Text('$cal kcal/天',
+        Text(l10n.kcalPerDay(cal.toString()),
             style: TextStyle(
                 fontSize: 16, fontWeight: FontWeight.bold, color: color)),
       ],
@@ -1387,11 +1397,11 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
 
   // ────────── Pickers ──────────
 
-  void _showGoalPicker() {
+  void _showGoalPicker(AppLocalizations l10n) {
     final items = [
-      ('weight_loss', '减脂优先'),
-      ('maintenance', '维持健康'),
-      ('weight_gain', '增肌增重'),
+      ('weight_loss', l10n.goalWeightLoss),
+      ('maintenance', l10n.goalMaintain),
+      ('weight_gain', l10n.goalWeightGain),
     ];
     showModalBottomSheet(
       context: context,
@@ -1413,8 +1423,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 20),
-            const Text('选择目标',
-                style: TextStyle(
+            Text(l10n.selectGoal,
+                style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: _darkText)),
@@ -1432,11 +1442,11 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
     );
   }
 
-  void _showStressPicker() {
+  void _showStressPicker(AppLocalizations l10n) {
     final items = [
-      ('low', '低压力'),
-      ('medium', '中等压力'),
-      ('high', '高压力'),
+      ('low', l10n.stressLow),
+      ('medium', l10n.stressMedium),
+      ('high', l10n.stressHigh),
     ];
     showModalBottomSheet(
       context: context,
@@ -1458,8 +1468,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 20),
-            const Text('压力水平',
-                style: TextStyle(
+            Text(l10n.stressLevelPicker,
+                style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: _darkText)),
@@ -1477,12 +1487,12 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
     );
   }
 
-  void _showMealTypePicker() {
+  void _showMealTypePicker(AppLocalizations l10n) {
     final items = [
-      ('breakfast', '早餐'),
-      ('lunch', '午餐'),
-      ('dinner', '晚餐'),
-      ('snack', '加餐'),
+      ('breakfast', l10n.breakfast),
+      ('lunch', l10n.lunch),
+      ('dinner', l10n.dinnerMeal),
+      ('snack', l10n.snackMeal),
     ];
     showModalBottomSheet(
       context: context,
@@ -1504,8 +1514,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
                   borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 20),
-            const Text('选择餐次',
-                style: TextStyle(
+            Text(l10n.selectMealType,
+                style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                     color: _darkText)),
@@ -1661,41 +1671,41 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
     }
   }
 
-  String _getGoalLabel() {
+  String _getGoalLabel(AppLocalizations l10n) {
     switch (_goal) {
       case 'weight_loss':
-        return '减脂优先';
+        return l10n.goalWeightLoss;
       case 'weight_gain':
-        return '增肌增重';
+        return l10n.goalWeightGain;
       case 'maintenance':
       default:
-        return '维持健康';
+        return l10n.goalMaintain;
     }
   }
 
-  String _getStressLabel() {
+  String _getStressLabel(AppLocalizations l10n) {
     switch (_stressLevel) {
       case 'low':
-        return '低压力';
+        return l10n.stressLow;
       case 'high':
-        return '高压力';
+        return l10n.stressHigh;
       case 'medium':
       default:
-        return '中等压力';
+        return l10n.stressMedium;
     }
   }
 
-  String _getMealTypeLabel() {
+  String _getMealTypeLabel(AppLocalizations l10n) {
     switch (_mealType) {
       case 'breakfast':
-        return '早餐';
+        return l10n.breakfast;
       case 'dinner':
-        return '晚餐';
+        return l10n.dinnerMeal;
       case 'snack':
-        return '加餐';
+        return l10n.snackMeal;
       case 'lunch':
       default:
-        return '午餐';
+        return l10n.lunch;
     }
   }
 

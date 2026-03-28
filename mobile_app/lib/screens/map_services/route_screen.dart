@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/liquid_glass.dart';
@@ -21,15 +22,26 @@ class _RouteScreenState extends State<RouteScreen> {
   Position? _currentPosition;
   String _selectedMode = 'auto';
 
-  final List<Map<String, dynamic>> _recentDestinations = [
-    {'name': '西湖风景名胜区', 'time': '10分钟前'},
-    {'name': '滨江龙湖天街', 'time': '昨天'},
-  ];
+  final List<Map<String, dynamic>> _recentDestinations = [];
+  bool _mockDataInitialized = false;
 
   @override
   void initState() {
     super.initState();
     _getCurrentLocation();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_mockDataInitialized) {
+      _mockDataInitialized = true;
+      final l10n = AppLocalizations.of(context)!;
+      _recentDestinations.addAll([
+        {'name': l10n.mockDestWestLake, 'time': l10n.mockDest10MinAgo},
+        {'name': l10n.mockDestBinjiangMall, 'time': l10n.mockDestYesterday},
+      ]);
+    }
   }
 
   @override
@@ -57,22 +69,24 @@ class _RouteScreenState extends State<RouteScreen> {
   }
 
   Future<void> _planRoute() async {
+    final l10n = AppLocalizations.of(context)!;
+
     if (_destinationController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入目的地')),
+        SnackBar(content: Text(l10n.enterDestination)),
       );
       return;
     }
 
     if (_currentPosition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('正在获取位置信息，请稍候...')),
+        SnackBar(content: Text(l10n.gettingLocation)),
       );
       await _getCurrentLocation();
       if (_currentPosition == null) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法获取位置信息')),
+          SnackBar(content: Text(l10n.cannotGetLocation)),
         );
         return;
       }
@@ -102,17 +116,17 @@ class _RouteScreenState extends State<RouteScreen> {
         final dest = _destinationController.text.trim();
         if (_recentDestinations.every((d) => d['name'] != dest)) {
           setState(() {
-            _recentDestinations.insert(0, {'name': dest, 'time': '刚刚'});
+            _recentDestinations.insert(0, {'name': dest, 'time': l10n.justNow});
             if (_recentDestinations.length > 5) _recentDestinations.removeLast();
           });
         }
       } else {
-        throw Exception('规划失败');
+        throw Exception('Route planning failed');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('路线规划失败: $e')),
+          SnackBar(content: Text(l10n.routePlanFailed(e.toString()))),
         );
       }
     } finally {
@@ -170,6 +184,7 @@ class _RouteScreenState extends State<RouteScreen> {
   @override
   Widget build(BuildContext context) {
     final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: _pageBg,
       body: SingleChildScrollView(
@@ -178,22 +193,22 @@ class _RouteScreenState extends State<RouteScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildTopNavBar(),
+            _buildTopNavBar(l10n),
             const SizedBox(height: 20),
-            _buildHeroCard(cardOpacity),
+            _buildHeroCard(cardOpacity, l10n),
             const SizedBox(height: 24),
-            _buildDestinationInput(),
+            _buildDestinationInput(l10n),
             const SizedBox(height: 24),
-            _buildTransportModes(),
+            _buildTransportModes(l10n),
             const SizedBox(height: 24),
-            _buildPlanButton(),
+            _buildPlanButton(l10n),
             if (_result == null && _recentDestinations.isNotEmpty) ...[
               const SizedBox(height: 24),
-              _buildRecentDestinations(),
+              _buildRecentDestinations(l10n),
             ],
             if (_result != null) ...[
               const SizedBox(height: 24),
-              _buildResults(),
+              _buildResults(l10n),
             ],
           ],
         ),
@@ -203,7 +218,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Top nav ──────────
 
-  Widget _buildTopNavBar() {
+  Widget _buildTopNavBar(AppLocalizations l10n) {
     return Row(
       children: [
         GestureDetector(
@@ -220,11 +235,11 @@ class _RouteScreenState extends State<RouteScreen> {
                 size: 18, color: Color(0xFF3A4A5C)),
           ),
         ),
-        const Expanded(
+        Expanded(
           child: Center(
             child: Text(
-              '路线规划',
-              style: TextStyle(
+              l10n.routePlanning,
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: _darkText,
@@ -239,7 +254,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Hero card ──────────
 
-  Widget _buildHeroCard(double cardOpacity) {
+  Widget _buildHeroCard(double cardOpacity, AppLocalizations l10n) {
     return LiquidGlassCard(
       borderRadius: 28,
       fillOpacity: 0.78 * cardOpacity.clamp(0.8, 1.0),
@@ -307,9 +322,9 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
-            '智能路线规划',
-            style: TextStyle(
+          Text(
+            l10n.smartRoutePlanning,
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
               color: _darkText,
@@ -317,9 +332,9 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          const Text(
-            '输入目的地，为您规划最佳出行路线',
-            style: TextStyle(
+          Text(
+            l10n.routePlanDesc,
+            style: const TextStyle(
               color: _labelText,
               fontSize: 14,
               height: 1.5,
@@ -333,11 +348,11 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Destination input ──────────
 
-  Widget _buildDestinationInput() {
+  Widget _buildDestinationInput(AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('目的地', const Color(0xFF2C3E50)),
+        _buildSectionTitle(l10n.destination, const Color(0xFF2C3E50)),
         const SizedBox(height: 14),
         LiquidGlassCard(
           borderRadius: 22,
@@ -352,13 +367,13 @@ class _RouteScreenState extends State<RouteScreen> {
                   controller: _destinationController,
                   style: const TextStyle(
                       fontSize: 15, color: _darkText),
-                  decoration: const InputDecoration(
-                    hintText: '您想去哪里？',
+                  decoration: InputDecoration(
+                    hintText: l10n.destinationHint,
                     hintStyle:
-                        TextStyle(color: Color(0xFFABB8CC), fontSize: 15),
+                        const TextStyle(color: Color(0xFFABB8CC), fontSize: 15),
                     border: InputBorder.none,
                     contentPadding:
-                        EdgeInsets.symmetric(vertical: 14),
+                        const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onSubmitted: (_) => _planRoute(),
                 ),
@@ -398,19 +413,19 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Transport modes ──────────
 
-  Widget _buildTransportModes() {
+  Widget _buildTransportModes(AppLocalizations l10n) {
     final modes = [
-      ('auto', '智能推荐', Icons.auto_awesome),
-      ('walking', '步行', Icons.directions_walk),
-      ('bicycling', '骑行', Icons.directions_bike),
-      ('transit', '公交', Icons.directions_transit),
-      ('driving', '驾车', Icons.directions_car),
+      ('auto', l10n.smartRecommendMode, Icons.auto_awesome),
+      ('walking', l10n.walkingMode, Icons.directions_walk),
+      ('bicycling', l10n.cyclingMode, Icons.directions_bike),
+      ('transit', l10n.transitMode, Icons.directions_transit),
+      ('driving', l10n.drivingMode, Icons.directions_car),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle('出行方式', _accentGreen),
+        _buildSectionTitle(l10n.travelModeLabel, _accentGreen),
         const SizedBox(height: 14),
         Wrap(
           spacing: 10,
@@ -471,7 +486,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── CTA button ──────────
 
-  Widget _buildPlanButton() {
+  Widget _buildPlanButton(AppLocalizations l10n) {
     return GestureDetector(
       onTap: _isLoading ? null : _planRoute,
       child: Container(
@@ -512,7 +527,7 @@ class _RouteScreenState extends State<RouteScreen> {
               const Icon(Icons.navigation, color: Colors.white, size: 22),
             const SizedBox(width: 10),
             Text(
-              _isLoading ? '规划中...' : '开始规划',
+              _isLoading ? l10n.planningRoute : l10n.startPlanRoute,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 17,
@@ -527,7 +542,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Recent destinations ──────────
 
-  Widget _buildRecentDestinations() {
+  Widget _buildRecentDestinations(AppLocalizations l10n) {
     return LiquidGlassCard(
       borderRadius: 20,
       padding: const EdgeInsets.all(20),
@@ -537,8 +552,8 @@ class _RouteScreenState extends State<RouteScreen> {
             children: [
               const Icon(Icons.history, size: 20, color: _labelText),
               const SizedBox(width: 8),
-              const Text('最近目的地',
-                  style: TextStyle(
+              Text(l10n.recentDestinations,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                     color: _darkText,
@@ -547,8 +562,8 @@ class _RouteScreenState extends State<RouteScreen> {
               GestureDetector(
                 onTap: () =>
                     setState(() => _recentDestinations.clear()),
-                child: const Text('清除全部',
-                    style: TextStyle(
+                child: Text(l10n.clearAll,
+                    style: const TextStyle(
                       fontSize: 13,
                       color: _labelText,
                     )),
@@ -619,7 +634,7 @@ class _RouteScreenState extends State<RouteScreen> {
 
   // ────────── Results ──────────
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations l10n) {
     final bestRoute = _result!['best_route'] as Map<String, dynamic>?;
     final alternativeRoutes =
         _result!['alternative_routes'] as List? ?? [];
@@ -647,7 +662,7 @@ class _RouteScreenState extends State<RouteScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '目的地: $destName',
+                    l10n.destPrefix(destName),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -662,23 +677,23 @@ class _RouteScreenState extends State<RouteScreen> {
         ],
 
         if (bestRoute != null) ...[
-          _buildSectionTitle('🎯 推荐路线', _accentGreen),
+          _buildSectionTitle('🎯 ${l10n.recommendedRouteTitle}', _accentGreen),
           const SizedBox(height: 12),
-          _buildRouteCard(bestRoute, isBest: true),
+          _buildRouteCard(bestRoute, l10n, isBest: true),
         ],
 
         if (alternativeRoutes.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _buildSectionTitle('📋 备选路线', const Color(0xFF5B7FFF)),
+          _buildSectionTitle('📋 ${l10n.alternativeRoutesTitle}', const Color(0xFF5B7FFF)),
           const SizedBox(height: 12),
           ...alternativeRoutes
-              .map((r) => _buildRouteCard(r as Map<String, dynamic>)),
+              .map((r) => _buildRouteCard(r as Map<String, dynamic>, l10n)),
         ],
       ],
     );
   }
 
-  Widget _buildRouteCard(Map<String, dynamic> routeRec,
+  Widget _buildRouteCard(Map<String, dynamic> routeRec, AppLocalizations l10n,
       {bool isBest = false}) {
     final mode = routeRec['mode'] as String;
     final route = routeRec['route'] as Map<String, dynamic>;
@@ -689,28 +704,28 @@ class _RouteScreenState extends State<RouteScreen> {
     final routeType = route['route_type'] as String;
 
     IconData modeIcon = Icons.directions_walk;
-    String modeName = '步行';
+    String modeName = l10n.walkingMode;
     Color modeColor = const Color(0xFF5B7FFF);
 
     switch (mode) {
       case 'walking':
         modeIcon = Icons.directions_walk;
-        modeName = '步行';
+        modeName = l10n.walkingMode;
         modeColor = const Color(0xFF5B7FFF);
         break;
       case 'bicycling':
         modeIcon = Icons.directions_bike;
-        modeName = '骑行';
+        modeName = l10n.cyclingMode;
         modeColor = const Color(0xFFFFA726);
         break;
       case 'transit':
         modeIcon = Icons.directions_transit;
-        modeName = '公交';
+        modeName = l10n.transitMode;
         modeColor = _accentGreen;
         break;
       case 'driving':
         modeIcon = Icons.directions_car;
-        modeName = '驾车';
+        modeName = l10n.drivingMode;
         modeColor = const Color(0xFFE74C5A);
         break;
     }
@@ -760,8 +775,8 @@ class _RouteScreenState extends State<RouteScreen> {
                                   ]),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Text('推荐',
-                                style: TextStyle(
+                            child: Text(l10n.recommendedLabel,
+                                style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold)),
@@ -771,7 +786,10 @@ class _RouteScreenState extends State<RouteScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${(distance / 1000).toStringAsFixed(1)}公里 · ${(duration / 60).toStringAsFixed(0)}分钟',
+                      l10n.distanceAndDuration(
+                        (distance / 1000).toStringAsFixed(1),
+                        (duration / 60).toStringAsFixed(0),
+                      ),
                       style: const TextStyle(
                           fontSize: 13, color: Color(0xFF6B7A8D)),
                     ),
@@ -810,18 +828,18 @@ class _RouteScreenState extends State<RouteScreen> {
           ],
           if (routeType == 'transit') ...[
             const SizedBox(height: 10),
-            _buildTransitInfo(route),
+            _buildTransitInfo(route, l10n),
           ],
           if (routeType == 'driving') ...[
             const SizedBox(height: 10),
-            _buildDrivingInfo(route),
+            _buildDrivingInfo(route, l10n),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildTransitInfo(Map<String, dynamic> route) {
+  Widget _buildTransitInfo(Map<String, dynamic> route, AppLocalizations l10n) {
     final walkDistance = route['walking_distance'] as int?;
     final cost = route['cost'] as double?;
 
@@ -830,21 +848,21 @@ class _RouteScreenState extends State<RouteScreen> {
         if (walkDistance != null) ...[
           const Icon(Icons.directions_walk, size: 16, color: _labelText),
           const SizedBox(width: 4),
-          Text('步行${(walkDistance / 1000).toStringAsFixed(1)}km',
+          Text(l10n.walkDistance((walkDistance / 1000).toStringAsFixed(1)),
               style: const TextStyle(fontSize: 12, color: _labelText)),
           const SizedBox(width: 16),
         ],
         if (cost != null) ...[
           const Icon(Icons.attach_money, size: 16, color: _labelText),
           const SizedBox(width: 4),
-          Text('票价${cost.toStringAsFixed(1)}元',
+          Text(l10n.transitCost(cost.toStringAsFixed(1)),
               style: const TextStyle(fontSize: 12, color: _labelText)),
         ],
       ],
     );
   }
 
-  Widget _buildDrivingInfo(Map<String, dynamic> route) {
+  Widget _buildDrivingInfo(Map<String, dynamic> route, AppLocalizations l10n) {
     final trafficLights = route['traffic_lights'] as int?;
     final tolls = route['tolls'] as int?;
 
@@ -853,14 +871,14 @@ class _RouteScreenState extends State<RouteScreen> {
         if (trafficLights != null && trafficLights > 0) ...[
           const Icon(Icons.traffic, size: 16, color: _labelText),
           const SizedBox(width: 4),
-          Text('$trafficLights个红绿灯',
+          Text(l10n.trafficLightsCount(trafficLights),
               style: const TextStyle(fontSize: 12, color: _labelText)),
           const SizedBox(width: 16),
         ],
         if (tolls != null && tolls > 0) ...[
           const Icon(Icons.toll, size: 16, color: _labelText),
           const SizedBox(width: 4),
-          Text('过路费$tolls元',
+          Text(l10n.tollsCost(tolls),
               style: const TextStyle(fontSize: 12, color: _labelText)),
         ],
       ],

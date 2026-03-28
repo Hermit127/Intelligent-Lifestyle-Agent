@@ -75,8 +75,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   _buildIcon(),
                   const SizedBox(height: 28),
-                  const Text(
-                    '欢迎回来',
+                  Text(
+                    l10n.welcomeBack,
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -98,8 +98,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('还没有账号？',
-                          style: TextStyle(color: _labelText, fontSize: 14)),
+                      Text(l10n.noAccount,
+                          style: const TextStyle(color: _labelText, fontSize: 14)),
                       GestureDetector(
                         onTap: () => context.go('/register'),
                         child: Text(
@@ -154,8 +154,8 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(labelUsername,
-              style: TextStyle(
+          Text(l10n.username,
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: _darkText,
@@ -173,8 +173,8 @@ class _LoginScreenState extends State<LoginScreen> {
             },
           ),
           const SizedBox(height: 24),
-          const Text(labelPassword,
-              style: TextStyle(
+          Text(l10n.password,
+              style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: _darkText,
@@ -210,10 +210,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-
-  // Using static const strings to avoid l10n in const context
-  static const labelUsername = '用户名';
-  static const labelPassword = '密码';
 
   Widget _buildInputField({
     required TextEditingController controller,

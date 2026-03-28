@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
 import '../../widgets/liquid_glass.dart';
@@ -49,12 +50,13 @@ class _HotelScreenState extends State<HotelScreen> {
           _result = result;
         });
       } else {
-        throw Exception('推荐失败');
+        throw Exception('Hotel recommendation failed');
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('推荐失败: $e')),
+          SnackBar(content: Text(l10n.recommendFailed(e.toString()))),
         );
       }
     } finally {
@@ -68,9 +70,10 @@ class _HotelScreenState extends State<HotelScreen> {
   @override
   Widget build(BuildContext context) {
     final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('酒店推荐'),
+        title: Text(l10n.hotelRecommendation),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -86,13 +89,13 @@ class _HotelScreenState extends State<HotelScreen> {
                 children: [
                   const Icon(Icons.hotel, size: 48, color: Color(0xFF0F2B44)),
                   const SizedBox(height: 12),
-                  const Text(
-                    '智能酒店推荐',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    l10n.smartHotelRecommend,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '基于您的旅游规划，为您推荐最合适的住宿',
+                    l10n.hotelRecommendDesc,
                     style: const TextStyle(color: Color(0xFF1F4666)),
                     textAlign: TextAlign.center,
                   ),
@@ -110,14 +113,14 @@ class _HotelScreenState extends State<HotelScreen> {
                 ),
               )
             else if (_result != null)
-              _buildResults(),
+              _buildResults(l10n),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildResults() {
+  Widget _buildResults(AppLocalizations l10n) {
     final hotels = _result!['hotels'] as List? ?? [];
     final summary = _result!['recommendation_summary'] as String?;
     final centerName = _result!['center_name'] as String?;
@@ -141,7 +144,7 @@ class _HotelScreenState extends State<HotelScreen> {
                     if (centerName != null)
                       Expanded(
                         child: Text(
-                          '推荐区域: $centerName',
+                          l10n.recommendArea(centerName),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -156,16 +159,16 @@ class _HotelScreenState extends State<HotelScreen> {
 
         // 酒店列表
         Text(
-          '为您推荐 ${hotels.length} 家酒店',
+          l10n.foundNHotels(hotels.length),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
-        ...hotels.map((h) => _buildHotelCard(h as Map<String, dynamic>)),
+        ...hotels.map((h) => _buildHotelCard(h as Map<String, dynamic>, l10n)),
       ],
     );
   }
 
-  Widget _buildHotelCard(Map<String, dynamic> hotel) {
+  Widget _buildHotelCard(Map<String, dynamic> hotel, AppLocalizations l10n) {
     final name = hotel['name'] as String;
     final address = hotel['address'] as String?;
     final distance = hotel['distance'] as int;
@@ -253,13 +256,13 @@ class _HotelScreenState extends State<HotelScreen> {
             children: [
               const Icon(Icons.directions_walk, size: 16, color: Colors.grey),
               const SizedBox(width: 4),
-              Text('距核心区 ${(distance / 1000).toStringAsFixed(1)}公里',
+              Text(l10n.distanceFromCenter((distance / 1000).toStringAsFixed(1)),
                   style: const TextStyle(fontSize: 14)),
               if (cost != null) ...[
                 const SizedBox(width: 16),
                 const Icon(Icons.attach_money, size: 16, color: Colors.grey),
                 const SizedBox(width: 4),
-                Text('参考价 $cost元/晚', style: const TextStyle(fontSize: 14)),
+                Text(l10n.refPrice(cost), style: const TextStyle(fontSize: 14)),
               ],
             ],
           ),
