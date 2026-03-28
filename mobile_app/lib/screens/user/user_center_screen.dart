@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../widgets/liquid_glass.dart';
 
 class UserCenterScreen extends StatefulWidget {
   const UserCenterScreen({super.key});
@@ -621,29 +622,10 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
     required Widget child,
     EdgeInsetsGeometry? padding,
   }) {
-    return Container(
+    return LiquidGlassCard(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: Colors.white,
-        border: Border.all(
-          color: const Color(0xFFE8E8ED),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      borderRadius: 24,
       child: child,
     );
   }

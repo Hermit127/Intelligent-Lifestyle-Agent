@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/api_service.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 餐厅推荐界面
 class RestaurantScreen extends StatefulWidget {
@@ -275,30 +276,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   // ────────── Hero card ──────────
 
   Widget _buildHeroCard(AppLocalizations l10n, double cardOpacity) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAEFF6)
-            .withValues(alpha: cardOpacity.clamp(0.8, 1.0)),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.85),
-            offset: const Offset(-6, -6),
-            blurRadius: 16,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-            offset: const Offset(6, 6),
-            blurRadius: 16,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD8DEE8).withValues(alpha: 0.25),
-            offset: const Offset(0, 2),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return LiquidGlassCard(
+      borderRadius: 28,
+      fillOpacity: 0.78 * cardOpacity.clamp(0.8, 1.0),
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
       child: Column(
         children: [
@@ -396,29 +376,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       children: [
         _buildSectionTitle('实时定位', const Color(0xFF5B7FFF)),
         const SizedBox(height: 14),
-        Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border:
-                Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.8),
-                offset: const Offset(-5, -5),
-                blurRadius: 12,
-              ),
-              BoxShadow(
-                color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-                offset: const Offset(5, 5),
-                blurRadius: 12,
-              ),
-            ],
-          ),
+        LiquidGlassCard(
+          borderRadius: 22,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Row(
             children: [
@@ -504,35 +463,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       children: [
         _buildSectionTitle('您的饮食需求', const Color(0xFFFFA726)),
         const SizedBox(height: 14),
-        Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border:
-                Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.8),
-                offset: const Offset(-5, -5),
-                blurRadius: 12,
-              ),
-              BoxShadow(
-                color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-                offset: const Offset(5, 5),
-                blurRadius: 12,
-              ),
-              BoxShadow(
-                color: const Color(0xFFD5DCE6).withValues(alpha: 0.2),
-                offset: const Offset(0, 2),
-                blurRadius: 4,
-                spreadRadius: 1,
-              ),
-            ],
-          ),
+        LiquidGlassCard(
+          borderRadius: 22,
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
@@ -703,12 +635,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       '推荐一些现在还没关门的深夜食堂',
       '带孩子吃饭，需要有儿童游乐区',
     ];
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEDF2F8),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: _neumorphicShadow(intensity: 0.7),
-      ),
+    return LiquidGlassCard(
+      borderRadius: 20,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -878,13 +806,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   }
 
   Widget _buildIntentCard(Map<String, dynamic> intent) {
-    return Container(
+    return LiquidGlassCard(
+      borderRadius: 18,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEDF2F8),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: _neumorphicShadow(intensity: 0.5),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -977,30 +901,10 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     final reason = restaurant['recommendation_reason'] as String?;
     final imageUrl = restaurant['image_url'] as String?;
 
-    return Container(
+    return LiquidGlassCard(
       margin: const EdgeInsets.only(bottom: 14),
+      borderRadius: 20,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF2F5FB), Color(0xFFECF0F7)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.75),
-            offset: const Offset(-4, -4),
-            blurRadius: 10,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.4),
-            offset: const Offset(4, 4),
-            blurRadius: 10,
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

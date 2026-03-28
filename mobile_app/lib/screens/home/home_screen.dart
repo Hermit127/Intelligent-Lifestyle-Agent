@@ -13,6 +13,7 @@ import '../../providers/ui_settings_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/weather_service.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 首页
 class HomeScreen extends StatefulWidget {
@@ -34,19 +35,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const _darkText = Color(0xFF1A2B3C);
   static const _labelText = Color(0xFF8E9BB5);
-
-  static List<BoxShadow> get _neumorphicShadow => [
-        BoxShadow(
-          color: Colors.white.withValues(alpha: 0.8),
-          offset: const Offset(-5, -5),
-          blurRadius: 12,
-        ),
-        BoxShadow(
-          color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-          offset: const Offset(5, 5),
-          blurRadius: 12,
-        ),
-      ];
 
   @override
   void initState() {
@@ -208,19 +196,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final temperature =
         _weatherData?['temperature']?.toString() ?? '--';
 
-    return Container(
+    return LiquidGlassCard(
+      borderRadius: 24,
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: _neumorphicShadow,
-      ),
       child: Row(
         children: [
           _buildAvatar(profile, displayName),
@@ -411,26 +389,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _neumorphicPill({required Widget child}) {
-    return Container(
+    return LiquidGlassCard(
+      borderRadius: 20,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F3F8),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.7),
-            offset: const Offset(-2, -2),
-            blurRadius: 4,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD1D9E6).withValues(alpha: 0.3),
-            offset: const Offset(2, 2),
-            blurRadius: 4,
-          ),
-        ],
-      ),
+      enableShadow: false,
       child: child,
     );
   }
@@ -438,19 +400,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // ─── Hero Card ───
 
   Widget _buildHeroCard(BuildContext context) {
-    return Container(
+    return LiquidGlassCard(
+      borderRadius: 24,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: _neumorphicShadow,
-      ),
       child: Column(
         children: [
           Row(
@@ -625,19 +577,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return GestureDetector(
       onTap: () => context.push('/dining/calculator'),
-      child: Container(
+      child: LiquidGlassCard(
+        borderRadius: 22,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-              color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-          boxShadow: _neumorphicShadow,
-        ),
         child: Column(
           children: [
             Row(
@@ -829,19 +771,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMoreServicesCard(BuildContext context) {
-    return Container(
+    return LiquidGlassCard(
+      borderRadius: 22,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: _neumorphicShadow,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -965,18 +897,8 @@ class _HomeScreenState extends State<HomeScreen> {
       () => _showLanguageDialog(context),
     ];
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: _neumorphicShadow,
-      ),
+    return LiquidGlassCard(
+      borderRadius: 28,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Row(
         children: List.generate(3, (i) {
@@ -1053,19 +975,9 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       backgroundColor: Colors.transparent,
       builder: (BuildContext ctx) {
-        return Container(
+        return LiquidGlassCard(
+          borderRadius: 24,
           margin: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-                color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-            boxShadow: _neumorphicShadow,
-          ),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

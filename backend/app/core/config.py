@@ -45,7 +45,7 @@ class Settings(BaseSettings):
 
     # 豆包（火山方舟 Ark）主力模型配置
     PRIMARY_LLM_PROVIDER: str = "doubao"
-    DOUBAO_API_KEY: str = ""
+    DOUBAO_API_KEY: str = "7636664a-017e-43de-9e1f-4821fc604f78"
     DOUBAO_API_BASE: str = "https://ark.cn-beijing.volces.com/api/v3"
     DOUBAO_MODEL: str = "doubao-seed-2-0-lite-260215"
     EMBEDDING_API_KEY: Optional[str] = None

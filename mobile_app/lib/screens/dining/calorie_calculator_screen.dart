@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../providers/user_provider.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 健康管理中心页面
 class CalorieCalculatorScreen extends StatefulWidget {
@@ -247,35 +248,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
       ];
 
   Widget _neumorphicCard({required Widget child}) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.8),
-            offset: const Offset(-5, -5),
-            blurRadius: 12,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-            offset: const Offset(5, 5),
-            blurRadius: 12,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD5DCE6).withValues(alpha: 0.2),
-            offset: const Offset(0, 2),
-            blurRadius: 4,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return LiquidGlassCard(
+      borderRadius: 22,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
       child: child,
     );
@@ -402,31 +376,10 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   // ────────── Hero card ──────────
 
   Widget _buildHeroCard(AppLocalizations l10n, double cardOpacity) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAEFF6)
-            .withValues(alpha: cardOpacity.clamp(0.8, 1.0)),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.85),
-            offset: const Offset(-6, -6),
-            blurRadius: 16,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-            offset: const Offset(6, 6),
-            blurRadius: 16,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD8DEE8).withValues(alpha: 0.25),
-            offset: const Offset(0, 2),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return LiquidGlassCard(
+      borderRadius: 28,
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+      fillOpacity: 0.78 * cardOpacity.clamp(0.8, 1.0),
       child: Column(
         children: [
           Container(
@@ -1079,12 +1032,8 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
   // ────────── Tip card ──────────
 
   Widget _buildTipCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFEDF2F8),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: _neumorphicShadow(intensity: 0.7),
-      ),
+    return LiquidGlassCard(
+      borderRadius: 20,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1359,26 +1308,26 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
         // Save
         GestureDetector(
           onTap: _saveToProfile,
-          child: Container(
-            height: 52,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEDF1F7),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: _neumorphicShadow(intensity: 0.6),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.save_outlined,
-                    size: 20, color: Color(0xFF5B7FFF)),
-                const SizedBox(width: 8),
-                Text(l10n.saveToHealthProfile,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF5B7FFF),
-                    )),
-              ],
+          child: LiquidGlassCard(
+            borderRadius: 22,
+            enableShadow: true,
+            padding: EdgeInsets.zero,
+            child: SizedBox(
+              height: 52,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.save_outlined,
+                      size: 20, color: Color(0xFF5B7FFF)),
+                  const SizedBox(width: 8),
+                  Text(l10n.saveToHealthProfile,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF5B7FFF),
+                      )),
+                ],
+              ),
             ),
           ),
         ),

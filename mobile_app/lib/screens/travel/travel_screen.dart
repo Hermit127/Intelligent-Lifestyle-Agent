@@ -13,6 +13,7 @@ import '../../providers/ui_settings_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
 import '../../widgets/amap_widget.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 智能出行助手页面
 class TravelScreen extends StatefulWidget {
@@ -260,7 +261,6 @@ class _TravelScreenState extends State<TravelScreen> {
     final cardOpacity = context.watch<UiSettingsProvider>().cardOpacity;
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F8),
-      floatingActionButton: _buildVoiceFab(),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20, MediaQuery.of(context).padding.top + 12, 20, 100),
@@ -1053,103 +1053,203 @@ class _TravelScreenState extends State<TravelScreen> {
     );
   }
   
+  Widget _buildResultCard({
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    EdgeInsetsGeometry? margin,
+  }) {
+    return LiquidGlassCard(
+      borderRadius: 24,
+      padding: padding ?? const EdgeInsets.all(20),
+      margin: margin,
+      width: double.infinity,
+      child: child,
+    );
+  }
+
+  Widget _buildResultSectionHeader(String title, Color barColor, {IconData? icon}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 4.5,
+            height: 22,
+            decoration: BoxDecoration(
+              color: barColor,
+              borderRadius: BorderRadius.circular(2.5),
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (icon != null) ...[
+            Icon(icon, size: 20, color: barColor),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1C1C1E),
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPlanResult() {
     final l10n = AppLocalizations.of(context)!;
     final title = _planResult?['title'] ?? '';
     final itinerary = _planResult?['itinerary'] as List? ?? [];
     final weather = _planResult?['weather_summary'];
+    final planType = _planResult?['plan_type']?.toString();
+    final explanation = _planResult?['explanation']?.toString();
     final tips = _planResult?['tips'] as List? ?? [];
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // 标题卡片
-        Card(
-          color: Colors.blue.shade50,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (weather != null) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.wb_sunny, size: 16),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          weather,
-                          style: TextStyle(color: Colors.grey.shade700),
+        _buildResultCard(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1C1C1E),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            if (planType != null && planType.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF007AFF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  planType,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            if (weather != null) ...[
+                              const SizedBox(width: 10),
+                              Icon(Icons.wb_sunny_rounded, size: 16,
+                                  color: const Color(0xFFE8A317)),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  weather,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFFE8A317),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F4FF),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.calendar_month_rounded,
+                        color: Color(0xFF007AFF), size: 24),
                   ),
                 ],
+              ),
+              if (explanation != null && explanation.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  explanation,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF6B7C93),
+                    height: 1.5,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
         // Dual-plan toggle (sunny/rainy)
         if (_sunnyPlan != null && _rainyPlan != null)
           _buildDualPlanToggle(),
 
-        // 时间轴视图（如果有）
         _buildTimelineView(),
-        
-        // 行程时间轴
-        Text(
-          l10n.itinerarySchedule,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
+
+        // 行程安排
+        _buildResultSectionHeader(l10n.itinerarySchedule, const Color(0xFF007AFF)),
         ...itinerary.asMap().entries.map((entry) {
-          final index = entry.key;
           final day = entry.value;
           return _buildDayItinerary(day as Map<String, dynamic>? ?? {});
         }),
-        
+
         // 旅游小贴士
         if (tips.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            l10n.travelTips,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: tips.asMap().entries.map((entry) {
-                  final tip = entry.value;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text('• ${tip.toString()}'),
-                  );
-                }).toList(),
-              ),
+          const SizedBox(height: 20),
+          _buildResultSectionHeader(l10n.travelTips, const Color(0xFFFF9500),
+              icon: Icons.tips_and_updates_rounded),
+          _buildResultCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: tips.asMap().entries.map((entry) {
+                final tip = entry.value;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('•  ', style: TextStyle(
+                          fontSize: 14, color: Color(0xFFFF9500), fontWeight: FontWeight.bold)),
+                      Expanded(
+                        child: Text(
+                          tip.toString(),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF425466),
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           ),
         ],
 
-        // Cross-domain dining recommendations
         _buildMealRecommendations(),
       ],
     );
@@ -1165,59 +1265,100 @@ class _TravelScreenState extends State<TravelScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Icon(Icons.restaurant, color: Colors.orange.shade700),
-            const SizedBox(width: 8),
-            const Text(
-              '餐饮推荐',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
+        _buildResultSectionHeader('餐饮推荐', const Color(0xFFFF6B35),
+            icon: Icons.restaurant_rounded),
         ...meals.map((meal) {
           final m = meal as Map<String, dynamic>? ?? {};
           final mealType = m['meal_type'] ?? 'lunch';
           final mealLabel = {'breakfast': '早餐', 'lunch': '午餐', 'dinner': '晚餐'}[mealType] ?? mealType;
-          final icon = {'breakfast': Icons.free_breakfast, 'lunch': Icons.lunch_dining, 'dinner': Icons.dinner_dining}[mealType] ?? Icons.restaurant;
+          final mealIcon = {'breakfast': Icons.free_breakfast_rounded, 'lunch': Icons.lunch_dining_rounded, 'dinner': Icons.dinner_dining_rounded}[mealType] ?? Icons.restaurant_rounded;
 
-          return Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            color: Colors.orange.shade50,
-            child: ListTile(
-              leading: Icon(icon, color: Colors.orange.shade700),
-              title: Text('$mealLabel：${m['restaurant_name'] ?? ''}'),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (m['address'] != null)
-                    Text(m['address'], style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                  if (m['reason'] != null)
-                    Text(m['reason'], style: const TextStyle(fontSize: 12)),
-                  if (m['estimated_cost'] != null)
-                    Text('人均约 ${m['estimated_cost']} 元', style: TextStyle(fontSize: 12, color: Colors.orange.shade800)),
-                ],
-              ),
-              isThreeLine: true,
+          return _buildResultCard(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(mealIcon, color: const Color(0xFFFF6B35), size: 22),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$mealLabel：${m['restaurant_name'] ?? ''}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1C1C1E),
+                        ),
+                      ),
+                      if (m['address'] != null) ...[
+                        const SizedBox(height: 4),
+                        Text(m['address'],
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF8E99A8))),
+                      ],
+                      if (m['reason'] != null) ...[
+                        const SizedBox(height: 4),
+                        Text(m['reason'],
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7C93), height: 1.4)),
+                      ],
+                      if (m['estimated_cost'] != null) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3E0),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '人均约 ${m['estimated_cost']} 元',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFE8870E),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         }),
         if (balanceNotes.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: balanceNotes.map((note) =>
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text('• ${note.toString()}', style: const TextStyle(fontSize: 13)),
+          _buildResultCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: balanceNotes.map((note) =>
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('•  ', style: TextStyle(
+                          color: Color(0xFFFF6B35), fontWeight: FontWeight.bold)),
+                      Expanded(
+                        child: Text(note.toString(),
+                            style: const TextStyle(fontSize: 13, color: Color(0xFF425466), height: 1.4)),
+                      ),
+                    ],
                   ),
-                ).toList(),
-              ),
+                ),
+              ).toList(),
             ),
           ),
         ],
@@ -1249,75 +1390,81 @@ class _TravelScreenState extends State<TravelScreen> {
   
   Widget _buildDualPlanToggle() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '双方案切换',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      padding: const EdgeInsets.only(bottom: 20),
+      child: _buildResultCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '双方案切换',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: Color(0xFF1C1C1E),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildPlanToggleButton(
-                      icon: Icons.wb_sunny,
-                      label: '晴天方案',
-                      isActive: _activePlanView == 'sunny',
-                      color: Colors.orange,
-                      onTap: () {
-                        setState(() {
-                          _activePlanView = 'sunny';
-                          _planResult = {..._planResult!, ..._sunnyPlan!};
-                        });
-                      },
-                    ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildPlanToggleButton(
+                    icon: Icons.wb_sunny_rounded,
+                    label: '晴天方案',
+                    isActive: _activePlanView == 'sunny',
+                    color: const Color(0xFFFF9500),
+                    onTap: () {
+                      setState(() {
+                        _activePlanView = 'sunny';
+                        _planResult = {..._planResult!, ..._sunnyPlan!};
+                      });
+                    },
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildPlanToggleButton(
-                      icon: Icons.umbrella,
-                      label: '雨天方案',
-                      isActive: _activePlanView == 'rainy',
-                      color: Colors.blue,
-                      onTap: () {
-                        setState(() {
-                          _activePlanView = 'rainy';
-                          _planResult = {..._planResult!, ..._rainyPlan!};
-                        });
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              if (_activePlanView == 'rainy') ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline, size: 16, color: Colors.blue.shade700),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          '雨天方案已优先室内景点，并缩短户外停留时间',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildPlanToggleButton(
+                    icon: Icons.umbrella_rounded,
+                    label: '雨天方案',
+                    isActive: _activePlanView == 'rainy',
+                    color: const Color(0xFF007AFF),
+                    onTap: () {
+                      setState(() {
+                        _activePlanView = 'rainy';
+                        _planResult = {..._planResult!, ..._rainyPlan!};
+                      });
+                    },
                   ),
                 ),
               ],
+            ),
+            if (_activePlanView == 'rainy') ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3F0FF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 16, color: Color(0xFF007AFF)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '雨天方案已优先室内景点，并缩短户外停留时间',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF425466),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1334,25 +1481,29 @@ class _TravelScreenState extends State<TravelScreen> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         decoration: BoxDecoration(
-          color: isActive ? color.withValues(alpha: 0.15) : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(12),
+          color: isActive
+              ? color.withValues(alpha: 0.12)
+              : const Color(0xFFF2F4F8),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isActive ? color : Colors.grey.shade300,
+            color: isActive ? color : const Color(0xFFDDE2EA),
             width: isActive ? 2 : 1,
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: isActive ? color : Colors.grey, size: 20),
+            Icon(icon,
+                color: isActive ? color : const Color(0xFF8E99A8), size: 20),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
-                color: isActive ? color : Colors.grey,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                color: isActive ? color : const Color(0xFF8E99A8),
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 14,
               ),
             ),
           ],
@@ -1364,33 +1515,69 @@ class _TravelScreenState extends State<TravelScreen> {
   Widget _buildDayItinerary(Map<String, dynamic> day) {
     final dayTitle = day['day_title'] ?? '';
     final activities = day['activities'] as List? ?? [];
-    
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              dayTitle,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Day header
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5B9DF5), Color(0xFF007AFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    color: Colors.white, size: 20),
               ),
-            ),
-            const SizedBox(height: 12),
-            ...activities.asMap().entries.map((entry) {
-              final activity = entry.value as Map<String, dynamic>? ?? {};
-              return _buildActivityItem(activity);
-            }),
-          ],
-        ),
+              const SizedBox(width: 12),
+              Text(
+                dayTitle,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1C1C1E),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Activities with timeline
+          ...activities.asMap().entries.map((entry) {
+            final activity = entry.value as Map<String, dynamic>? ?? {};
+            final isLast = entry.key == activities.length - 1;
+            return _buildActivityItem(activity, isLast: isLast);
+          }),
+        ],
       ),
     );
   }
   
-  Widget _buildActivityItem(Map<String, dynamic> activity) {
+  IconData _getActivityIcon(String? title) {
+    final t = (title ?? '').toLowerCase();
+    if (t.contains('酒店') || t.contains('入住') || t.contains('hotel')) return Icons.hotel_rounded;
+    if (t.contains('出发') || t.contains('路线') || t.contains('交通') || t.contains('车')) return Icons.navigation_rounded;
+    if (t.contains('午餐') || t.contains('晚餐') || t.contains('早餐') || t.contains('餐') || t.contains('吃')) return Icons.restaurant_rounded;
+    if (t.contains('购物') || t.contains('商场')) return Icons.shopping_bag_rounded;
+    return Icons.calendar_today_rounded;
+  }
+
+  Widget _buildActivityItem(Map<String, dynamic> activity, {bool isLast = false}) {
     final time = activity['time']?.toString() ?? '';
     final title = activity['title']?.toString() ?? '';
     final description = activity['description']?.toString();
@@ -1402,60 +1589,88 @@ class _TravelScreenState extends State<TravelScreen> {
     final address = activity['address']?.toString();
     final ticketLink = activity['ticket_link']?.toString();
     final mapLink = activity['map_link']?.toString();
-    
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    final activityIcon = _getActivityIcon(title);
+
+    return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 时间轴指示器
-          Column(
-            children: [
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Colors.blue,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.blue.shade100!, width: 3),
+          // Timeline
+          SizedBox(
+            width: 32,
+            child: Column(
+              children: [
+                Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFF0F4F8),
+                    border: Border.all(
+                        color: const Color(0xFF007AFF), width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.25),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Container(
-                width: 2,
-                height: 60,
-                color: Colors.blue.shade100,
-              ),
-            ],
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2.5,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            const Color(0xFF007AFF).withValues(alpha: 0.3),
+                            const Color(0xFFD0DAEA).withValues(alpha: 0.5),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(width: 16),
-          // 活动内容
+          const SizedBox(width: 12),
+          // Card
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.blue.shade100!,
-                  width: 1.5,
-                ),
-              ),
+            child: LiquidGlassCard(
+              borderRadius: 24,
+              padding: const EdgeInsets.all(20),
+              margin: const EdgeInsets.only(bottom: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Time + duration + icon row
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: Colors.blue,
-                          borderRadius: BorderRadius.circular(8),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF3D8BF5), Color(0xFF006AE6)],
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: Text(
                           time,
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
                           ),
                         ),
@@ -1463,58 +1678,82 @@ class _TravelScreenState extends State<TravelScreen> {
                       if (duration != null) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: Colors.orange.shade100,
-                            borderRadius: BorderRadius.circular(6),
+                            color: const Color(0xFFFFF8E8),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: const Color(0xFFFFE0A0), width: 1),
                           ),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.access_time, size: 14, color: Colors.orange.shade700),
+                              const Icon(Icons.schedule_rounded,
+                                  size: 13, color: Color(0xFFE8A317)),
                               const SizedBox(width: 4),
                               Text(
                                 duration,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 12,
-                                  color: Colors.orange.shade700,
-                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFFE8A317),
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ],
+                      const Spacer(),
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF3E0),
+                          borderRadius: BorderRadius.circular(13),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFE8A317).withValues(alpha: 0.15),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Icon(activityIcon,
+                            size: 20, color: const Color(0xFFE8A317)),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1C1C1E),
                     ),
                   ),
                   if (description != null) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       description,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
-                        color: Colors.grey.shade700,
-                        height: 1.4,
+                        color: Color(0xFF6B7C93),
+                        height: 1.5,
                       ),
                     ),
                   ],
                   if ((durationReason != null && durationReason.isNotEmpty) ||
                       (durationSource != null && durationSource.isNotEmpty) ||
                       confidence != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF4F7FB),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFDCE6F4)),
+                        color: const Color(0xFFF5F7FB),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1527,7 +1766,7 @@ class _TravelScreenState extends State<TravelScreen> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
                             '来源: ${_mapDurationSourceLabel(durationSource)}${confidence != null ? ' · 置信度 ${(confidence * 100).clamp(0, 100).toStringAsFixed(0)}%' : ''}',
                             style: const TextStyle(
@@ -1539,59 +1778,53 @@ class _TravelScreenState extends State<TravelScreen> {
                       ),
                     ),
                   ],
-                  if (address != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.location_on, size: 16, color: Colors.grey.shade600),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            address,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
+                  if (address != null || mapLink != null) ...[
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: mapLink != null ? () => _openUrl(mapLink) : null,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined,
+                              size: 16, color: Color(0xFFE8870E)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              address ?? '查看地图位置',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFFE8870E),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          if (mapLink != null)
+                            const Icon(Icons.chevron_right_rounded,
+                                size: 20, color: Color(0xFFE8870E)),
+                        ],
+                      ),
                     ),
                   ],
-                  if (ticketLink != null || mapLink != null) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        if (mapLink != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                // 打开地图导航
-                                _openUrl(mapLink);
-                              },
-                              icon: const Icon(Icons.navigation, size: 16),
-                              label: const Text('导航', style: TextStyle(fontSize: 12)),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                              ),
+                  if (ticketLink != null) ...[
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: () => _openUrl(ticketLink),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.confirmation_number_outlined,
+                              size: 16, color: Color(0xFF007AFF)),
+                          SizedBox(width: 4),
+                          Text(
+                            '在线购票',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF007AFF),
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                        if (ticketLink != null && mapLink != null)
-                          const SizedBox(width: 8),
-                        if (ticketLink != null)
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                // 打开购票链接
-                                _openUrl(ticketLink);
-                              },
-                              icon: const Icon(Icons.confirmation_number, size: 16),
-                              label: const Text('购票', style: TextStyle(fontSize: 12)),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                              ),
-                            ),
-                          ),
-                      ],
+                          Icon(Icons.chevron_right_rounded,
+                              size: 20, color: Color(0xFF007AFF)),
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -1663,62 +1896,119 @@ class _TravelScreenState extends State<TravelScreen> {
     
     return Column(
       children: [
-        Card(
-          margin: const EdgeInsets.all(16),
-          elevation: 3,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: LiquidGlassCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.lightbulb, color: Colors.amber, size: 24),
-                    const SizedBox(width: 8),
+                    const Icon(Icons.lightbulb_rounded,
+                        color: Color(0xFFFFB300), size: 22),
+                    const SizedBox(width: 10),
                     Text(
                       isZh ? '决策标签' : 'Decision Tags',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1C1C1E),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 10,
+                  runSpacing: 10,
                   children: _learningInsights!.decisionTags.map((tagKey) {
-                    // 确保 tagKey 是字符串类型
                     final tagKeyStr = tagKey.toString();
                     final tag = TagLibrary.tags[tagKeyStr];
                     if (tag == null) return const SizedBox.shrink();
-                    
-                    return ActionChip(
-                      avatar: Text(tag.icon, style: const TextStyle(fontSize: 16)),
-                      label: Text(tag.getName(isZh)),
-                      onPressed: () => _showTagExplanation(tag, isZh),
-                      backgroundColor: Colors.blue.shade50,
+
+                    return GestureDetector(
+                      onTap: () => _showTagExplanation(tag, isZh),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF5B9DF5), Color(0xFF007AFF)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF007AFF)
+                                  .withValues(alpha: 0.25),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(tag.icon,
+                                style: const TextStyle(fontSize: 15)),
+                            const SizedBox(width: 6),
+                            Text(
+                              tag.getName(isZh),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   }).toList(),
                 ),
-                
                 if (_learningInsights!.keyFactors.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Divider(),
-                  const SizedBox(height: 12),
+                  Container(
+                    height: 1,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                          const Color(0xFFD0DAEA).withValues(alpha: 0.5),
+                          const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   Text(
                     isZh ? '关键考虑因素' : 'Key Factors',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1C1C1E),
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   ..._learningInsights!.keyFactors.entries.map((entry) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                          const Icon(Icons.check_circle_rounded,
+                              size: 17, color: Color(0xFF34C759)),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text('${entry.key}：${entry.value}'),
+                            child: Text(
+                              '${entry.key}：${entry.value}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF2C3E50),
+                                height: 1.5,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1729,7 +2019,6 @@ class _TravelScreenState extends State<TravelScreen> {
             ),
           ),
         ),
-        
         _buildReasoningStepsSection(isZh),
         _buildSaveTemplateButton(),
       ],
@@ -1738,78 +2027,156 @@ class _TravelScreenState extends State<TravelScreen> {
   
   Widget _buildReasoningStepsSection(bool isZh) {
     if (_learningInsights == null) return const SizedBox.shrink();
-    
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: ExpansionTile(
-        leading: const Icon(Icons.psychology, color: Colors.blue),
-        title: Text(isZh ? '查看规划思考过程' : 'View Reasoning Process'),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ..._learningInsights!.reasoningSteps.asMap().entries.map((entry) {
-                  final stepNumber = entry.key + 1;
-                  final stepText = entry.value.toString();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: LiquidGlassCard(
+        borderRadius: 24,
+        padding: EdgeInsets.zero,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF5B9DF5), Color(0xFF007AFF)],
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF007AFF).withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.psychology_rounded,
+                  color: Colors.white, size: 20),
+            ),
+            title: Text(
+              isZh ? '查看规划思考过程' : 'View Reasoning Process',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1C1C1E),
+              ),
+            ),
+            children: [
+              ..._learningInsights!.reasoningSteps.asMap().entries.map((entry) {
+                final stepNumber = entry.key + 1;
+                final stepText = entry.value.toString();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF5B9DF5), Color(0xFF007AFF)],
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF007AFF).withValues(alpha: 0.25),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Text(
+                            '$stepNumber',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          stepText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.55,
+                            color: Color(0xFF2C3E50),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              if (_learningInsights!.alternatives.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.5),
+                        const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Icon(Icons.tips_and_updates_rounded,
+                        size: 20, color: Color(0xFFFF9500)),
+                    const SizedBox(width: 8),
+                    Text(
+                      isZh ? '备选方案' : 'Alternatives',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: Color(0xFF1C1C1E),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ..._learningInsights!.alternatives.map((alt) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundColor: Colors.blue,
-                          child: Text(
-                            '$stepNumber',
-                            style: const TextStyle(fontSize: 12, color: Colors.white),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
+                        const Text('•  ',
+                            style: TextStyle(
+                              color: Color(0xFF1C1C1E),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            )),
                         Expanded(
                           child: Text(
-                            stepText,
-                            style: const TextStyle(fontSize: 14, height: 1.5),
+                            alt,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: Color(0xFF425466),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   );
                 }),
-                
-                if (_learningInsights!.alternatives.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  const Divider(),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Icon(Icons.tips_and_updates, size: 20, color: Colors.orange),
-                      const SizedBox(width: 8),
-                      Text(
-                        isZh ? '备选方案' : 'Alternatives',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ..._learningInsights!.alternatives.map((alt) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('• '),
-                          Expanded(child: Text(alt)),
-                        ],
-                      ),
-                    );
-                  }),
-                ],
               ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1838,17 +2205,32 @@ class _TravelScreenState extends State<TravelScreen> {
   
   Widget _buildSaveTemplateButton() {
     if (_planResult == null) return const SizedBox.shrink();
-    
+
     final isZh = Localizations.localeOf(context).languageCode == 'zh';
-    
+
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: OutlinedButton.icon(
-        onPressed: _saveAsTemplate,
-        icon: const Icon(Icons.bookmark_add),
-        label: Text(isZh ? '收藏为我的模板' : 'Save as Template'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: GestureDetector(
+        onTap: _saveAsTemplate,
+        child: LiquidGlassCard(
+          borderRadius: 22,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.bookmark_add_rounded,
+                  size: 20, color: Color(0xFF007AFF)),
+              const SizedBox(width: 10),
+              Text(
+                isZh ? '收藏为我的模板' : 'Save as Template',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF007AFF),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2954,80 +3336,159 @@ class _TravelScreenState extends State<TravelScreen> {
   
   Widget _buildWeatherInfo() {
     if (_weatherForecast == null) return const SizedBox.shrink();
-    
+
     final rainProb = _weatherForecast!['overall_rain_probability'] ?? 0;
     final recommendation = _weatherForecast!['recommendation'] ?? '';
     final forecastDays = _weatherForecast!['forecast_days'] as List? ?? [];
-    
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final iconColor = rainProb > 60
+        ? const Color(0xFF007AFF)
+        : const Color(0xFFFF9500);
+    final probColor = rainProb > 60
+        ? const Color(0xFF007AFF)
+        : (rainProb > 40 ? const Color(0xFFFF9500) : const Color(0xFF34C759));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LiquidGlassCard(
+        borderRadius: 24,
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(
-                  rainProb > 60 ? Icons.umbrella : Icons.wb_sunny,
-                  color: rainProb > 60 ? Colors.blue : Colors.orange,
+                  rainProb > 60
+                      ? Icons.umbrella_rounded
+                      : Icons.wb_sunny_rounded,
+                  color: iconColor,
+                  size: 22,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 const Text(
                   '天气预报',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Text('降雨概率：'),
-                Text(
-                  '$rainProb%',
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: rainProb > 60 ? Colors.blue : (rainProb > 40 ? Colors.orange : Colors.green),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1C1C1E),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Text(
+                  '降雨概率：',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF6B7C93),
+                  ),
+                ),
+                Text(
+                  '$rainProb%',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: probColor,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
+                color: const Color(0xFFE8F5E9).withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFC8E6C9).withValues(alpha: 0.5),
+                ),
               ),
-              child: Text(recommendation),
+              child: Text(
+                recommendation,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF2E7D32),
+                  height: 1.5,
+                ),
+              ),
             ),
             if (forecastDays.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                      const Color(0xFFD0DAEA).withValues(alpha: 0.5),
+                      const Color(0xFFD0DAEA).withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
-              const Divider(),
-              const SizedBox(height: 8),
               ...forecastDays.asMap().entries.map((entry) {
                 final day = entry.value as Map<String, dynamic>? ?? {};
-                final rainProb = day['rain_probability'];
+                final dayRainProb = day['rain_probability'];
                 int rainProbInt = 0;
-                if (rainProb is int) {
-                  rainProbInt = rainProb;
-                } else if (rainProb is String) {
-                  rainProbInt = int.tryParse(rainProb) ?? 0;
+                if (dayRainProb is int) {
+                  rainProbInt = dayRainProb;
+                } else if (dayRainProb is String) {
+                  rainProbInt = int.tryParse(dayRainProb) ?? 0;
                 }
-                
+
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(day['date']?.toString() ?? ''),
-                      Text(day['weather_type']?.toString() ?? ''),
-                      Text(day['temperature_range']?.toString() ?? ''),
-                      Text(
-                        '$rainProbInt%',
-                        style: TextStyle(
-                          color: rainProbInt > 50 ? Colors.blue : Colors.grey,
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          day['date']?.toString() ?? '',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF425466),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          day['weather_type']?.toString() ?? '',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF425466),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          day['temperature_range']?.toString() ?? '',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF425466),
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          '$rainProbInt%',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: rainProbInt > 50
+                                ? const Color(0xFF007AFF)
+                                : const Color(0xFF8E99A8),
+                          ),
+                          textAlign: TextAlign.end,
                         ),
                       ),
                     ],

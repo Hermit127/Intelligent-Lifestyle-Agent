@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../l10n/app_localizations.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 登录页面
 class LoginScreen extends StatefulWidget {
@@ -147,36 +148,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildFormCard(AppLocalizations l10n, AuthProvider authProvider) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.8),
-            offset: const Offset(-6, -6),
-            blurRadius: 14,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-            offset: const Offset(6, 6),
-            blurRadius: 14,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD5DCE6).withValues(alpha: 0.2),
-            offset: const Offset(0, 2),
-            blurRadius: 4,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return LiquidGlassCard(
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+      borderRadius: 24,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

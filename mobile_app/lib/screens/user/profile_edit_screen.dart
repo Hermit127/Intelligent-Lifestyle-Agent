@@ -714,28 +714,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 
   Widget _buildNicknameField(AppLocalizations l10n) {
-    return Container(
+    return LiquidGlassCard(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        color: Colors.white,
-        border: Border.all(
-          color: const Color(0xFFE8E8ED),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      borderRadius: 30,
       child: Container(
         constraints: const BoxConstraints(minHeight: 54),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -801,28 +782,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     required double minHeight,
     bool multiline = false,
   }) {
-    return Container(
+    return LiquidGlassCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: Colors.white,
-        border: Border.all(
-          color: const Color(0xFFE8E8ED),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      borderRadius: 28,
       child: Container(
         constraints: BoxConstraints(minHeight: minHeight - 28),
         padding: EdgeInsets.fromLTRB(

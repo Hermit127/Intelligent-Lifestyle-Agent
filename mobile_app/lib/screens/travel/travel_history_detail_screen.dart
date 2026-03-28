@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../services/api_service.dart';
+import '../../widgets/liquid_glass.dart';
 
 class TravelHistoryDetailScreen extends StatefulWidget {
   final int planId;
@@ -207,35 +208,102 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          if (_planDetail != null)
-            IconButton(
-              icon: const Icon(Icons.share),
-              onPressed: _shareItinerary,
+      backgroundColor: const Color(0xFFE8ECF4),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Top bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: SizedBox(
+                height: 52,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.85),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF9BAEC8).withValues(alpha: 0.2),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.chevron_left_rounded,
+                              color: Color(0xFF3A4A5C), size: 26),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: Text(
+                        '行程详情',
+                        style: const TextStyle(
+                          color: Color(0xFF2C3E50),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _planDetail != null
+                          ? PopupMenuButton<String>(
+                              icon: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF9BAEC8).withValues(alpha: 0.2),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(Icons.more_vert_rounded,
+                                    color: Color(0xFF3A4A5C), size: 20),
+                              ),
+                              onSelected: (value) {
+                                switch (value) {
+                                  case 'share':
+                                    _shareItinerary();
+                                    break;
+                                  case 'save':
+                                    _markSavedLocally();
+                                    break;
+                                  case 'delete':
+                                    _deletePlan();
+                                    break;
+                                }
+                              },
+                              itemBuilder: (ctx) => [
+                                const PopupMenuItem(value: 'share', child: Text('分享')),
+                                const PopupMenuItem(value: 'save', child: Text('标记保存')),
+                                const PopupMenuItem(value: 'delete', child: Text('删除')),
+                              ],
+                            )
+                          : const SizedBox(width: 42),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          if (_planDetail != null)
-            IconButton(
-              icon: _isOperating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.download_done),
-              onPressed: _isOperating ? null : _markSavedLocally,
-              tooltip: '标记本地保存',
-            ),
-          if (_planDetail != null)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _isOperating ? null : _deletePlan,
-              tooltip: '删除历史规划',
-            ),
-        ],
+            Expanded(child: _buildBody()),
+          ],
+        ),
       ),
-      body: _buildBody(),
     );
   }
 
@@ -292,67 +360,149 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     );
   }
 
+  Widget _glassCard({
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    EdgeInsetsGeometry? margin,
+    double radius = 24.0,
+  }) {
+    return LiquidGlassCard(
+      borderRadius: radius,
+      padding: padding ?? const EdgeInsets.all(20),
+      margin: margin,
+      width: double.infinity,
+      child: child,
+    );
+  }
+
   Widget _buildHeaderSection() {
     final destination = _planDetail?['destination']?.toString() ?? '未知目的地';
     final weatherSummary = _planDetail?['weather_summary']?.toString();
     final routeInfo = _planDetail?['route_info']?.toString();
     final estimatedCost = _planDetail?['estimated_cost']?.toString();
+    final planType = _planDetail?['plan_type']?.toString();
+    final explanation = _planDetail?['explanation']?.toString();
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.blue.shade400, Colors.blue.shade600],
-        ),
-      ),
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.place, color: Colors.white, size: 28),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  destination,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: _glassCard(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        destination,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1C1C1E),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          if (planType != null && planType.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF007AFF),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                planType,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          if (weatherSummary != null &&
+                              weatherSummary.isNotEmpty) ...[
+                            const SizedBox(width: 10),
+                            const Icon(Icons.wb_sunny_rounded,
+                                size: 16, color: Color(0xFFE8A317)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                weatherSummary,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFFE8A317),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F4FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.calendar_month_rounded,
+                      color: Color(0xFF007AFF), size: 24),
+                ),
+              ],
+            ),
+            if (explanation != null && explanation.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                explanation,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Color(0xFF6B7C93),
+                  height: 1.5,
                 ),
               ),
             ],
-          ),
-          if (weatherSummary != null && weatherSummary.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildHeaderItem(Icons.wb_sunny, weatherSummary),
+            if (routeInfo != null && routeInfo.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _buildHeaderInfoRow(
+                  Icons.directions_car_rounded, routeInfo),
+            ],
+            if (estimatedCost != null && estimatedCost.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              _buildHeaderInfoRow(
+                  Icons.account_balance_wallet_rounded, estimatedCost),
+            ],
           ],
-          if (routeInfo != null && routeInfo.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _buildHeaderItem(Icons.directions_car, routeInfo),
-          ],
-          if (estimatedCost != null && estimatedCost.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _buildHeaderItem(Icons.account_balance_wallet, estimatedCost),
-          ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeaderItem(IconData icon, String text) {
+  Widget _buildHeaderInfoRow(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, color: Colors.white70, size: 18),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: Colors.white70))),
+        Icon(icon, size: 16, color: const Color(0xFF8E99A8)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF6B7C93))),
+        ),
       ],
     );
   }
 
   Widget _buildItinerarySection() {
     final itinerary = _normalizedItinerary();
-    
+
     if (itinerary.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(16),
@@ -361,18 +511,32 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '行程安排',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 4.5,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF007AFF),
+                  borderRadius: BorderRadius.circular(2.5),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Text(
+                '行程安排',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1C1C1E),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           ...itinerary.asMap().entries.map((entry) {
             final dayData = entry.value;
             return _buildDayItinerary(dayData, entry.key);
@@ -388,108 +552,219 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
     final dayDate = dayData['date']?.toString();
     final activities = dayData['activities'] as List? ?? [];
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                dayLabel,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue.shade700,
-                ),
-              ),
-            ),
-            if ((dayDate != null && dayDate.isNotEmpty) || (weather != null && weather.isNotEmpty)) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  if (dayDate != null && dayDate.isNotEmpty)
-                    Text(
-                      dayDate,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                    ),
-                  if (weather != null && weather.isNotEmpty) ...[
-                    if (dayDate != null && dayDate.isNotEmpty)
-                      const SizedBox(width: 8),
-                    Icon(Icons.wb_cloudy_outlined, size: 14, color: Colors.grey.shade600),
-                    const SizedBox(width: 4),
-                    Text(
-                      weather,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5B9DF5), Color(0xFF007AFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
-                ],
+                ),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dayLabel,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1C1C1E),
+                      ),
+                    ),
+                    if ((dayDate != null && dayDate.isNotEmpty) ||
+                        (weather != null && weather.isNotEmpty))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Row(
+                          children: [
+                            if (dayDate != null && dayDate.isNotEmpty)
+                              Text(dayDate,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF8E99A8))),
+                            if (weather != null && weather.isNotEmpty) ...[
+                              if (dayDate != null && dayDate.isNotEmpty)
+                                const SizedBox(width: 8),
+                              const Icon(Icons.wb_cloudy_outlined,
+                                  size: 13, color: Color(0xFF8E99A8)),
+                              const SizedBox(width: 3),
+                              Text(weather,
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF8E99A8))),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            ...activities.asMap().entries.map((entry) {
-              final activity = entry.value as Map<String, dynamic>? ?? {};
-              return _buildActivityItem(activity);
-            }),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          ...activities.asMap().entries.map((entry) {
+            final activity = entry.value as Map<String, dynamic>? ?? {};
+            final isLast = entry.key == activities.length - 1;
+            return _buildActivityItem(activity, isLast: isLast);
+          }),
+        ],
       ),
     );
   }
 
-  Widget _buildActivityItem(Map<String, dynamic> activity) {
+  Widget _buildActivityItem(Map<String, dynamic> activity, {bool isLast = false}) {
     final time = activity['time']?.toString() ?? '';
     final description = _extractActivityText(activity);
     final location = activity['location']?.toString() ?? '';
+    final duration = activity['duration']?.toString();
+    final title = activity['title']?.toString() ?? description;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (time.isNotEmpty) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                time,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey.shade700,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
+          SizedBox(
+            width: 32,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  description,
-                  style: const TextStyle(fontSize: 14),
-                ),
-                if (location.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    location,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border: Border.all(
+                        color: const Color(0xFF007AFF), width: 2.5),
                   ),
-                ],
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(width: 2, color: const Color(0xFFD0DAEA)),
+                  ),
               ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _glassCard(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(18),
+              radius: 22,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (time.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF007AFF),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            time,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      if (duration != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF8E8),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: const Color(0xFFFFE0A0), width: 1),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.schedule_rounded,
+                                  size: 13, color: Color(0xFFE8A317)),
+                              const SizedBox(width: 4),
+                              Text(
+                                duration,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFFE8A317),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1C1C1E),
+                    ),
+                  ),
+                  if (title != description) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF6B7C93),
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 15, color: Color(0xFFE8870E)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            location,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFE8870E),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
@@ -499,63 +774,71 @@ class _TravelHistoryDetailScreenState extends State<TravelHistoryDetailScreen> {
 
   Widget _buildTipsSection() {
     final tips = _planDetail!['tips'] as List? ?? [];
-    
+
     if (tips.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Card(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(Icons.lightbulb, color: Colors.orange.shade400),
-                  const SizedBox(width: 8),
-                  const Text(
-                    '温馨提示',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+              Container(
+                width: 4.5,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF9500),
+                  borderRadius: BorderRadius.circular(2.5),
+                ),
               ),
-              const SizedBox(height: 12),
-              ...tips.asMap().entries.map((entry) {
+              const SizedBox(width: 10),
+              const Icon(Icons.tips_and_updates_rounded,
+                  size: 20, color: Color(0xFFFF9500)),
+              const SizedBox(width: 6),
+              const Text(
+                '温馨提示',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1C1C1E),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _glassCard(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: tips.asMap().entries.map((entry) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${entry.key + 1}. ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade700,
-                        ),
-                      ),
+                      const Text('•  ',
+                          style: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFFFF9500),
+                              fontWeight: FontWeight.bold)),
                       Expanded(
                         child: Text(
                           entry.value.toString(),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 14,
-                            color: Colors.grey.shade700,
+                            color: Color(0xFF425466),
+                            height: 1.5,
                           ),
                         ),
                       ),
                     ],
                   ),
                 );
-              }),
-            ],
+              }).toList(),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

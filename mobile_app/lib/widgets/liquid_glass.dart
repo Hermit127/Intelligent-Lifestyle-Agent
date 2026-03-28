@@ -1,91 +1,194 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-/// iOS 26 Liquid Glass style card.
+/// iOS 26 Liquid Glass card with multi-layer inset shadows.
 ///
-/// Renders a frosted glass surface with a specular gradient (brighter at top,
-/// dimmer at bottom), subtle border, and soft shadow. Designed to sit over
-/// rich backgrounds (photos, gradients) and let content show through.
+/// Renders a frosted-glass surface whose edges look like precision-ground thick
+/// glass: a bright specular highlight on the top-left bevel, a soft inner
+/// shadow on the bottom-right, and a gentle outer depth shadow. The result is
+/// a "liquid" / "3-D" feel that goes beyond plain glassmorphism.
 class LiquidGlassCard extends StatelessWidget {
   const LiquidGlassCard({
     super.key,
     required this.child,
     this.padding,
+    this.margin,
     this.borderRadius = 26,
-    this.blurSigma = 22,
+    this.blurSigma = 18,
     this.fillOpacity,
     this.enableBlur = true,
     this.enableShadow = true,
+    this.width,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
   final double borderRadius;
   final double blurSigma;
+  final double? width;
 
-  /// Base opacity for the glass fill. A vertical gradient is applied around
-  /// this value (slightly brighter at top, dimmer at bottom).
-  /// Defaults to 0.38 in light mode, 0.10 in dark mode.
+  /// Base opacity for the glass fill.
+  /// Defaults to 0.78 in light mode, 0.12 in dark mode.
   final double? fillOpacity;
 
-  /// Set to false on low-end devices to skip the expensive BackdropFilter.
   final bool enableBlur;
   final bool enableShadow;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = fillOpacity ?? (isDark ? 0.10 : 0.38);
+    final base = fillOpacity ?? (isDark ? 0.12 : 0.78);
+    final br = BorderRadius.circular(borderRadius);
 
-    final decoration = BoxDecoration(
-      borderRadius: BorderRadius.circular(borderRadius),
-      gradient: LinearGradient(
-        begin: const Alignment(-0.2, -1.0),
-        end: const Alignment(0.2, 1.0),
-        stops: const [0.0, 0.45, 1.0],
-        colors: isDark
+    // Outer wrapper carries the drop shadows and margin.
+    Widget result = Container(
+      width: width,
+      margin: margin,
+      decoration: BoxDecoration(
+        borderRadius: br,
+        boxShadow: enableShadow
             ? [
-                Colors.white.withValues(alpha: (base * 1.5).clamp(0.0, 1.0)),
-                Colors.white.withValues(alpha: base),
-                Colors.white.withValues(alpha: (base * 0.35).clamp(0.0, 1.0)),
+                // Primary depth shadow
+                BoxShadow(
+                  color: const Color(0xFFB0BEC5)
+                      .withValues(alpha: isDark ? 0.35 : 0.26),
+                  blurRadius: 30,
+                  offset: const Offset(0, 12),
+                ),
+                // Tight contact shadow for grounding
+                BoxShadow(
+                  color: const Color(0xFF9BAEC8)
+                      .withValues(alpha: isDark ? 0.18 : 0.08),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
               ]
-            : [
-                Colors.white.withValues(alpha: (base * 1.15).clamp(0.0, 1.0)),
-                Colors.white.withValues(alpha: (base * 0.85).clamp(0.0, 1.0)),
-                Colors.white.withValues(alpha: (base * 0.55).clamp(0.0, 1.0)),
-              ],
+            : null,
       ),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : Colors.white.withValues(alpha: 0.62),
-        width: 0.8,
+      child: ClipRRect(
+        borderRadius: br,
+        child: _buildInner(isDark, base, br),
       ),
-      boxShadow: enableShadow
-          ? [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ]
-          : null,
     );
 
-    final container = Container(
+    return result;
+  }
+
+  Widget _buildInner(bool isDark, double base, BorderRadius br) {
+    final glass = Container(
       padding: padding,
-      decoration: decoration,
+      decoration: BoxDecoration(
+        borderRadius: br,
+        // Specular fill: top-left brighter, bottom-right dimmer
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const [0.0, 0.5, 1.0],
+          colors: isDark
+              ? [
+                  Colors.white
+                      .withValues(alpha: (base * 1.6).clamp(0.0, 1.0)),
+                  Colors.white.withValues(alpha: base),
+                  Colors.white
+                      .withValues(alpha: (base * 0.45).clamp(0.0, 1.0)),
+                ]
+              : [
+                  Colors.white
+                      .withValues(alpha: (base * 1.08).clamp(0.0, 1.0)),
+                  Colors.white.withValues(alpha: base),
+                  Colors.white
+                      .withValues(alpha: (base * 0.80).clamp(0.0, 1.0)),
+                ],
+        ),
+        // Bright rim simulating the top/left edge of polished glass
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.16)
+              : Colors.white.withValues(alpha: 0.60),
+          width: 1.4,
+        ),
+      ),
       child: child,
     );
 
-    if (!enableBlur) return container;
+    // Stack the glass fill + two inset-shadow overlays
+    final layered = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        glass,
+        // Inset highlight: bright top-left bevel
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: br,
+                gradient: RadialGradient(
+                  center: const Alignment(-0.9, -0.9),
+                  radius: 1.6,
+                  colors: [
+                    Colors.white.withValues(alpha: isDark ? 0.14 : 0.45),
+                    Colors.white.withValues(alpha: 0.0),
+                  ],
+                  stops: const [0.0, 0.55],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Inset shadow: darker bottom-right edge
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: br,
+                gradient: RadialGradient(
+                  center: const Alignment(0.95, 0.95),
+                  radius: 1.4,
+                  colors: [
+                    const Color(0xFF8E99A8)
+                        .withValues(alpha: isDark ? 0.12 : 0.09),
+                    const Color(0xFF8E99A8).withValues(alpha: 0.0),
+                  ],
+                  stops: const [0.0, 0.5],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Inner edge glow along the top
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 6,
+          child: IgnorePointer(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(borderRadius),
+                  topRight: Radius.circular(borderRadius),
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: isDark ? 0.10 : 0.50),
+                    Colors.white.withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: container,
-      ),
+    if (!enableBlur) return layered;
+
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+      child: layered,
     );
   }
 }

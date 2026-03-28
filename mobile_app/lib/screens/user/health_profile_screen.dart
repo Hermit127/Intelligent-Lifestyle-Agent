@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
+import '../../widgets/liquid_glass.dart';
 
 /// 健康档案设置页面
 class HealthProfileScreen extends StatefulWidget {
@@ -291,36 +292,10 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   // ────────── Neumorphic card wrapper ──────────
 
   Widget _neumorphicCard({required Widget child}) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2F9), Color(0xFFE8EDF5)],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border:
-            Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.8),
-            offset: const Offset(-5, -5),
-            blurRadius: 12,
-          ),
-          BoxShadow(
-            color: const Color(0xFFCDD5E0).withValues(alpha: 0.5),
-            offset: const Offset(5, 5),
-            blurRadius: 12,
-          ),
-          BoxShadow(
-            color: const Color(0xFFD5DCE6).withValues(alpha: 0.2),
-            offset: const Offset(0, 2),
-            blurRadius: 4,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
+    return LiquidGlassCard(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      borderRadius: 22,
       child: child,
     );
   }

@@ -9,6 +9,7 @@ import '../../services/api_service.dart';
 import '../../providers/token_provider.dart';
 import '../../providers/learning_mode_provider.dart';
 import '../../providers/preference_mode_provider.dart';
+import '../../widgets/liquid_glass.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/learning_mode.dart';
 
@@ -906,27 +907,11 @@ class _DiningScreenState extends State<DiningScreen> {
     EdgeInsetsGeometry? margin,
     Color? color,
   }) {
-    return Container(
-      width: double.infinity,
-      margin: margin,
+    return LiquidGlassCard(
+      borderRadius: 28,
       padding: padding ?? const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: color ?? Colors.white.withValues(alpha: 0.92),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF9BAEC8).withValues(alpha: 0.18),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.white.withValues(alpha: 0.7),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
+      margin: margin,
+      width: double.infinity,
       child: child,
     );
   }
