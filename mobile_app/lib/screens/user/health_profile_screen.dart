@@ -20,6 +20,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
   final _heightController = TextEditingController();
   final _weightController = TextEditingController();
   final _targetCaloriesController = TextEditingController();
+  final _healthGoalsController = TextEditingController();
+  final _medicalRestrictionsController = TextEditingController();
+  final _forbiddenFoodsController = TextEditingController();
 
   String _gender = 'male';
   String _activityLevel = 'moderate';
@@ -39,6 +42,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
     _heightController.dispose();
     _weightController.dispose();
     _targetCaloriesController.dispose();
+    _healthGoalsController.dispose();
+    _medicalRestrictionsController.dispose();
+    _forbiddenFoodsController.dispose();
     super.dispose();
   }
 
@@ -60,7 +66,13 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
           if (profile['target_calories'] != null) {
             _targetCaloriesController.text =
                 profile['target_calories'].toString();
+          } else {
+            _targetCaloriesController.clear();
           }
+          _healthGoalsController.text = _listToCsv(profile['health_goals']);
+          _medicalRestrictionsController.text =
+              _listToCsv(profile['medical_restrictions']);
+          _forbiddenFoodsController.text = _listToCsv(profile['forbidden_foods']);
           if (profile['gender'] != null) _gender = profile['gender'];
           if (profile['activity_level'] != null) {
             _activityLevel = profile['activity_level'];
@@ -100,6 +112,9 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
         birthDate: _birthDate?.toIso8601String().split('T')[0],
         activityLevel: _activityLevel,
         targetCalories: int.tryParse(_targetCaloriesController.text),
+        healthGoals: _splitCsv(_healthGoalsController.text),
+        medicalRestrictions: _splitCsv(_medicalRestrictionsController.text),
+        forbiddenFoods: _splitCsv(_forbiddenFoodsController.text),
       );
 
       if (result != null && mounted) {
@@ -575,6 +590,34 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
               ),
             ),
           ),
+          _profileRow(
+            icon: Icons.flag_circle,
+            iconColor: const Color(0xFF42A5F5),
+            label: l10n.healthGoalsOptional,
+            valueWidget: _inlineTextField(
+              controller: _healthGoalsController,
+              placeholder: l10n.healthGoalsHint,
+            ),
+          ),
+          _profileRow(
+            icon: Icons.health_and_safety_outlined,
+            iconColor: const Color(0xFFEF5350),
+            label: l10n.medicalOptional,
+            valueWidget: _inlineTextField(
+              controller: _medicalRestrictionsController,
+              placeholder: l10n.medicalHint,
+            ),
+          ),
+          _profileRow(
+            icon: Icons.sticky_note_2_outlined,
+            iconColor: const Color(0xFF7E57C2),
+            label: '禁食与备注（可选）',
+            valueWidget: _inlineTextField(
+              controller: _forbiddenFoodsController,
+              placeholder: '如：奶油,酒精,夜宵,辛辣',
+            ),
+            showDivider: false,
+          ),
         ],
       ),
     );
@@ -587,11 +630,13 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
     required String placeholder,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
+    int maxLines = 1,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,
+      maxLines: maxLines,
       style: const TextStyle(
         fontSize: 17,
         fontWeight: FontWeight.bold,
@@ -848,5 +893,22 @@ class _HealthProfileScreenState extends State<HealthProfileScreen> {
       default:
         return l10n.activityModerate;
     }
+  }
+
+  static List<String> _splitCsv(String text) {
+    final s = text.trim();
+    if (s.isEmpty) return <String>[];
+    return s
+        .split(RegExp(r'[,，、;；\n]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  static String _listToCsv(dynamic value) {
+    if (value is List) {
+      return value.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).join(',');
+    }
+    return '';
   }
 }

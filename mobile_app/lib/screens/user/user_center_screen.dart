@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/api_constants.dart';
+import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/token_provider.dart';
@@ -22,6 +23,9 @@ class UserCenterScreen extends StatefulWidget {
 class _UserCenterScreenState extends State<UserCenterScreen> {
   static const _primaryText = Color(0xFF1C1C1E);
   static const _secondaryText = Color(0xFF8E8E93);
+  Map<String, dynamic>? _todayCalories;
+  Map<String, dynamic>? _healthProfile;
+  bool _isHealthLoading = false;
 
   @override
   void initState() {
@@ -32,11 +36,39 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
   Future<void> _loadData() async {
     final userProvider = context.read<UserProvider>();
     final tokenProvider = context.read<TokenProvider>();
+    final apiService = ApiService();
+
+    if (mounted) {
+      setState(() {
+        _isHealthLoading = true;
+      });
+    }
+
     await Future.wait([
       userProvider.loadProfile(),
       tokenProvider.loadBalance(),
       tokenProvider.loadRecords(),
+      () async {
+        final data = await apiService.getTodayCalories();
+        if (!mounted) return;
+        setState(() {
+          _todayCalories = data;
+        });
+      }(),
+      () async {
+        final data = await apiService.getHealthProfile();
+        if (!mounted) return;
+        setState(() {
+          _healthProfile = data;
+        });
+      }(),
     ]);
+
+    if (mounted) {
+      setState(() {
+        _isHealthLoading = false;
+      });
+    }
   }
 
   @override
@@ -64,6 +96,10 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
                 const SizedBox(height: 20),
                 _buildMenuSection(context, l10n),
                 const SizedBox(height: 20),
+                _buildTodayNutritionCard(),
+                const SizedBox(height: 20),
+                _buildHealthProfileSummaryCard(),
+                const SizedBox(height: 20),
                 _buildTokenCard(context, tokenProvider, profile, l10n),
                 const SizedBox(height: 20),
                 _buildTokenRecords(context, tokenProvider, l10n),
@@ -75,6 +111,180 @@ class _UserCenterScreenState extends State<UserCenterScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildTodayNutritionCard() {
+    final consumedCalories = _toNum(_todayCalories?['consumed_calories']);
+    final targetCalories = _toNum(_todayCalories?['target_calories']);
+    final protein = _toNum(_todayCalories?['consumed_protein_g']);
+    final carbs = _toNum(_todayCalories?['consumed_carbs_g']);
+    final fat = _toNum(_todayCalories?['consumed_fat_g']);
+    final progress =
+        (targetCalories > 0) ? (consumedCalories / targetCalories).clamp(0.0, 1.0) : 0.0;
+
+    return _elevatedCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(CupertinoIcons.flame_fill, size: 18, color: Color(0xFFFF9500)),
+              SizedBox(width: 6),
+              Text(
+                '今日饮食摄入',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_isHealthLoading)
+            const Center(child: CupertinoActivityIndicator())
+          else ...[
+            Text(
+              '热量: ${consumedCalories.toStringAsFixed(0)} / ${targetCalories > 0 ? targetCalories.toStringAsFixed(0) : '--'} kcal',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _primaryText),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                minHeight: 8,
+                value: progress,
+                backgroundColor: const Color(0xFFF0F1F5),
+                valueColor: const AlwaysStoppedAnimation(Color(0xFF34C759)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildNutrientChip('蛋白质', '${protein.toStringAsFixed(1)}g'),
+                _buildNutrientChip('碳水', '${carbs.toStringAsFixed(1)}g'),
+                _buildNutrientChip('脂肪', '${fat.toStringAsFixed(1)}g'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHealthProfileSummaryCard() {
+    final height = _healthProfile?['height_cm'];
+    final weight = _healthProfile?['weight_kg'];
+    final target = _healthProfile?['target_calories'];
+    final bmi = _toNum(_healthProfile?['bmi']);
+    final goals = ((_healthProfile?['health_goals'] as List?) ?? []).map((e) => e.toString()).toList();
+
+    return _elevatedCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(CupertinoIcons.heart_fill, size: 18, color: Color(0xFFFF3B30)),
+              const SizedBox(width: 6),
+              const Text(
+                '健康档案摘要',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryText,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: _openHealthProfileEditor,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF4FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.edit, size: 14, color: Color(0xFF2E5AAC)),
+                      SizedBox(width: 4),
+                      Text(
+                        '修改',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF2E5AAC),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_isHealthLoading)
+            const Center(child: CupertinoActivityIndicator())
+          else ...[
+            Text(
+              '身高/体重: ${height ?? '--'} cm / ${weight ?? '--'} kg',
+              style: const TextStyle(fontSize: 14, color: _primaryText),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'BMI: ${bmi > 0 ? bmi.toStringAsFixed(1) : '--'}    目标热量: ${target ?? '--'} kcal',
+              style: const TextStyle(fontSize: 14, color: _primaryText),
+            ),
+            if (goals.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: goals.map((g) => _buildNutrientChip('目标', g)).toList(),
+              ),
+            ],
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _openHealthProfileEditor,
+                icon: const Icon(Icons.tune, size: 18),
+                label: const Text('打开健康档案编辑'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openHealthProfileEditor() async {
+    await context.push('/user/health');
+    if (!mounted) return;
+    await _loadData();
+  }
+
+  Widget _buildNutrientChip(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F7FB),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        '$label: $value',
+        style: const TextStyle(fontSize: 12.5, color: _secondaryText, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  double _toNum(dynamic v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v) ?? 0;
+    return 0;
   }
 
   // ─── Top Bar ───
