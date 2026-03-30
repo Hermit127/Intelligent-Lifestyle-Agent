@@ -86,6 +86,11 @@ class Settings(BaseSettings):
     TOKEN_DAILY_SIGNIN: int = 50
     TOKEN_NEW_USER_GIFT: int = 500
 
+    # ===== 可观测性 / 性能分析 =====
+    LOG_LEVEL: str = "INFO"
+    LOG_FORMAT: str = "json"  # "json" | "text"
+    SLOW_QUERY_THRESHOLD_MS: int = 500
+
     # ===== Dev / Agile Testing（绕过数据库） =====
     # 仅建议在本地开发环境使用：让部分接口不访问数据库，改用内存状态。
     DEV_BYPASS_DB: bool = False  # 关闭开发模式,连接数据库

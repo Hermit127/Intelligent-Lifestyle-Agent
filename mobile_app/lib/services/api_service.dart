@@ -27,17 +27,34 @@ class ApiService {
       },
     ));
     
-    // 添加拦截器
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) {
         if (_token != null) {
           options.headers['Authorization'] = 'Bearer $_token';
         }
+        options.extra['_startTime'] = DateTime.now().millisecondsSinceEpoch;
         debugPrint('🌐 请求: ${options.method} ${options.path}');
         return handler.next(options);
       },
       onResponse: (response, handler) {
-        debugPrint('✅ 响应: ${response.statusCode} ${response.requestOptions.path}');
+        final startMs = response.requestOptions.extra['_startTime'] as int?;
+        final clientMs = startMs != null
+            ? DateTime.now().millisecondsSinceEpoch - startMs
+            : null;
+        final serverMs = response.headers.value('X-Process-Time');
+        final path = response.requestOptions.path;
+        final status = response.statusCode;
+
+        final buffer = StringBuffer('✅ 响应: $status $path');
+        if (clientMs != null) buffer.write(' client=${clientMs}ms');
+        if (serverMs != null) buffer.write(' server=${serverMs}ms');
+        debugPrint(buffer.toString());
+
+        const slowThresholdMs = 3000;
+        if (clientMs != null && clientMs > slowThresholdMs) {
+          debugPrint('⚠️ 慢请求: $path 耗时 ${clientMs}ms (阈值 ${slowThresholdMs}ms)');
+        }
+
         return handler.next(response);
       },
       onError: (error, handler) async {
