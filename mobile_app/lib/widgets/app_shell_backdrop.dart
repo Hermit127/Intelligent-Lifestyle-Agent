@@ -16,6 +16,7 @@ class AppShellBackdrop extends StatelessWidget {
 
     if (ui.bgType == 'image' && ui.bgValue.isNotEmpty) {
       return Stack(
+        key: ValueKey<String>(ui.bgValue),
         fit: StackFit.expand,
         children: [
           Image.file(File(ui.bgValue), fit: BoxFit.cover),

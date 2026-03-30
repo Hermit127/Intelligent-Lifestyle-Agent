@@ -741,7 +741,7 @@ class ApiService {
   // ===== 语音助手 =====
 
   /// 上传音频文件，返回 { text, provider }。path 为录音文件路径。
-  /// 503 或其余错误时返回 null，不抛异常；可改用文字输入。
+  /// 出错时返回 { error, status_code } 以便 UI 展示后端 detail。
   Future<Map<String, dynamic>?> stt(String path) async {
     try {
       final formData = FormData.fromMap({
@@ -754,20 +754,29 @@ class ApiService {
         ApiConstants.voiceStt,
         data: formData,
         options: Options(
-          validateStatus: (s) => s != null && s < 500,
+          validateStatus: (s) => s != null && s < 600,
         ),
       );
       if (response.statusCode == null || response.statusCode! < 200 || response.statusCode! >= 300) {
         final detail = (response.data is Map) ? (response.data as Map)['detail'] : null;
-        debugPrint('语音识别失败: ${response.statusCode} $detail');
-        return null;
+        final errorText = (detail is String && detail.trim().isNotEmpty)
+            ? detail.trim()
+            : '语音识别请求失败（HTTP ${response.statusCode}）';
+        debugPrint('语音识别失败: ${response.statusCode} $errorText');
+        return {
+          'error': errorText,
+          'status_code': response.statusCode,
+        };
       }
       final data = response.data;
       if (data is! Map<String, dynamic>) return null;
       if (data['text'] == null && data['provider'] == null) {
         final detail = data['detail'];
         debugPrint('语音识别错误: $detail');
-        return null;
+        return {
+          'error': detail?.toString() ?? '语音识别返回格式异常',
+          'status_code': response.statusCode,
+        };
       }
       return data;
     } catch (e) {

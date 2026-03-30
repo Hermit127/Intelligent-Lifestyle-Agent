@@ -18,9 +18,11 @@ String _normalizeMobileLocalhost(String url) {
 /// 桌面/移动端：按平台选择 baseUrl
 String resolveBaseUrl(Map<String, String?> env) {
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
-    // Windows/macOS/Linux 本机运行，默认 localhost（不继承 API_BASE_URL，因其多为 Android 的 10.0.2.2）
-    final v = env['API_BASE_URL_WINDOWS']?.trim();
-    if (v != null && v.isNotEmpty) return v;
+    // 桌面端优先读取 API_BASE_URL_WINDOWS；未配置时回退到通用 API_BASE_URL
+    final desktopUrl = env['API_BASE_URL_WINDOWS']?.trim();
+    if (desktopUrl != null && desktopUrl.isNotEmpty) return desktopUrl;
+    final commonUrl = env['API_BASE_URL']?.trim();
+    if (commonUrl != null && commonUrl.isNotEmpty) return commonUrl;
     return 'http://127.0.0.1:8000/api/v1';
   }
   // Android / iOS
@@ -31,5 +33,5 @@ String resolveBaseUrl(Map<String, String?> env) {
   }
   final v = env['API_BASE_URL']?.trim();
   if (v != null && v.isNotEmpty) return _normalizeMobileLocalhost(v);
-  return 'http://10.0.2.2:8000/api/v1';
+  return 'http://47.115.219.232:8000/api/v1';
 }

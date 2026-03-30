@@ -92,6 +92,16 @@ async def speech_to_text(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="讯飞语音识别API配置错误或密钥已过期，请联系管理员更新API密钥",
             )
+        elif "XF_APP_ID" in error_msg or "XF_API_KEY" in error_msg or "XF_API_SECRET" in error_msg:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="语音识别服务未正确配置（缺少讯飞环境变量），请联系管理员检查 XF_APP_ID/XF_API_KEY/XF_API_SECRET",
+            )
+        elif "识别超时" in error_msg or "timeout" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="语音识别超时，请缩短录音时长后重试，或改用文字输入",
+            )
         elif "Broken pipe" in error_msg:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -100,7 +110,7 @@ async def speech_to_text(
         else:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"语音识别服务暂时不可用，请使用文字输入",
+                detail="语音识别服务暂时不可用，请使用文字输入",
             )
     except Exception as e:
         logger.exception("语音识别失败: %s", e)

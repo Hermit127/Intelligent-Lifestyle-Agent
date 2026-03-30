@@ -64,17 +64,33 @@ class UiSettingsProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _deleteFileIfExists(String path) async {
+    if (path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // 删除旧背景文件失败时忽略，不影响主流程
+    }
+  }
+
   /// Set background from picked image bytes and persist to app directory.
   Future<void> setBackgroundImage(XFile sourceFile) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      final dest = File('${dir.path}/bg_custom.jpg');
+      final previousPath = _bgType == 'image' ? _bgValue : '';
+      final fileName = 'bg_custom_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final dest = File('${dir.path}/$fileName');
       final bytes = await sourceFile.readAsBytes();
       await dest.writeAsBytes(bytes, flush: true);
 
       _bgType = 'image';
       _bgValue = dest.path;
       notifyListeners();
+
+      await _deleteFileIfExists(previousPath);
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_bgTypeKey, _bgType);
@@ -86,9 +102,12 @@ class UiSettingsProvider extends ChangeNotifier {
 
   /// Reset to default white background.
   Future<void> resetBackground() async {
+    final previousPath = _bgType == 'image' ? _bgValue : '';
     _bgType = 'white';
     _bgValue = '';
     notifyListeners();
+
+    await _deleteFileIfExists(previousPath);
 
     try {
       final prefs = await SharedPreferences.getInstance();

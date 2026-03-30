@@ -119,10 +119,12 @@ class _VoiceSheetState extends State<_VoiceSheet> {
         _loading = true;
       });
       String? text;
+      String? sttError;
       bool sttSucceeded = false;
       if (path != null && path.isNotEmpty) {
         final stt = await _api.stt(path);
-        sttSucceeded = stt != null;
+        sttError = stt?['error'] as String?;
+        sttSucceeded = stt != null && sttError == null;
         final raw = stt?['text'];
         text = raw is String ? raw.trim() : null;
         debugPrint('STT 结果: stt=$stt, text=$text');
@@ -132,7 +134,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
           _loading = false;
           _status = sttSucceeded
               ? AppLocalizations.of(context)!.noSpeechRecognized
-              : AppLocalizations.of(context)!.sttUnavailable;
+              : (sttError ?? AppLocalizations.of(context)!.sttUnavailable);
         });
         return;
       }
