@@ -51,9 +51,44 @@ services:
     # 如需热重载，建议在宿主机本地运行 uvicorn。
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
 
+  # Prometheus 指标采集
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: lifestyle_prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+    networks:
+      - lifestyle_network
+
+  # Grafana 仪表板
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: lifestyle_grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - lifestyle_network
+
 volumes:
   postgres_data:
   redis_data:
+  prometheus_data:
+  grafana_data:
 
 networks:
   lifestyle_network:
