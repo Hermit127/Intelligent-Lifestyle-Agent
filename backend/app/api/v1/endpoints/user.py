@@ -134,6 +134,10 @@ async def update_profile(
         user.nickname = profile_data.nickname
     if profile_data.avatar_url is not None:
         user.avatar_url = profile_data.avatar_url
+    if profile_data.allergies is not None:
+        user.allergies = json.dumps(profile_data.allergies, ensure_ascii=False)
+    if profile_data.dietary_preferences is not None:
+        user.dietary_preferences = json.dumps(profile_data.dietary_preferences, ensure_ascii=False)
     fact_inputs = []
     if profile_data.allergies is not None:
         fact_inputs.extend([
@@ -428,6 +432,10 @@ async def update_preferences(
             detail="用户不存在"
         )
     
+    if preferences_data.allergies is not None:
+        user.allergies = json.dumps(preferences_data.allergies, ensure_ascii=False)
+    if preferences_data.dietary_preferences is not None:
+        user.dietary_preferences = json.dumps(preferences_data.dietary_preferences, ensure_ascii=False)
     fact_inputs = list(preferences_data.facts or [])
     if preferences_data.allergies is not None:
         fact_inputs.extend([
