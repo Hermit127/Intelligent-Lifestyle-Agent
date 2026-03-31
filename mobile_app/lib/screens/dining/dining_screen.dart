@@ -1462,149 +1462,225 @@ class _DiningScreenState extends State<DiningScreen> {
     final dishName = dish['name'] ?? l10n.unknownDish;
     final isSelected = _selectedDishes.contains(dishName);
     final calories = dish['estimated_calories'];
+    final isFiltered = dish['filtered_out'] == true;
+    final filterReasons = (dish['filter_reasons'] as List?)
+        ?.map((e) => e.toString())
+        .toList() ?? [];
 
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (isSelected) {
-            _selectedDishes.remove(dishName);
-          } else {
-            _selectedDishes.add(dishName);
-          }
-        });
-      },
+      onTap: isFiltered
+          ? null
+          : () {
+              setState(() {
+                if (isSelected) {
+                  _selectedDishes.remove(dishName);
+                } else {
+                  _selectedDishes.add(dishName);
+                }
+              });
+            },
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: LiquidGlassCard(
-          borderRadius: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          fillOpacity: isSelected ? 0.90 : 0.72,
-          child: Row(
-            children: [
-              // Custom checkbox
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(7),
-                  color: isSelected
-                      ? const Color(0xFF34C759)
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: isSelected
-                        ? const Color(0xFF34C759)
-                        : const Color(0xFFBCC5D3),
-                    width: 2,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF34C759).withValues(alpha: 0.3),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: isSelected
-                    ? const Icon(Icons.check_rounded,
-                        size: 16, color: Colors.white)
-                    : null,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
+        child: Stack(
+          children: [
+            DecoratedBox(
+              decoration: isFiltered
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.red.shade400,
+                        width: 2,
+                      ),
+                    )
+                  : const BoxDecoration(),
+              child: LiquidGlassCard(
+                borderRadius: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                fillOpacity: isSelected ? 0.90 : 0.72,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      dishName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: _primaryText,
-                      ),
-                    ),
-                    if (calories != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(Icons.local_fire_department_rounded,
-                              size: 15, color: Color(0xFFFF9500)),
-                          const SizedBox(width: 4),
-                          Text(
-                            l10n.caloriesValue(calories.toString()),
-                            style: const TextStyle(
-                              color: Color(0xFFFF9500),
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                    Row(
+                      children: [
+                        if (!isFiltered) ...[
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(7),
+                              color: isSelected
+                                  ? const Color(0xFF34C759)
+                                  : Colors.transparent,
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF34C759)
+                                    : const Color(0xFFBCC5D3),
+                                width: 2,
+                              ),
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFF34C759).withValues(alpha: 0.3),
+                                        blurRadius: 6,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : [],
+                            ),
+                            child: isSelected
+                                ? const Icon(Icons.check_rounded,
+                                    size: 16, color: Colors.white)
+                                : null,
+                          ),
+                        ] else ...[
+                          Icon(Icons.block_rounded,
+                              size: 22, color: Colors.red.shade600),
+                        ],
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                dishName,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: isFiltered
+                                      ? const Color(0xFF9AA0AE)
+                                      : _primaryText,
+                                  decoration: isFiltered
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  decorationColor: Colors.red.shade300,
+                                ),
+                              ),
+                              if (calories != null) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.local_fire_department_rounded,
+                                        size: 15, color: Color(0xFFFF9500)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      l10n.caloriesValue(calories.toString()),
+                                      style: const TextStyle(
+                                        color: Color(0xFFFF9500),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (dish['tags'] != null &&
+                                  dish['tags'] is List &&
+                                  (dish['tags'] as List).isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: (dish['tags'] as List)
+                                      .map((tag) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF007AFF)
+                                                  .withValues(alpha: 0.08),
+                                              borderRadius: BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: const Color(0xFF007AFF)
+                                                    .withValues(alpha: 0.15),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              tag.toString(),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF007AFF),
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ))
+                                      .toList(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (isRecommended)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF34C759), Color(0xFF2DB94D)],
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF34C759).withValues(alpha: 0.3),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              l10n.recommended,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                    if (dish['tags'] != null &&
-                        dish['tags'] is List &&
-                        (dish['tags'] as List).isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: (dish['tags'] as List)
-                            .map((tag) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.15),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    tag.toString(),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF007AFF),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ))
-                            .toList(),
+                      ],
+                    ),
+                    if (isFiltered && filterReasons.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.red.shade200,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded,
+                                size: 16, color: Colors.red.shade700),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                filterReasons.join('；'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.red.shade700,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
-              if (isRecommended)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
+            ),
+            if (isFiltered)
+              Positioned.fill(
+                child: Container(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF34C759), Color(0xFF2DB94D)],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF34C759).withValues(alpha: 0.3),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    l10n.recommended,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.white.withValues(alpha: 0.35),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
