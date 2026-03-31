@@ -308,6 +308,9 @@ class DiningService:
             target_calories=target_calories,
             resolved_constraints=(user_context or {}).get("resolved_constraints"),
         )
+        for allergy in allergies_list or []:
+            if allergy not in nutrition_constraints.allergies:
+                nutrition_constraints.allergies.append(allergy)
         for item in forbidden_items or []:
             if item not in nutrition_constraints.forbidden_items:
                 nutrition_constraints.forbidden_items.append(item)
