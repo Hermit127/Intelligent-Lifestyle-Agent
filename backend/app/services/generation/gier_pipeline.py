@@ -3,6 +3,7 @@ Pluggable GIER (Generate, Inspect, Edit, Reflect) pipeline.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -238,6 +239,7 @@ class GIERPipeline:
                 pass_threshold=self.config.min_pass_threshold,
             )
             stages.append(GenerationStageTrace(stage="final_revision", output_text=final_text))
+            final_text = self._strip_markdown(final_text)
             return GIERPipelineResult(
                 enabled=True,
                 domain=domain,
@@ -577,3 +579,19 @@ class GIERPipeline:
         if uncertainty.get("constraint_conflicts") and "调整" not in revised and "替代" not in revised:
             revised += " 如遇约束冲突，优先按用户约束做替代或调整。"
         return revised
+
+    @staticmethod
+    def _strip_markdown(text: str) -> str:
+        """Remove common Markdown formatting so plain-text rendering is clean."""
+        if not text:
+            return text
+        text = re.sub(r'\*\*(.+?)\*\*', r'\1', text)
+        text = re.sub(r'__(.+?)__', r'\1', text)
+        text = re.sub(r'\*(.+?)\*', r'\1', text)
+        text = re.sub(r'_(.+?)_', r'\1', text)
+        text = re.sub(r'~~(.+?)~~', r'\1', text)
+        text = re.sub(r'`(.+?)`', r'\1', text)
+        text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
+        text = re.sub(r'^\s*[-*+]\s+', '• ', text, flags=re.MULTILINE)
+        text = re.sub(r'^\s*\d+\.\s+', '', text, flags=re.MULTILINE)
+        return text.strip()
