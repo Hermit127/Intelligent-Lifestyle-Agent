@@ -865,6 +865,7 @@ class TravelService:
         learning_insights = self._to_legacy_learning_insights(reasoning) if learning_mode else None
 
         result = {
+            "success": True,
             "protocol_version": "v1",
             "mode": normalized_mode.value,
             "planning": planning,
