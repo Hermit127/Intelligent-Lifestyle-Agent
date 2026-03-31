@@ -84,7 +84,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final weather = await _weatherService
           .getCurrentWeather()
-          .timeout(const Duration(seconds: 8), onTimeout: () => null);
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => _weatherService.getMockWeatherForUi(),
+          );
       if (!mounted) return;
       setState(() {
         _weatherData = weather;

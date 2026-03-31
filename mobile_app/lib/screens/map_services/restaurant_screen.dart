@@ -32,7 +32,10 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   @override
   void initState() {
     super.initState();
-    _getCurrentLocation();
+    // 确保首次 build 完成后再触发定位，避免 ScaffoldMessenger 在 initState 阶段不可用
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _getCurrentLocation();
+    });
   }
 
   @override
@@ -43,6 +46,24 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   Future<void> _getCurrentLocation() async {
     try {
+      final l10n = AppLocalizations.of(context)!;
+
+      // Android 上通常存在“权限允许，但系统定位服务未开启”的情况
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('请先在系统中打开定位服务后重试'),
+            action: SnackBarAction(
+              label: '打开设置',
+              onPressed: () => Geolocator.openLocationSettings(),
+            ),
+          ),
+        );
+        return;
+      }
+
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -50,14 +71,34 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {
-        final position = await Geolocator.getCurrentPosition();
+        final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+          timeLimit: const Duration(seconds: 120),
+        );
         if (!mounted) return;
         setState(() {
           _currentPosition = position;
         });
+      } else if (permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.cannotGetLocation),
+            action: SnackBarAction(
+              label: '打开设置',
+              onPressed: () => Geolocator.openLocationSettings(),
+            ),
+          ),
+        );
       }
     } catch (e) {
       debugPrint('获取位置失败: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${AppLocalizations.of(context)!.cannotGetLocation}：$e'),
+        ),
+      );
     }
   }
 

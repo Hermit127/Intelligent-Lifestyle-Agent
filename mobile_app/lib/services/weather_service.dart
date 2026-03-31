@@ -126,7 +126,7 @@ class WeatherService {
     // 如果未配置API Key，直接返回模拟数据
     if (!_enableRealWeather || _amapKey == 'YOUR_AMAP_KEY') {
       debugPrint('未配置API Key，使用模拟天气数据');
-      return _getMockWeather();
+      return getMockWeatherForUi();
     }
     
     debugPrint('开始获取真实天气数据（最长等待120秒）...');
@@ -140,7 +140,7 @@ class WeatherService {
         debugPrint('无法获取位置（可能是模拟器或权限未授予），120秒后使用模拟数据');
         // 等待一段时间后返回模拟数据
         await Future.delayed(const Duration(milliseconds: 500));
-        return _getMockWeather();
+        return getMockWeatherForUi();
       }
       
       debugPrint('位置获取成功: ${position.latitude}, ${position.longitude}');
@@ -157,18 +157,18 @@ class WeatherService {
         return weather;
       } else {
         debugPrint('天气API返回空数据，使用模拟数据');
-        return _getMockWeather();
+        return getMockWeatherForUi();
       }
     } catch (e, stackTrace) {
       debugPrint('获取真实天气失败: $e');
       debugPrint('错误堆栈: $stackTrace');
       debugPrint('使用模拟数据作为后备方案');
-      return _getMockWeather();
+      return getMockWeatherForUi();
     }
   }
-  
-  /// 获取模拟天气数据（用于演示）
-  Map<String, dynamic> _getMockWeather() {
+
+  /// 对外暴露的模拟天气（供 UI 超时/失败时快速回退使用）
+  Map<String, dynamic> getMockWeatherForUi() {
     final now = DateTime.now();
     final hour = now.hour;
     
