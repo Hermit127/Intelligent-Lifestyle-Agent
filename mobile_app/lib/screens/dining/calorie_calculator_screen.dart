@@ -468,7 +468,7 @@ class _CalorieCalculatorScreenState extends State<CalorieCalculatorScreen> {
     final l10n = AppLocalizations.of(context)!;
     final target = _safeInt(_todayCalories?['target_calories']) ?? 0;
     final consumed = _safeInt(_todayCalories?['consumed_calories']) ?? 0;
-    final remaining = _safeInt(_todayCalories?['remaining_calories']) ?? 0;
+    final remaining = _safeInt(_todayCalories?['remaining_calories']) ?? (target - consumed);
     final protein = (_todayCalories?['consumed_protein_g'] as num?)?.toDouble() ?? 0;
     final carbs = (_todayCalories?['consumed_carbs_g'] as num?)?.toDouble() ?? 0;
     final fat = (_todayCalories?['consumed_fat_g'] as num?)?.toDouble() ?? 0;

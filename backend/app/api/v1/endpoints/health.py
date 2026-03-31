@@ -255,7 +255,7 @@ async def track_calories(
         record.estimated_entry_count += 1
     
     # 更新剩余量
-    if record.target_calories:
+    if record.target_calories is not None:
         record.remaining_calories = record.target_calories - record.consumed_calories
     
     await db.commit()

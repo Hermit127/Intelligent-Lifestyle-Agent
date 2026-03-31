@@ -2209,7 +2209,7 @@ class _DiningScreenState extends State<DiningScreen> {
 
     final target = targetCalories ?? tdee ?? 2000;
     final consumed = consumedCalories ?? 0;
-    final remaining = remainingCalories ?? target;
+    final remaining = remainingCalories ?? (target - consumed);
     final percentage = target > 0 ? ((consumed / target) * 100).toInt() : 0;
 
     final isOverTarget = consumed > target;
